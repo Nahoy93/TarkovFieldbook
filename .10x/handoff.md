@@ -2,6 +2,33 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** wiki-only (see `.10x/decisions/sde/wiki-only.md`), on top of phase-2-wiki-events-season
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm test && npm run build`; `npm run data` with network reads the wiki once and writes three snapshots, one log line per mode.
+- In the app: map cards (picture, extracts with conditions, keys, links to the wiki's interactive map); station pictures in the hideout and trader portraits in the quest filter; footer and Settings name only the wiki.
+- Saved progress: load the published site with existing progress, deploy this version, reload: quests, trader levels, hideout levels and item counts stay (version 1 → 2 migration). Import an export made before the switch.
+
+**What to review**
+- `scripts/data/build.ts`: objective types, quest items, Kappa and Lightkeeper chains, per-mode values.
+- `src/state/legacy.ts` and the async `migrate` in `src/state/store.ts`.
+
+## Handoff history
+
+### SDE → QA / review (wiki-first, superseded by wiki-only)
+
+**Feature:** wiki-first (never released; its note was replaced by `.10x/decisions/sde/wiki-only.md`), on top of phase-2-wiki-events-season
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm test && npm run build`.
+- In the app: a quest card's "The wiki and tarkov.dev differ" table has a ✓ on the value used, and the card follows it (BP Depot in the sample data needs level 7); hideout build times and map raid times follow the wiki; quests only the wiki has show "From the wiki"; quests waiting for a story chapter or Scav karma are under "maybe".
+
+**What to review**
+- `preferQuest` and `wikiRequires` in `scripts/data/wiki.ts`: previous-quest rebuilding (statuses, faction versions, removed quests).
+- `preferLocation` and `preferStationLevel` in `scripts/data/wiki-compare.ts`: what is kept from tarkov.dev.
+
+### SDE → QA / review (phase 2 wiki check, events, seasonal mode)
+
 **Feature:** phase-2-wiki-events-season (see `.10x/decisions/sde/phase-2-wiki-events-season.md`)
 
 **What to test**
@@ -12,8 +39,6 @@
 **What to review**
 - `scripts/data/wiki-pages.ts` parsing against live wiki pages (requirements bullets, seasonal change notes, events page notice).
 - `src/domain/quests.ts`: tier counters, `anyTask` and `note` reasons.
-
-## Handoff history
 
 ### SDE → QA / review (phase 0 foundation, data source)
 

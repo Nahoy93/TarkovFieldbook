@@ -1,5 +1,7 @@
 # Phase 2 (first part): wiki check, events and the seasonal mode
 
+> Superseded in part by `wiki-only.md`: the data now comes from the wiki alone, so the comparison with tarkov.dev (`wiki-compare.ts`, `Task.diffs`, `GameData.wiki`) is gone. Events, the seasonal mode and the tier counters below still hold.
+
 ## What was built
 
 - **Wiki step in the data script** (`scripts/data/wiki.ts`, `wiki-pages.ts`, `wiki-compare.ts`, `wikitext.ts`): after tarkov.dev, `scripts/fetch-data.ts` reads the Escape from Tarkov Wiki through the MediaWiki API (formatversion 2, 50 titles per request, 300 ms pause, generic user agent `quest-data-sync/1.0`, no contact details). Quest pages are found from each task's wiki link (redirects followed). It reads the quest infobox (trader, locations, LL requirement = tier, LL quests = completed tier quests a counter needs, level, previous, Kappa), the Requirements section (level, loyalty, reputation, faction, edition, seasonal mode, other conditions as notes; "Complete the quests:" sub-items when the infobox points there), `{{Seasonal change}}` notes, objectives and rewards; the Events page (running events above the "past events" notice), the current season page (dates, Global Modifiers, Seasonal Quests), the Hideout page (module tables) and the location pages.
@@ -13,11 +15,11 @@
 ## Deviations from the plan
 
 - Events in PvP and PvE: none run right now per the wiki (the only running one is seasonal-only), so those modes show "No events are running".
-- Differences are shown, not resolved: tarkov.dev stays the source for requirements; the wiki's version is shown next to it. Which source should win for missing loyalty/counter requirements is an open question for the owner (12 loyalty and 4 counter differences live).
+- Differences were first only shown; the owner then decided that the wiki goes first (see `wiki-first.md`).
 
 ## Tech debt and risks
 
 - The wiki is parsed from wikitext; layout changes on the wiki can hide notes or create false differences. The snapshot test logs counts per mode so a drop shows in the deploy log; a wiki failure never fails the deploy.
 - Map extract lists differ a lot between the sources (names and coverage), so map differences are noisy.
-- 26 in-game quests have wiki pages but are missing from tarkov.dev; only event and season quests are added from the wiki.
+- 25 in-game quests have wiki pages but are missing from tarkov.dev; they are added from the wiki since `wiki-first.md`.
 - `research/record.ts` and `.github/workflows/research.yml` (live recording to the `research/live-data` branch) were temporary and are removed; the branch is deleted after the merge.

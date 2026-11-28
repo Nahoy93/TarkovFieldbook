@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Phase 2, first part: wiki check, events and the seasonal mode. Built on the branch `research/wiki-events-maps`; screenshots sent to the owner, merge to `main` after their look (direct-to-main per phase). The interactive map (rest of phase 2) comes next.
+Phase 2, first part: events, the seasonal mode and game data from the wiki alone. Built on the branch `research/wiki-events-maps`; screenshots sent to the owner, merge to `main` after their look (direct-to-main per phase). The interactive map (rest of phase 2) comes next.
 
 ## Tasks
 
@@ -13,6 +13,7 @@ Phase 2, first part: wiki check, events and the seasonal mode. Built on the bran
 | Wiki step: removed quests, counter tiers, differences on quests, maps, hideout | SDE | Done |
 | Seasonal mode with its own progress, season quests and rules | SDE | Done |
 | Running events grouped by event in the quest list | SDE | Done |
-| Owner's look at the screenshots, then merge to main and delete `research/live-data` | Owner / SDE | Waiting for the owner |
-| Decide which source wins where the wiki has a requirement tarkov.dev lacks | Owner | Open |
-| Phase 2: interactive maps (Leaflet, tarkov.dev map data, quest markers with images) | SDE | Not started |
+| Decide which source wins where the wiki and tarkov.dev differ | Owner | Done: the wiki goes first, then the wiki alone |
+| Game data from the wiki alone, tarkov.dev removed, map cards, saved progress moved to the new ids | SDE | Done, waiting for the owner's look |
+| Owner's look at the screenshots, then merge to main and delete `research/live-data` and `research/wiki-only` | Owner / SDE | Waiting for the owner |
+| Phase 2: interactive maps (Leaflet, the wiki's map pictures, quest markers with images) | SDE | Not started; quest positions need a source |

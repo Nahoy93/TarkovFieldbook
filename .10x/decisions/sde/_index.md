@@ -4,14 +4,16 @@
 
 | Slug | Description | Status |
 | --- | --- | --- |
-| phase-0-foundation | App scaffold, data snapshot script (json.tarkov.dev), quest/hideout/item logic, i18n, themes, local progress, CI and Pages deploy | On main, live |
-| phase-2-wiki-events-season | Wiki check against tarkov.dev, unlock counters by tier, running events grouped by event, seasonal mode | Branch `research/wiki-events-maps`, waiting for the owner's look before main |
+| phase-0-foundation | App scaffold, data snapshot script (first json.tarkov.dev, now the wiki), quest/hideout/item logic, i18n, themes, local progress, CI and Pages deploy | On main, live |
+| phase-2-wiki-events-season | Unlock counters by tier, running events grouped by event, seasonal mode (its tarkov.dev comparison is superseded by wiki-only) | Branch `research/wiki-events-maps`, waiting for the owner's look before main |
+| wiki-only | All game data from the Escape from Tarkov Wiki; tarkov.dev removed; map cards from location pages; saved progress moved to the new ids | Same branch, waiting for the owner's look |
 
 ## Cross-cutting notes
 
 - Stack: Vite 8 + React 19 + TypeScript 7 (strict), zustand 5 (persist), i18next 27, Vitest 5, oxlint. Node >= 22.18 runs the `.ts` scripts directly (type stripping).
-- The app never calls tarkov.dev or the wiki at runtime. `scripts/fetch-data.ts` reads json.tarkov.dev and the Escape from Tarkov Wiki and writes `public/data/{pvp,pve,seasonal}.json`; the app reads those. The wiki is a second source: its failure never fails the data step.
-- Wiki texts shown in the app are CC BY-SA; the footer credits the wiki when the snapshot has a wiki part.
+- The app never calls the wiki's API at runtime. `scripts/fetch-data.ts` reads the Escape from Tarkov Wiki (the only source, owner's decision of 28 Nov 2026) and writes `public/data/{pvp,pve,seasonal}.json`; the app reads those. Pictures load from the wiki's image server.
+- Wiki texts shown in the app are CC BY-SA; the footer credits the wiki.
+- Ids are slugs of wiki page titles. Saved state and exports carry a version; version 1 (tarkov.dev ids) is migrated through `src/state/legacy-ids.json`.
 - Pure logic lives in `src/domain/` and `scripts/data/` and is unit tested. Views stay thin.
 - Texts: `src/i18n/en.ts` defines the keys; `sv.ts` must match (enforced by `src/i18n/i18n.test.ts`).
 - Hash routing (`#/quests`) so GitHub Pages needs no rewrites.

@@ -18,7 +18,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Sample data keeps CI fast and independent of the tarkov.dev API.
+      # Sample wiki pages keep CI fast and independent of the wiki.
       - run: npm run data:fixtures
       - run: npm run lint
       - run: npm run typecheck

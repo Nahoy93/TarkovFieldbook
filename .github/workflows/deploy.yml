@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    # Daily data refresh from tarkov.dev (04:17 UTC).
+    # Daily data refresh from the wiki (04:17 UTC).
     - cron: '17 4 * * *'
   workflow_dispatch:
 
@@ -27,7 +27,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Real game data. If tarkov.dev cannot be reached the job fails and the last deploy stays online.
+      # Real game data from the wiki. If it cannot be read the job fails and the last deploy stays online.
       - run: npm run data
       # After the data step, so src/snapshot.test.tsx checks the fresh snapshots and renders every page with them.
       - run: npm test
