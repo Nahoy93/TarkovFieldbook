@@ -27,9 +27,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm test
       # Real game data. If tarkov.dev cannot be reached the job fails and the last deploy stays online.
       - run: npm run data
+      # After the data step, so src/snapshot.test.tsx checks the fresh snapshots and renders every page with them.
+      - run: npm test
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
