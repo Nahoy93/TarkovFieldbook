@@ -162,9 +162,9 @@ const today = () => new Date().toISOString().slice(0, 10);
  */
 export async function addWiki(
   snapshots: Map<GameMode, GameData>,
-  options: { get?: Get; log?: (line: string) => void; today?: string } = {},
+  options: { get?: Get; log?: (line: string) => void; today?: string; pause?: () => Promise<void> } = {},
 ): Promise<Map<GameMode, GameData>> {
-  const { log = console.log, today: day = today() } = options;
+  const { log = console.log, today: day = today(), pause } = options;
   const get = options.get ?? ((url: string) => getJson(url, { headers: { 'user-agent': WIKI_AGENT } }));
   const bundles = new Map<string, Promise<WikiBundle>>();
   const bundleFor = (source: GameData['meta']['source']) => {
@@ -177,7 +177,7 @@ export async function addWiki(
       bundle =
         source === 'fixtures'
           ? fetchWiki(quests, locations, { get: fixtureWikiGet(), log, pause: async () => {}, today: day })
-          : fetchWiki(quests, locations, { get, log, today: day });
+          : fetchWiki(quests, locations, { get, log, today: day, ...(pause ? { pause } : {}) });
       bundles.set(source, bundle);
     }
     return bundle;

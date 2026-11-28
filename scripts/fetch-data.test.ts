@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { GameData } from '../src/data/types.ts';
+import type { GameData, GameMode } from '../src/data/types.ts';
 import hideoutStations from '../fixtures/raw/hideoutStations.json' with { type: 'json' };
 import maps from '../fixtures/raw/maps.json' with { type: 'json' };
 import tasks from '../fixtures/raw/tasks.json' with { type: 'json' };
 import traders from '../fixtures/raw/traders.json' with { type: 'json' };
-import { fixtureData } from './data/fixtures.ts';
+import { fixtureData, fixtureWikiGet } from './data/fixtures.ts';
 import { HttpError } from './data/http.ts';
 import { JSON_BASE } from './data/json-api.ts';
 import { serve, toJsonApi } from './data/json-api.testing.ts';
-import { fetchLive, untranslatedTexts } from './fetch-data.ts';
+import { addWiki, fetchLive, untranslatedTexts } from './fetch-data.ts';
 
 const docs = () => toJsonApi({ tasks, traders, hideoutStations, maps });
 
@@ -117,5 +117,46 @@ describe('untranslatedTexts', () => {
         mapId: hex(3),
       }),
     ).toBe(2);
+  });
+});
+
+describe('addWiki', () => {
+  const today = '2026-11-28';
+  const live = (mode: GameMode): GameData => {
+    const data = fixtureData(mode);
+    return { ...data, meta: { ...data.meta, source: 'tarkov.dev' } };
+  };
+  const options = { log: () => {}, today, pause: async () => {} };
+
+  it('reads the wiki once for the live snapshots, and the sample pages for sample snapshots', async () => {
+    const wiki = fixtureWikiGet();
+    const seen: string[] = [];
+    const get = async (url: string) => {
+      seen.push(url);
+      return wiki(url);
+    };
+    const snapshots = new Map<GameMode, GameData>([
+      ['pvp', live('pvp')],
+      ['seasonal', live('seasonal')],
+      ['pve', fixtureData('pve')],
+    ]);
+    const out = await addWiki(snapshots, { ...options, get });
+
+    expect(seen.filter((url) => url.includes('cmtitle=Category%3AQuests'))).toHaveLength(1);
+    expect(out.get('pvp')?.meta.parts.wiki).toBe('ok, 14 quests matched, 1 removed, 0 added, 0 events');
+    expect(out.get('seasonal')?.meta.parts.wiki).toBe('ok, 14 quests matched, 1 removed, 4 added, 2 events');
+    expect(out.get('pve')?.wiki?.removed).toEqual(['Sanitary Standards - Part 2']);
+    expect(out.get('pve')?.tasks.some((t) => t.id === 'sanitary-standards-2')).toBe(false);
+  });
+
+  it('keeps a snapshot without the wiki when the wiki cannot be read', async () => {
+    const get = async (url: string) => {
+      throw new HttpError(503, `HTTP 503 for ${url}: Service Unavailable`);
+    };
+    const data = live('pvp');
+    const out = await addWiki(new Map([['pvp', data]]), { ...options, get });
+    expect(out.get('pvp')?.meta.parts.wiki).toMatch(/^failed: HTTP 503 for https:\/\/escapefromtarkov\.fandom\.com\/api\.php/);
+    expect(out.get('pvp')?.tasks).toEqual(data.tasks);
+    expect(out.get('pvp')?.events).toBeUndefined();
   });
 });

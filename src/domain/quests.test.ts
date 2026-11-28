@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  completedByTier,
   computeTaskStates,
   isForFaction,
   kappaProgress,
   marksWithPrerequisites,
   sortTasks,
+  tierKey,
   tradersWithLevels,
   type QuestProgress,
 } from './quests.ts';
@@ -118,6 +120,33 @@ describe('trader levels and progress since patch 1.1', () => {
     expect(states.get('group2')).toEqual({ status: 'maybe', reasons: [{ kind: 'progress', type: 'globalVariable' }] });
     // A maybe quest is not known to be started, so it does not unlock what needs it started.
     expect(states.get('after')?.status).toBe('locked');
+  });
+
+  it('unlocks a quest behind a counter the wiki explains once enough quests of the tier are done', () => {
+    const tier = { traderId: 'prapor', level: 2 };
+    const tasks = [
+      makeTask('a', { tier: 2 }),
+      makeTask('b', { tier: 2 }),
+      makeTask('other-tier', { tier: 1 }),
+      makeTask('other-trader', { tier: 2, traderId: 'skier' }),
+      makeTask('gated', { tier: 2, progress: [{ ...counter, tier }] }),
+    ];
+    const marks = { a: 'done', 'other-tier': 'done', 'other-trader': 'done' } as const;
+    expect(completedByTier(tasks, marks)).toEqual(new Map([[tierKey('prapor', 2), 1], [tierKey('prapor', 1), 1], [tierKey('skier', 2), 1]]));
+    expect(computeTaskStates(tasks, progress({ tasks: marks })).get('gated')).toEqual({
+      status: 'locked',
+      reasons: [{ kind: 'tier', traderId: 'prapor', level: 2, needed: 2, done: 1 }],
+    });
+    expect(computeTaskStates(tasks, progress({ tasks: { ...marks, b: 'done' } })).get('gated')).toEqual({ status: 'available', reasons: [] });
+  });
+
+  it('still says maybe for a dialogue or a counter without the wiki, also next to a counter it can check', () => {
+    const dialogue = { type: 'dialogue', traderIds: ['prapor'] };
+    const explained = { ...counter, value: 0, tier: { traderId: 'prapor', level: 1 } };
+    const tasks = [makeTask('talk', { progress: [explained, dialogue] }), makeTask('unknown', { progress: [counter] })];
+    const states = computeTaskStates(tasks, progress());
+    expect(states.get('talk')).toEqual({ status: 'maybe', reasons: [{ kind: 'progress', type: 'dialogue' }] });
+    expect(states.get('unknown')).toEqual({ status: 'maybe', reasons: [{ kind: 'progress', type: 'globalVariable' }] });
   });
 
   it('lists traders that some quest needs a higher level with', () => {

@@ -1,7 +1,10 @@
-import type { Faction, Task, TraderRequirement, Trader } from '../data/types.ts';
+import type { Faction, ProgressRequirement, Task, TraderRequirement, Trader } from '../data/types.ts';
 
 export type TaskMark = 'done' | 'failed';
-/** 'maybe': everything the data can check is met, but the quest also waits for progress it cannot check. */
+/**
+ * 'maybe': everything the data can check is met, but the quest also waits for progress it cannot
+ * check (a trader dialogue, or an unlock counter the wiki does not explain).
+ */
 export type TaskStatus = 'done' | 'failed' | 'available' | 'maybe' | 'locked';
 
 export interface QuestProgress {
@@ -16,6 +19,8 @@ export type LockReason =
   | { kind: 'level'; level: number }
   | { kind: 'task'; taskId: string; status: string[] }
   | { kind: 'trader'; traderId: string; level: number }
+  /** An unlock counter the wiki explains: `needed` completed quests of the trader's loyalty tier, `done` so far. */
+  | { kind: 'tier'; traderId: string; level: number; needed: number; done: number }
   | { kind: 'progress'; type: string };
 
 export interface TaskState {
@@ -38,6 +43,23 @@ export function traderRequirementMet(req: TraderRequirement, traders: Record<str
   return compare(traders[req.traderId] ?? 1, req.compare, req.value);
 }
 
+export const tierKey = (traderId: string, level: number) => `${traderId}\u0000${level}`;
+
+/** Completed quests per trader and loyalty tier (from the wiki), what the patch 1.1 unlock counters count. */
+export function completedByTier(tasks: Task[], marks: Record<string, TaskMark>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const task of tasks) {
+    if (task.tier === undefined || marks[task.id] !== 'done') continue;
+    const key = tierKey(task.traderId, task.tier);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Whether the data can check a progress requirement: a counter the wiki explains. */
+export const checkable = (req: ProgressRequirement): req is ProgressRequirement & { tier: { traderId: string; level: number }; value: number } =>
+  req.type === 'globalVariable' && req.tier !== undefined && typeof req.value === 'number';
+
 /** Quests for the other faction are hidden. Without a chosen faction, all quests are shown. */
 export function isForFaction(task: Task, faction: Faction | null): boolean {
   return task.faction === 'any' || faction === null || task.faction === faction;
@@ -57,6 +79,7 @@ export function computeTaskStates(tasks: Task[], progress: QuestProgress): Map<s
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const states = new Map<string, TaskState>();
   const visiting = new Set<string>();
+  const tiers = completedByTier(tasks, progress.tasks);
 
   const requirementMet = (statuses: string[], prerequisite: Task): boolean => {
     const mark = progress.tasks[prerequisite.id];
@@ -92,11 +115,17 @@ export function computeTaskStates(tasks: Task[], progress: QuestProgress): Map<s
     for (const req of task.traderRequirements) {
       if (!traderRequirementMet(req, progress.traders)) reasons.push({ kind: 'trader', traderId: req.traderId, level: req.value });
     }
+    for (const req of task.progress ?? []) {
+      if (!checkable(req)) continue;
+      const done = tiers.get(tierKey(req.tier.traderId, req.tier.level)) ?? 0;
+      if (!compare(done, req.compare ?? '>=', req.value)) reasons.push({ kind: 'tier', ...req.tier, needed: req.value, done });
+    }
 
     visiting.delete(task.id);
     let state: TaskState = { status: reasons.length ? 'locked' : 'available', reasons };
-    if (!reasons.length && task.progress?.length) {
-      state = { status: 'maybe', reasons: task.progress.map((p) => ({ kind: 'progress', type: p.type })) };
+    const unchecked = (task.progress ?? []).filter((p) => !checkable(p));
+    if (!reasons.length && unchecked.length) {
+      state = { status: 'maybe', reasons: unchecked.map((p) => ({ kind: 'progress', type: p.type })) };
     }
     states.set(task.id, state);
     return state;

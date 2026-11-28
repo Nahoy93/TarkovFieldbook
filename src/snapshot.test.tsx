@@ -15,7 +15,7 @@ import { useStore } from './state/store.ts';
  * snapshot exists yet.
  */
 
-const MODES: GameMode[] = ['pvp', 'pve'];
+const MODES: GameMode[] = ['pvp', 'pve', 'seasonal'];
 const files = import.meta.glob<GameData>('../public/data/*.json', { eager: true, import: 'default' });
 const snapshots: Partial<Record<GameMode, GameData>> = Object.fromEntries(
   MODES.map((mode) => [mode, files[`../public/data/${mode}.json`]]).filter(([, data]) => data),
@@ -30,7 +30,7 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
     setupI18n('en');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => new Response(JSON.stringify(snapshots[url.includes('pve') ? 'pve' : 'pvp']))),
+      vi.fn(async (url: string) => new Response(JSON.stringify(snapshots[MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp']))),
     );
   });
 
@@ -80,8 +80,17 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
         extracts: data.maps.reduce((n, m) => n + m.extracts.length, 0),
         bosses: data.maps.reduce((n, m) => n + m.bosses.length, 0),
         stashes: data.maps.reduce((n, m) => n + m.stashes.length, 0),
+        wiki: data.meta.parts.wiki,
+        events: data.events?.map((e) => `${e.name} (${e.taskIds.length})`),
+        withTier: data.tasks.filter((t) => t.tier !== undefined).length,
+        countersExplained: `${data.tasks.filter((t) => t.progress.some((p) => p.tier)).length} of ${data.tasks.filter((t) => t.progress.some((p) => p.type === 'globalVariable')).length}`,
+        questDiffs: data.tasks.filter((t) => t.diffs?.length).length,
+        mapDiffs: data.wiki?.maps.length,
+        hideoutDiffs: data.wiki?.hideout.length,
       })}`,
     );
+    // The wiki is a second source: without it the snapshot still works, so it only shows in the log.
+    if (!data.meta.parts.wiki?.startsWith('ok')) console.warn(`${mode}: no wiki part (${data.meta.parts.wiki ?? 'not read'})`);
 
     expect(data.tasks.filter((t) => !traderIds.has(t.traderId)).map((t) => t.id)).toEqual([]);
     expect(data.hideout.flatMap((s) => s.levels.flatMap((l) => l.stations)).filter((r) => !stationIds.has(r.stationId))).toEqual([]);
@@ -90,6 +99,8 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
     expect(availableAtStart(data, 'bear')).toBeGreaterThan(0);
     expect(data.hideout.every((s) => s.levels.length > 0)).toBe(true);
     expect(data.maps.some((m) => m.extracts.length > 0)).toBe(true);
+    expect((data.events ?? []).flatMap((e) => e.taskIds).filter((id) => !taskIds.has(id))).toEqual([]);
+    if (mode !== 'seasonal') expect(data.events?.some((e) => e.seasonalOnly) ?? false).toBe(false);
   });
 
   it.each(present)('%s: every page renders', async (mode) => {

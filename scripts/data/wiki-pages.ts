@@ -1,5 +1,5 @@
 import type { WikiNote } from '../../src/data/types.ts';
-import { bullets, parseDate, plainText, sectionBody, sections, templateCalls, templateParams, titleKey, wikiLinks } from './wikitext.ts';
+import { bullets, parseDate, plainText, sectionBody, sections, tables, templateCalls, templateParams, titleKey, wikiLinks } from './wikitext.ts';
 
 /** A wiki page as the API returns it. */
 export interface WikiPage {
@@ -27,9 +27,19 @@ export interface WikiQuest {
   level?: number;
   /** "Reach Loyalty Level N with [[Trader]]" requirements. */
   loyalty: { trader: string; level: number }[];
+  /** "Reach 0.2 reputation with [[Trader]]" requirements. */
+  reputation: { trader: string; value: number }[];
+  /** Quests the seasonal mode skips ("follows directly after X without completing [[Y]]"). */
+  seasonalSkips: string[];
   previous: string[];
+  /** The previous quests are alternatives ("A or B or C"): one of them unlocks the quest, usually through a counter. */
+  previousAny: boolean;
+  /** "{{Seasonal change|this quest cannot be obtained.}}" */
+  seasonalUnavailable: boolean;
   /** Old pages still have "reqkappa"; current pages leave it out. */
   kappa?: boolean;
+  /** "This quest is only obtainable by USEC PMCs." */
+  faction?: 'usec' | 'bear';
   /** Requirements the data cannot check, and how the quest differs in the seasonal mode. */
   notes: WikiNote[];
   /** `sub` marks a "**" line under the objective before it. */
@@ -59,28 +69,42 @@ export function parseQuest(page: WikiPage): WikiQuest {
     tierQuests: number(box['ll quests']),
     level: number(box['pmc level']),
     loyalty: [],
+    reputation: [],
+    seasonalSkips: [],
     // A "previous" that links back to the page itself only points at its requirements section.
     previous: wikiLinks(box.previous).filter((title) => titleKey(title) !== titleKey(page.title)),
+    previousAny: /(?:^|>|\s)or(?:\s|<|$)/i.test(box.previous ?? ''),
+    seasonalUnavailable: false,
     kappa: box.reqkappa === undefined || plainText(box.reqkappa) === '' ? undefined : /^yes/i.test(plainText(box.reqkappa)),
     notes: [],
     objectives: [],
     rewards: [],
   };
 
-  for (const { text } of bullets(sectionBody(page.text, /^requirements$/i))) {
+  // Sub-items list the quests of a "Complete the quests:" line, which the data has as prerequisites.
+  for (const { text } of bullets(sectionBody(page.text, /^requirements$/i)).filter((b) => b.depth === 1)) {
     const plain = plainText(text);
+    const faction = /only (?:obtainable|available) (?:by|for|to) (usec|bear)\b/i.exec(plain);
     const level = /must be (?:at least )?level (\d+)/i.exec(plain);
     const loyalty = /reach loyalty level (\d+) with/i.exec(plain);
+    const reputation = /reach (-?\d+(?:\.\d+)?) (?:reputation|standing) with/i.exec(plain);
     const edition = /only available (?:to buyers of|in) the "?([^"]+?)"? edition/i.exec(plain);
     if (level) quest.level ??= Number(level[1]);
     else if (loyalty) for (const trader of wikiLinks(text)) quest.loyalty.push({ trader, level: Number(loyalty[1]) });
+    else if (reputation && wikiLinks(text).length) {
+      for (const trader of wikiLinks(text)) quest.reputation.push({ trader, value: Number(reputation[1]) });
+    }
     else if (/must be playing in the .*seasonal/i.test(plain)) quest.seasonal = true;
+    else if (faction) quest.faction = faction[1].toLowerCase() as 'usec' | 'bear';
     else if (edition) quest.notes.push({ kind: 'edition', text: edition[1] });
-    else if (plain && !/^must (?:accept|complete)/i.test(plain)) quest.notes.push({ kind: 'text', text: plain });
+    else if (plain && !/^(?:must )?(?:accept|complete|finish)\b/i.test(plain)) quest.notes.push({ kind: 'text', text: plain });
   }
   for (const change of templateCalls(page.text, 'Seasonal change')) {
     const text = plainText(change['1'] ?? '');
-    if (text) quest.notes.push({ kind: 'seasonalChange', text });
+    if (/cannot be (?:obtained|started|accepted)|is not available/i.test(text)) quest.seasonalUnavailable = true;
+    else if (text) quest.notes.push({ kind: 'seasonalChange', text });
+    const skipped = /without (?:completing|having completed)\s+([\s\S]*)$/i.exec(change['1'] ?? '');
+    if (skipped) quest.seasonalSkips.push(...wikiLinks(skipped[1]));
   }
 
   for (const { depth, text } of bullets(sectionBody(page.text, /^objectives$/i))) {
@@ -105,6 +129,8 @@ export interface WikiEvent {
   seasonalOnly: boolean;
   /** Linked pages on the section's quest lines; the caller keeps those that are quest pages. */
   quests: string[];
+  /** The section's other top-level lines: what the event changes (English). */
+  changes: string[];
 }
 
 const PAST_NOTICE = /describes past events/i;
@@ -134,6 +160,10 @@ export function parseEvents(text: string, today: string, fallbackDays = 21): Wik
             .split('\n')
             .filter((line) => /\bquests?\b/i.test(line))
             .flatMap((line) => wikiLinks(line)),
+          changes: bullets(section.body)
+            .filter((b) => b.depth === 1 && !/\bquests?\b/i.test(b.text))
+            .map((b) => plainText(b.text))
+            .filter(Boolean),
         });
       }
     }
@@ -152,6 +182,8 @@ export interface WikiSeason {
   start?: string;
   end?: string;
   quests: string[];
+  /** The "Global Modifiers" table: rules for every player of the season (English). */
+  modifiers: { name: string; effect: string }[];
 }
 
 export function parseSeason(page: WikiPage): WikiSeason {
@@ -163,6 +195,10 @@ export function parseSeason(page: WikiPage): WikiSeason {
     start: start ? parseDate(start[1]) : undefined,
     end: end ? parseDate(end[1]) : undefined,
     quests: bullets(sectionBody(page.text, /^seasonal quests$/i)).flatMap((b) => wikiLinks(b.text)),
+    modifiers: (tables(sectionBody(page.text, /^global modifiers$/i))[0] ?? [])
+      .map((row) => row.map((cell) => plainText(cell.replace(/\n+/g, '; '))))
+      .filter((row) => row.length >= 3 && row[1] && !/^name$/i.test(row[1]))
+      .map((row) => ({ name: row[1], effect: row[2] })),
   };
 }
 

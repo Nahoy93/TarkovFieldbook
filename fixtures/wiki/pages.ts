@@ -283,26 +283,31 @@ export default String.raw`
 @categories Event content, Quests
 {{Event content}}
 {{Infobox quest
+|image           =Keep Them in Line Banner.png
 |given by        =[[Mechanic]]
 |location        =[[Customs]], [[Woods]]
 |LL requirement  =
 |LL quests       =
 |previous        =[[Saving the Mole]]
+|leads to        =
 }}
+
+'''{{PAGENAME}}''' is a [[Quests|Quest]] in ''[[Escape from Tarkov]]''.
 
 ==Requirements==
 * Must be playing in the [[Season_1:_KORD_BREACH|Seasonal mode]].
 
 ==Objectives==
-* Eliminate 10 Black Division fighters on [[Customs]]
-* (''Optional'') Eliminate [[Knight]]
-* Eliminate 10 Black Division fighters on [[Woods]]
+* Locate and neutralize [[Knight]] (In one raid)
+* Locate and neutralize [[Big Pipe]] (In one raid)
+* (''Optional'') Locate and neutralize [[Birdeye]] on [[Woods]]
+* Survive and extract from the location (In one raid)
 
 ==Rewards==
-* +12,000 [[EXP]]
+* +65,000 [[EXP]]
 * [[Mechanic]] Rep <font color="green">'''+0.03'''</font>
 * 60,000 Roubles
-* 2× [[Gas analyzer]]
+* 1× [[Weapon case]]
 * Unlocks purchase of [[Ophthalmoscope]] at [[Mechanic]] LL2
 
 @page Uninvited Guests - Part 1
@@ -313,7 +318,7 @@ export default String.raw`
 |LL requirement  =
 |LL quests       =
 |previous        =
-|leads to        =[[Uninvited Guests - Part 2]]
+|leads to        =[[Uninvited Guests - Part 2]]<br/>[[Unanswered Calls]]
 }}
 
 ==Requirements==
@@ -321,11 +326,11 @@ export default String.raw`
 * Reach 0.2 reputation with [[Prapor]].
 
 ==Objectives==
-* Locate the camp on [[Shoreline]]
+* Locate the Black Division camp on [[Shoreline]]
 * Survive and extract from [[Shoreline]]
 
 ==Rewards==
-* +9,500 [[EXP]]
+* +6,000 [[EXP]]
 * [[Prapor]] Rep <font color="green">'''+0.02'''</font>
 
 @page Uninvited Guests - Part 2
@@ -342,31 +347,45 @@ export default String.raw`
 * Must be playing in the [[Season 1: KORD BREACH|Seasonal mode]].
 
 ==Objectives==
-* Mark the vehicles on [[Shoreline]]
-* Mark the vehicles on [[Woods]]
+* Mark the Black Division vehicles on [[Woods]]
+
+==Rewards==
+* +5,000 [[EXP]]
+
+@page Unanswered Calls
+@categories Quests
+{{Infobox quest
+|given by        =[[Therapist]]
+|location        =[[Ground Zero]]
+|LL requirement  =
+|LL quests       =
+|previous        =[[Uninvited Guests - Part 1]]
+}}
+
+==Requirements==
+* Must be playing in the [[Season 1: KORD BREACH|Seasonal mode]].
+* Must be level 15 to start this quest.
+
+==Objectives==
+* Find the missing medical team on [[Ground Zero]]
+* Hand over the found [[Medical records]]
 
 ==Rewards==
 * +11,000 [[EXP]]
+* [[Therapist]] Rep <font color="green">'''+0.03'''</font>
 
 @page Timeout
-@categories Quests
+@categories Historical content, Quests
+{{Historical content}}
 {{Infobox quest
-|given by        =[[Mechanic]]
-|location        =Any
-|LL requirement  =
-|LL quests       =
-|previous        =
+|given by     =[[Mechanic]]
+|location     =
+|previous     =
 }}
 
 ==Requirements==
 * Must be playing in the [[Season 1: KORD BREACH|Seasonal mode]].
 * [[Scavs#Scav karma|Scav karma]] of at least +2
-
-==Objectives==
-* Survive 3 raids as a [[Scav]]
-
-==Rewards==
-* +6,000 [[EXP]]
 
 @page Afterparty
 @categories Event content, Historical content, Quests
@@ -382,33 +401,68 @@ export default String.raw`
 
 @page Season 1: KORD BREACH
 @categories Seasons
-'''Season 1: KORD BREACH''' is the first season of the [[Seasons|Seasonal mode]]. It started on August 3, 2026 and ends on December 7, 2026.
+[[File:Season 1 KORD BREACH Banner.jpg|right|thumb|Season 1 banner]]
+'''{{PAGENAME}}''' started on August 3, 2026 and ends on December 7, 2026. In this season, [[Black Division]] operatives roam on [[Woods]] and [[Shoreline]].
+
+==Seasonal Modifiers==
+These modifiers only apply to the seasonal PvP game mode.
+
+====Global Modifiers====
+{| class="wikitable sortable"
+|-
+! Icon
+! Name
+! Effect
+|-
+|[[File:No Insurance Modifier icon.png|60x60px]]
+|No Insurance
+|Cannot insure items before raid
+|-
+|[[File:Handyman Modifier icon.png|60x60px]]
+|Handyman
+|Item crafting time is reduced by 50%
+Crafting skill starts at level 51
+|-
+|[[File:No FiR for Hideout Modifier icon.png|60x60px]]
+|No FiR for Hideout
+|Hideout zones don't require the Found in Raid status
+|}
 
 ==Seasonal Quests==
 * [[Uninvited Guests - Part 1]]
 * [[Uninvited Guests - Part 2]]
-* [[Timeout]]
+* [[Unanswered Calls]]
 
 @page Season 2: UNTAR Control
 @categories Seasons
-'''Season 2: UNTAR Control''' is the upcoming second season of the [[Seasons|Seasonal mode]].
+'''{{PAGENAME}}''' is the upcoming second season of the Seasonal mode.
 
 ==Seasonal Quests==
 * To be announced
 
 @page Events
 @categories Escape from Tarkov
-'''Events''' are limited-time occurrences in ''[[Escape from Tarkov]]''.
+''For the [[Arena]], see [[Arena Events]].''
+
+'''{{PAGENAME}}''' in ''[[Escape from Tarkov]]'' are limited time activities.
+
+{{TOC limit|2|right}}
 
 ==The Goons and Black Division Conflict (20 November 2026)==
-This event is only available in the [[Season 1: KORD BREACH|Seasonal mode]].
-* The [[Goons]] spawn more often on [[Customs]], [[Woods]] and [[Shoreline]].
-* New quest: [[Keep Them in Line]]
+'''Only available in the [[Game_modes#Seasonal_PvP_game_mode|Seasonal PvP game mode]].'''
+'''Gameplay Changes'''
+* [[Knight]], [[Big Pipe]], and [[Birdeye]] appear in every raid on [[Customs]] and [[Woods]].
+* Quest [[Keep Them in Line]] has been added.
 
-{{Notice|This section describes past events.}}
+{| style="border:1px solid #228b22; width:750px;"
+| [[Image:Event_Icon.png|center|50px|link=]]
+| style="text-align:center; font-size: 132%;" | This section describes past events.
+| [[Image:Event_Icon.png|center|50px|link=]]
+|}
 
 ==Harvest Festival (10 October 2026)==
-* New quest: [[Afterparty]]
+'''Gameplay Changes'''
+* Quest [[Afterparty]] has been added.
 
 @page Hideout
 @categories Hideout
@@ -440,7 +494,7 @@ The '''Hideout''' is the player's personal base.
 * 2 [[Corrugated hose]]
 * 1 [[Car battery]]
 * Level 1 [[Hideout#Modules|Workbench]]
-* Level 2 [[Mechanic]]
+* [[Mechanic]] LL2
 |
 * Fuel consumption <font color="green">-10%</font>
 | 4 hours
@@ -452,7 +506,7 @@ The '''Hideout''' is the player's personal base.
 * 1 [[Military power filter]] found [[Found in raid|<font color="red">in raid</font>]]
 * Level 2 [[Hideout#Modules|Workbench]]
 * Level 2 [[Hideout#Modules|Lavatory]]
-* Level 3 [[Mechanic]]
+* [[Mechanic]] LL3
 |
 * Fuel consumption <font color="green">-20%</font>
 | 10 hours
@@ -489,7 +543,7 @@ The '''Hideout''' is the player's personal base.
 * 1 [[Electric drill]]
 * 3 [[Corrugated hose]] found [[Found in raid|<font color="red">in raid</font>]]
 * Level 2 [[Hideout#Modules|Generator]]
-* Level 2 [[Character skills#Strength|Strength]]
+* [[Strength|Strength skill]] level 2
 |
 * Craft time <font color="green">-20%</font>
 | 8 hours
@@ -517,7 +571,7 @@ The '''Hideout''' is the player's personal base.
 * 1 [[Ophthalmoscope]]
 * 2 [[Salewa first aid kit]] found [[Found in raid|<font color="red">in raid</font>]]
 * Level 1 [[Hideout#Modules|Generator]]
-* Level 2 [[Therapist]]
+* [[Therapist]] LL2
 |
 * Health regeneration <font color="green">+20%</font>
 | 4 hours
@@ -527,8 +581,8 @@ The '''Hideout''' is the player's personal base.
 * 1 [[LEDX Skin Transilluminator]] found [[Found in raid|<font color="red">in raid</font>]]
 * 2 [[Ophthalmoscope]]
 * Level 2 [[Hideout#Modules|Generator]]
-* Level 3 [[Therapist]]
-* Level 2 [[Character skills#Vitality|Vitality]]
+* [[Therapist]] LL3
+* [[Vitality|Vitality skill]] level 2
 |
 * Health regeneration <font color="green">+30%</font>
 | 10 hours
@@ -557,7 +611,7 @@ The '''Hideout''' is the player's personal base.
 * 2 [[Toolset]]
 * 1 [[Electric drill]]
 * Level 1 [[Hideout#Modules|Generator]]
-* Level 2 [[Mechanic]]
+* [[Mechanic]] LL2
 |
 * Craft time <font color="green">-10%</font>
 | 6 hours
@@ -567,7 +621,7 @@ The '''Hideout''' is the player's personal base.
 * 1 [[Toolset]]
 * 2 [[Military circuit board]] found [[Found in raid|<font color="red">in raid</font>]]
 * Level 3 [[Hideout#Modules|Generator]]
-* Level 3 [[Mechanic]]
+* [[Mechanic]] LL3
 |
 * Craft time <font color="green">-20%</font>
 | 12 hours

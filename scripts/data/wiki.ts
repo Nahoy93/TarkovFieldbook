@@ -11,6 +11,7 @@
 import type {
   GameData,
   GameEvent,
+  GameMap,
   GameMode,
   ItemRef,
   ProgressRequirement,
@@ -256,7 +257,17 @@ const compareText = (value: boolean) => (value ? 'yes' : 'no');
 export function compareQuest(
   task: Task,
   wiki: WikiQuest,
-  ctx: { traderName: (id: string) => string; mapName: (id: string) => string; taskTitle: (id: string) => string; taskName: (id: string) => string; title: (t: string) => string; gated: boolean },
+  ctx: {
+    traderName: (id: string) => string;
+    mapName: (id: string) => string;
+    taskTitle: (id: string) => string;
+    taskName: (id: string) => string;
+    title: (t: string) => string;
+    /** The quest waits for an unlock counter. */
+    gated: boolean;
+    /** Other tarkov.dev quests of the same faction link to the same page (prestige versions): which is which is unknown. */
+    shared: boolean;
+  },
 ): WikiDiff[] {
   const diffs: WikiDiff[] = [];
   const trader = ctx.traderName(task.traderId);
@@ -270,7 +281,8 @@ export function compareQuest(
   const tdPrevious = task.requires.map((r) => ctx.taskTitle(r.taskId));
   const onlyWiki = wiki.previous.filter((_, i) => !tdPrevious.includes(wikiPrevious[i]));
   const onlyTd = task.requires.filter((r) => !wikiPrevious.includes(ctx.taskTitle(r.taskId)));
-  if (onlyWiki.length || onlyTd.length) {
+  // "A or B or C" describes an unlock counter, which tarkov.dev has as such.
+  if (!wiki.previousAny && !ctx.shared && (onlyWiki.length || onlyTd.length)) {
     diffs.push({ field: 'previous', wiki: listText(wiki.previous), tarkovDev: listText(task.requires.map((r) => ctx.taskName(r.taskId))) });
   }
 
@@ -298,16 +310,20 @@ export function compareQuest(
     diffs.push({ field: 'counter', wiki: wiki.tierQuests === undefined ? '–' : String(wiki.tierQuests), tarkovDev: counter === undefined ? '–' : String(counter) });
   }
 
-  // Maps: only when both name a few specific maps (quests for "any location" list all of them on tarkov.dev).
-  const tdMaps = [...new Set([task.mapId, ...task.objectives.flatMap((o) => o.mapIds)].filter((id): id is string => !!id).map(ctx.mapName))];
-  const baseMap = (name: string) => looseKey(name).replace(/\b(21|tutorial|night|dark|the)\b/g, '').replace(/\s+/g, ' ').trim();
-  const wikiMaps = wiki.locations.filter((m) => !/^any/i.test(m) && !/arena/i.test(m));
-  if (wikiMaps.length && tdMaps.length && tdMaps.length <= 6) {
-    const a = new Set(wikiMaps.map(baseMap));
-    const b = new Set(tdMaps.map(baseMap));
-    if ([...a].some((m) => !b.has(m)) || [...b].some((m) => !a.has(m))) {
-      diffs.push({ field: 'maps', wiki: listText(wikiMaps), tarkovDev: listText(tdMaps) });
-    }
+  // Maps: the quest's main map on tarkov.dev should be one of the locations the wiki names.
+  // (Objectives list more maps, such as every map an item can be found on.)
+  const sameMap = (a: string, b: string) => {
+    const base = (name: string) => looseKey(name).replace(/\b(21|night|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    return base(a) === base(b);
+  };
+  const wikiMaps = wiki.locations.filter((m) => !/^any/i.test(m));
+  const mainMap = task.mapId ? ctx.mapName(task.mapId) : undefined;
+  if (mainMap && wikiMaps.length && !wikiMaps.some((m) => sameMap(m, mainMap))) {
+    diffs.push({ field: 'maps', wiki: listText(wikiMaps), tarkovDev: mainMap });
+  }
+
+  if (wiki.faction && task.faction !== wiki.faction) {
+    diffs.push({ field: 'faction', wiki: wiki.faction.toUpperCase(), tarkovDev: task.faction === 'any' ? '–' : task.faction.toUpperCase() });
   }
 
   if (wiki.kappa !== undefined && wiki.kappa !== task.kappa) {
@@ -337,12 +353,18 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
   const mapName = (id: string) => data.maps.find((m) => m.id === id)?.name ?? id;
   const mapByName = new Map(data.maps.map((m) => [looseKey(m.name), m.id]));
 
-  // 1. Leave out quests the wiki marks as removed, and quests of the seasonal mode outside it.
+  // 1. Leave out quests the wiki marks as removed, quests of the seasonal mode outside it, and
+  //    quests the seasonal mode does not have.
   const removed: string[] = [];
+  const notInSeason: string[] = [];
   const kept = data.tasks.filter((task) => {
     const quest = questOf(task);
     if (quest?.removed) {
       removed.push(task.name);
+      return false;
+    }
+    if (mode === 'seasonal' && quest?.seasonalUnavailable) {
+      notInSeason.push(task.name);
       return false;
     }
     return !(quest?.seasonal && mode !== 'seasonal');
@@ -370,11 +392,20 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
   }
 
   const taskTitle = new Map(kept.map((t) => [t.id, title(titleFromUrl(t.wiki) ?? t.name)]));
+  const pageUsers = new Map<string, number>();
+  for (const t of kept) {
+    const key = `${taskTitle.get(t.id)}\u0000${t.faction}`;
+    pageUsers.set(key, (pageUsers.get(key) ?? 0) + 1);
+  }
+  // The seasonal mode skips some steps of a chain ("follows directly after X without completing Y").
+  const skipped = (quest: WikiQuest | undefined, taskId: string) =>
+    mode === 'seasonal' && !!quest?.seasonalSkips.some((t) => title(t) === taskTitle.get(taskId));
+  const seasonNotes = (notes: WikiNote[]) => notes.filter((n) => n.kind !== 'seasonalChange' || mode === 'seasonal');
   let matched = 0;
   const unmatched: string[] = [];
   const tasks: Task[] = kept.map((task) => {
     const quest = questOf(task);
-    const requires = task.requires.filter((r) => keptIds.has(r.taskId));
+    const requires = task.requires.filter((r) => keptIds.has(r.taskId) && !skipped(quest, r.taskId));
     const progress: ProgressRequirement[] = task.progress.map((p) => {
       const tier = p.variableId ? counterTier.get(p.variableId) : undefined;
       return tier ? { ...p, tier } : p;
@@ -386,7 +417,7 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
     matched++;
     const next: Task = { ...task, requires, progress };
     if (quest.tier !== undefined) next.tier = quest.tier;
-    const notes: WikiNote[] = quest.notes.filter((n) => n.kind !== 'seasonalChange' || mode === 'seasonal');
+    const notes = seasonNotes(quest.notes);
     if (notes.length) next.notes = notes;
     const diffs = compareQuest(next, quest, {
       traderName,
@@ -395,6 +426,7 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
       taskName: (id) => kept.find((t) => t.id === id)?.name ?? id,
       title,
       gated: task.progress.some((p) => p.type === 'globalVariable'),
+      shared: (pageUsers.get(`${taskTitle.get(task.id)}\u0000${task.faction}`) ?? 0) > 1,
     });
     if (diffs.length) next.diffs = diffs;
     return next;
@@ -403,34 +435,43 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
   // 3. Events and the season, with wiki-only quests where tarkov.dev has none.
   const byTitle = new Map(tasks.map((t) => [taskTitle.get(t.id) as string, t.id]));
   const added: Task[] = [];
+  const traderFor = (name: string | undefined): string => {
+    const known = traderId(name ?? '');
+    if (known) return known;
+    const id = `wiki-${slug(name || 'unknown')}`;
+    if (!traders.some((t) => t.id === id)) traders.push({ id, name: name || '?', levels: [] });
+    traderByName.set(looseKey(name || 'unknown'), id);
+    return id;
+  };
+  // Objectives name maps in their text; "Night Factory" is one map, not also "Factory".
+  const mapsIn = (text: string) => {
+    const found = data.maps.filter((m) => text.includes(m.name));
+    return found.filter((m) => !found.some((o) => o !== m && o.name.includes(m.name))).map((m) => m.id);
+  };
   const wikiTask = (quest: WikiQuest): string | undefined => {
     const key = title(quest.title);
     if (byTitle.has(key)) return byTitle.get(key);
     if (quest.removed) return undefined;
-    let trader = traderId(quest.trader ?? '');
-    if (!trader && quest.trader) {
-      trader = `wiki-${slug(quest.trader)}`;
-      traders.push({ id: trader, name: quest.trader, levels: [] });
-      traderByName.set(looseKey(quest.trader), trader);
-    }
     const id = `wiki-${slug(quest.title)}`;
     const maps = quest.locations.map((m) => mapByName.get(looseKey(m))).filter((m): m is string => !!m);
+    const requirement = (trader: string, type: string, value: number) => {
+      const id = traderId(trader);
+      return id ? [{ traderId: id, type, compare: '>=', value }] : [];
+    };
     const task: Task = {
       id,
       name: quest.title,
-      traderId: trader ?? 'wiki-unknown',
+      traderId: traderFor(quest.trader),
       mapId: maps.length === 1 ? maps[0] : null,
       minLevel: quest.level ?? 1,
-      faction: 'any',
+      faction: quest.faction ?? 'any',
       kappa: false,
       lightkeeper: false,
       wiki: pageUrl(WIKI_BASE, quest.title),
       requires: [],
       traderRequirements: [
-        ...quest.loyalty
-          .map((l) => ({ traderId: traderId(l.trader), level: l.level }))
-          .filter((l): l is { traderId: string; level: number } => !!l.traderId)
-          .map((l) => ({ traderId: l.traderId, type: 'level', compare: '>=', value: l.level })),
+        ...quest.loyalty.flatMap((l) => requirement(l.trader, 'level', l.level)),
+        ...quest.reputation.flatMap((r) => requirement(r.trader, 'reputation', r.value)),
       ],
       progress: [],
       keys: [],
@@ -439,22 +480,30 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
         type: 'wiki',
         description: o.text,
         optional: o.optional,
-        mapIds: data.maps.filter((m) => o.text.includes(m.name)).map((m) => m.id),
+        mapIds: mapsIn(o.text),
       })),
       rewards: wikiRewards(quest.rewards, traderId),
       source: 'wiki',
     };
     if (quest.tier !== undefined) task.tier = quest.tier;
-    if (quest.notes.length) task.notes = quest.notes;
     byTitle.set(key, id);
     added.push(task);
-    // Prerequisites after the task is known, so chains within the season resolve.
-    task.requires = quest.previous
-      .map((p) => {
-        const prev = byTitle.get(title(p)) ?? (wiki.quests.get(title(p)) ? wikiTask(wiki.quests.get(title(p)) as WikiQuest) : undefined);
-        return prev ? { taskId: prev, status: ['complete'] } : undefined;
-      })
-      .filter((r): r is { taskId: string; status: string[] } => !!r);
+    // Prerequisites after the task is known, so chains within the season resolve. A previous quest
+    // that is in neither source stays a note, so the quest does not look open too early.
+    const notes = seasonNotes(quest.notes);
+    const previous = quest.previous.filter((p) => !(mode === 'seasonal' && quest.seasonalSkips.some((t) => title(t) === title(p))));
+    if (quest.previousAny && previous.length > 1) {
+      // One of several quests unlocks it: the data can only say so.
+      notes.push({ kind: 'previousAny', text: previous.join(', ') });
+    } else {
+      for (const p of previous) {
+        const other = wiki.quests.get(title(p));
+        const prev = byTitle.get(title(p)) ?? (other ? wikiTask(other) : undefined);
+        if (prev) task.requires.push({ taskId: prev, status: ['complete'] });
+        else notes.push({ kind: 'previous', text: p });
+      }
+    }
+    if (notes.length) task.notes = notes;
     return id;
   };
 
@@ -474,6 +523,7 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
       wiki: pageUrl(WIKI_BASE, 'Events', event.heading),
       taskIds: [...new Set(taskIds)],
       seasonalOnly: event.seasonalOnly,
+      ...(event.changes.length ? { changes: event.changes } : {}),
     });
   }
   if (mode === 'seasonal') {
@@ -492,6 +542,7 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
         wiki: pageUrl(WIKI_BASE, season.title),
         taskIds: [...new Set(taskIds)],
         seasonalOnly: true,
+        ...(season.modifiers.length ? { changes: season.modifiers.map((m) => `${m.name}: ${m.effect}`) } : {}),
       });
     }
   }
@@ -510,14 +561,25 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
     }).map((d) => ({ stationId: station.id, ...d }));
   });
 
-  // 5. Maps: only the map a location page is about (not "Night Factory" against "Factory").
-  const mapDiffs = data.maps.flatMap((map) => {
+  // 5. Maps: compared only with the page about them (not "Night Factory" with "Factory"); in the
+  //    seasonal mode every map that links to a page gets the page's seasonal notes.
+  const locationOf = (map: GameMap) => {
     const t = titleFromUrl(map.wiki);
-    const location = t ? wiki.locations.get(titleKey(t)) : undefined;
+    return t ? wiki.locations.get(titleKey(t)) : undefined;
+  };
+  const mapDiffs = data.maps.flatMap((map) => {
+    const location = locationOf(map);
     if (!location || looseKey(location.title) !== looseKey(map.name)) return [];
     const diffs = compareLocation(map, location);
     return diffs.length ? [{ mapId: map.id, diffs }] : [];
   });
+  const maps =
+    mode === 'seasonal'
+      ? data.maps.map((map) => {
+          const seasonal = locationOf(map)?.seasonal ?? [];
+          return seasonal.length ? { ...map, notes: seasonal.map((text) => ({ kind: 'seasonalChange' as const, text })) } : map;
+        })
+      : data.maps;
 
   const allTasks = [...tasks, ...added];
   return {
@@ -533,8 +595,17 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
     tasks: allTasks,
     traders,
     hideout,
+    maps,
     events,
-    wiki: { fetchedAt: wiki.fetchedAt, matched, unmatched, removed, maps: mapDiffs, hideout: hideoutDiffs },
+    wiki: {
+      fetchedAt: wiki.fetchedAt,
+      matched,
+      unmatched,
+      removed,
+      ...(mode === 'seasonal' ? { notInSeason } : {}),
+      maps: mapDiffs,
+      hideout: hideoutDiffs,
+    },
   };
 }
 

@@ -97,18 +97,20 @@ export interface Rewards {
 }
 
 /**
- * A condition the wiki lists that the data cannot check: a game edition, the seasonal mode,
- * how the quest differs in the seasonal mode, or another requirement as the wiki words it (English).
+ * A condition the wiki lists that the data cannot check: a game edition, how the quest differs in
+ * the seasonal mode, a previous quest that is not in the data, or another requirement as the wiki
+ * words it (English).
  */
 export interface WikiNote {
-  kind: 'edition' | 'seasonal' | 'seasonalChange' | 'text';
+  kind: 'edition' | 'seasonalChange' | 'previous' | 'previousAny' | 'text';
   text: string;
 }
 
 /**
  * A field where the wiki and tarkov.dev disagree; values are short display texts. Quest fields:
- * trader, level, previous, loyalty, counter, maps, kappa. Map fields: duration, players, extracts,
- * bosses. Hideout fields: items, time, stations, traders, skills.
+ * trader, level, previous, loyalty, counter, maps, faction, kappa. Map fields: duration, players,
+ * extractsPmc, extractsScav, bosses, transits (values: what only that source lists). Hideout
+ * fields: items, time, stations, traders, skills (values: what only that source lists).
  */
 export interface WikiDiff {
   field: string;
@@ -208,6 +210,8 @@ export interface GameMap extends Ref {
   btrStops: MapPoint[];
   /** Hidden stashes such as buried barrel caches and ground caches. */
   stashes: MapPoint[];
+  /** Seasonal mode: how the map differs there, per the wiki (English). */
+  notes?: WikiNote[];
 }
 
 export interface DataMeta {
@@ -232,6 +236,8 @@ export interface GameEvent {
   taskIds: string[];
   /** Only in the seasonal PvP mode. */
   seasonalOnly: boolean;
+  /** What the event changes, or the season's rules for everyone (English, from the wiki). */
+  changes?: string[];
 }
 
 /** What the wiki added to the snapshot, for the data check in the app. */
@@ -243,6 +249,8 @@ export interface WikiSummary {
   unmatched: string[];
   /** tarkov.dev quests the wiki marks as removed from the game; they are left out of the snapshot. */
   removed: string[];
+  /** Seasonal mode: quests that cannot be obtained there, per the wiki; also left out. */
+  notInSeason?: string[];
   /** Map and hideout differences; quest differences are on the tasks (Task.diffs). */
   maps: { mapId: string; diffs: WikiDiff[] }[];
   hideout: { stationId: string; level: number; diffs: WikiDiff[] }[];

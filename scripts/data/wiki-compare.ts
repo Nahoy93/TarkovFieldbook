@@ -12,8 +12,12 @@ export interface WikiLocation {
   enemies: string[];
   /** First column of the Bosses table. */
   bosses: string[];
+  /** Last column of the Bosses table as plain text (guards, the other Goons). */
+  followers: string[];
   extracts: { name: string; faction: 'pmc' | 'scav' | 'all' }[];
   transits: string[];
+  /** How the location differs in the seasonal mode ("{{Seasonal change|...}}"). */
+  seasonal: string[];
 }
 
 /** Rows of the first table in a section, without header rows. */
@@ -22,40 +26,73 @@ function sectionRows(text: string, heading: RegExp, header: RegExp): string[][] 
   return (table ?? []).filter((row) => row.length > 1 && !row.some((cell) => header.test(plainText(cell))));
 }
 
+/** The first line of a cell: "Smugglers' Tunnel<br/>Note: ..." is the extract "Smugglers' Tunnel". */
+const firstLine = (cell = '') => plainText(cell.split(/<br\s*\/?>|\n/i)[0]);
+
 export function parseLocation(page: WikiPage): WikiLocation {
   const box = templateParams(page.text, 'Infobox location') ?? {};
-  const duration = /(\d+)\s*min/i.exec(plainText(box.duration));
+  // Factory's page gives day and night values; the page title is the day map.
+  const duration = /(\d+)\s*min/i.exec(plainText(dayValue(box.duration)));
   const extractRows = sectionRows(page.text, /^extract/i, /^(extraction|name|faction)$/i);
+  const bossRows = sectionRows(page.text, /^bosses$/i, /^(name|image)$/i);
   return {
     title: page.title,
     duration: duration ? Number(duration[1]) : undefined,
-    players: plainText(box.players) || undefined,
+    players: plainText(dayValue(box.players)) || undefined,
     enemies: wikiLinks(box.enemies),
-    bosses: sectionRows(page.text, /^bosses$/i, /^(name|image)$/i).map((row) => wikiLinks(row[0])[0] ?? plainText(row[0])),
+    bosses: bossRows.map((row) => wikiLinks(row[0])[0] ?? plainText(row[0])),
+    followers: bossRows.flatMap((row) => (row.length >= 5 ? [plainText(row[row.length - 1].replace(/<br\s*\/?>/gi, ', '))] : [])),
     extracts: extractRows
       .map((row) => {
         // Image | Name | Faction | ...; a row without the image cell starts with the name.
         const [name, faction] = /^\[\[(?:file|image):/i.test(row[0]) ? [row[1], row[2]] : [row[0], row[1]];
         const f = plainText(faction).toLowerCase();
-        return { name: plainText(name), faction: f.startsWith('pmc') ? 'pmc' : f.startsWith('scav') ? 'scav' : 'all' } as const;
+        return { name: firstLine(name), faction: f.startsWith('pmc') ? 'pmc' : f.startsWith('scav') ? 'scav' : 'all' } as const;
       })
       .filter((e) => e.name),
     transits: sectionRows(page.text, /^transits?$/i, /^(transit|name|faction)$/i)
-      .map((row) => plainText(/^\[\[(?:file|image):/i.test(row[0]) ? row[1] : row[0]))
+      .map((row) => firstLine(/^\[\[(?:file|image):/i.test(row[0]) ? row[1] : row[0]))
+      .filter(Boolean),
+    seasonal: templateCalls(page.text, 'Seasonal change')
+      .map((c) => plainText(c['1'] ?? ''))
       .filter(Boolean),
   };
 }
 
-/** Names match when they are equal apart from case and punctuation, or one is the other plus more words. */
-function sameName(a: string, b: string): boolean {
-  const ka = looseKey(a).replace(/s\b/g, '');
-  const kb = looseKey(b).replace(/s\b/g, '');
-  return ka === kb || ka.startsWith(`${kb} `) || kb.startsWith(`${ka} `);
+/**
+ * Names match when they are equal apart from case, punctuation and plural s, when one is the other
+ * plus more words, or when a word is shortened ("Black Div." and "Black Division").
+ */
+export function sameName(a: string, b: string): boolean {
+  const words = (name: string) =>
+    looseKey(name.replace(/['’`]/g, ''))
+      .split(' ')
+      .map((w) => w.replace(/s$/, ''))
+      .filter(Boolean);
+  const wa = words(a);
+  const wb = words(b);
+  if (!wa.length || !wb.length) return false;
+  const n = Math.min(wa.length, wb.length);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = wa[i].length <= wb[i].length ? [wa[i], wb[i]] : [wb[i], wa[i]];
+    if (x !== y && !(x.length >= 3 && /^[a-z]+$/.test(x) && y.startsWith(x))) return false;
+  }
+  return true;
+}
+
+/** The day value of an infobox field that has both ("Day: 20 minutes<br/>Night: 25 minutes"). */
+export function dayValue(value = ''): string {
+  const day = /day:\s*([\s\S]*?)(?:<br\s*\/?>|night:|$)/i.exec(value);
+  return day ? day[1].trim() : value;
 }
 
 const missingFrom = (names: string[], others: string[]) => names.filter((n) => !others.some((o) => sameName(n, o)));
 const listText = (names: string[]) => (names.length ? [...new Set(names)].join(', ') : '–');
-const players = (value?: string) => (value ?? '').replace(/[\s–—]/g, (c) => (c.trim() ? '-' : ''));
+/** "10-12" from "10–12" or "1-3 (only from own group)"; undefined when the value has no single range ("Level <21: 9-10 Level 21+: 9-12"). */
+const playerRange = (value?: string) => {
+  const ranges = [...(value ?? '').matchAll(/(\d+)\s*[-–—]\s*(\d+)/g)];
+  return ranges.length === 1 ? `${ranges[0][1]}-${ranges[0][2]}` : undefined;
+};
 
 /** Differences between a location page and the tarkov.dev map it describes. */
 export function compareLocation(map: GameMap, wiki: WikiLocation): WikiDiff[] {
@@ -63,8 +100,10 @@ export function compareLocation(map: GameMap, wiki: WikiLocation): WikiDiff[] {
   if (wiki.duration !== undefined && map.raidDuration !== undefined && wiki.duration !== map.raidDuration) {
     diffs.push({ field: 'duration', wiki: `${wiki.duration} min`, tarkovDev: `${map.raidDuration} min` });
   }
-  if (wiki.players && map.players && players(wiki.players) !== players(map.players)) {
-    diffs.push({ field: 'players', wiki: wiki.players, tarkovDev: map.players });
+  const wikiPlayers = playerRange(wiki.players);
+  const tdPlayers = playerRange(map.players);
+  if (wikiPlayers && tdPlayers && wikiPlayers !== tdPlayers) {
+    diffs.push({ field: 'players', wiki: wikiPlayers, tarkovDev: tdPlayers });
   }
 
   for (const side of ['pmc', 'scav'] as const) {
@@ -78,11 +117,16 @@ export function compareLocation(map: GameMap, wiki: WikiLocation): WikiDiff[] {
     }
   }
 
-  const tdBosses = map.bosses.flatMap((b) => [b.name, ...(b.escorts ?? [])]);
+  // Guards are compared through their boss; named followers (Gus, Basmach, the other Goons) count as bosses.
+  const generic = /\b(guard|warrior|follower|sniper|scav|raider|rogue|cultist warrior)s?\b/i;
+  const escorts = map.bosses.flatMap((b) => b.escorts ?? []).filter((e) => !generic.test(e));
+  const tdBosses = [...new Set([...map.bosses.map((b) => b.name), ...escorts])];
   if (wiki.bosses.length && tdBosses.length) {
-    const onlyWiki = missingFrom(wiki.bosses, tdBosses);
-    // A boss tarkov.dev has may still be named in the infobox's enemies (Cultists, Rogues).
-    const onlyTd = missingFrom(tdBosses, [...wiki.bosses, ...wiki.enemies]);
+    const onlyWiki = missingFrom(wiki.bosses, [...tdBosses, ...map.bosses.flatMap((b) => b.escorts ?? [])]);
+    // A boss tarkov.dev has may also be named in the infobox's enemies (Cultists, Rogues) or among the followers.
+    const mentioned = (name: string) =>
+      wiki.followers.some((text) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text));
+    const onlyTd = missingFrom(tdBosses, [...wiki.bosses, ...wiki.enemies]).filter((name) => !mentioned(name));
     if (onlyWiki.length || onlyTd.length) diffs.push({ field: 'bosses', wiki: listText(onlyWiki), tarkovDev: listText(onlyTd) });
   }
 
@@ -132,7 +176,8 @@ export function parseDuration(text: string): number | undefined {
 }
 
 const LINK = String.raw`\[\[([^\]|]+)(?:\|([^\]]*))?\]\]`;
-const linkName = (target: string, label?: string) => plainText(label ?? target.split('#').pop() ?? target);
+const linkName = (target: string, label?: string) =>
+  plainText(label ?? target.split('#').pop() ?? target).replace(/\s+skill$/i, '');
 
 function parseRequirement(line: string, level: WikiStationLevel) {
   const station = /^level\s+(\d+)\s+\[\[hideout[^|\]]*\|([^\]]+)\]\]/i.exec(line);
@@ -167,7 +212,11 @@ export function parseHideout(page: WikiPage): WikiHideout {
       const level: WikiStationLevel = { level: levelNumber, items: [], stations: [], levels: [], other: [], time: parseDuration(row.at(-1) ?? '') };
       // "A Or B" requirement cells (an edition instead of items) keep only the part after the last "Or".
       const cell = (row[1] ?? '').split(/^\s*or\s*$/im).pop() ?? '';
-      for (const { text } of bullets(cell)) parseRequirement(text, level);
+      for (const { depth, text } of bullets(cell)) {
+        // "Optional Task:" lines (the Defective Wall) are no requirements.
+        if (/^optional\b/i.test(plainText(text))) break;
+        if (depth === 1) parseRequirement(text, level);
+      }
       levels.push(level);
     }
     if (name && levels.length) stations.push({ name, levels });
@@ -215,10 +264,11 @@ export function compareStation(
       diffs.push({ field: 'time', wiki: hours(w.time), tarkovDev: hours(level.constructionTime) });
     }
 
+    // tarkov.dev also lists the station's own previous level, which the wiki leaves out.
     compareNames(
       'stations',
       w.stations.map((s) => `${s.name} ${s.level}`),
-      level.stations.map((s) => `${names.station(s.stationId)} ${s.level}`),
+      level.stations.filter((s) => s.stationId !== station.id).map((s) => `${names.station(s.stationId)} ${s.level}`),
     );
     // A line the reader did not understand may be the trader or skill requirement, so those are only compared without one.
     if (!w.other.length) {
