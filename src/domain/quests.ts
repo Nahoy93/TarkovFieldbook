@@ -1,20 +1,41 @@
-import type { Faction, Task, Trader } from '../data/types.ts';
+import type { Faction, Task, TraderRequirement, Trader } from '../data/types.ts';
 
 export type TaskMark = 'done' | 'failed';
-export type TaskStatus = 'done' | 'failed' | 'available' | 'locked';
+/** 'maybe': everything the data can check is met, but the quest also waits for progress it cannot check. */
+export type TaskStatus = 'done' | 'failed' | 'available' | 'maybe' | 'locked';
 
 export interface QuestProgress {
   faction: Faction | null;
   level: number;
   tasks: Record<string, TaskMark>;
+  /** Loyalty level per trader id; a missing trader is at level 1. */
+  traders?: Record<string, number>;
 }
 
-export type LockReason = { kind: 'level'; level: number } | { kind: 'task'; taskId: string; status: string[] };
+export type LockReason =
+  | { kind: 'level'; level: number }
+  | { kind: 'task'; taskId: string; status: string[] }
+  | { kind: 'trader'; traderId: string; level: number }
+  | { kind: 'progress'; type: string };
 
 export interface TaskState {
   status: TaskStatus;
-  /** Why a quest is locked. Empty for every other status. */
+  /** Why a quest is locked, or for 'maybe' what it also waits for. Empty for every other status. */
   reasons: LockReason[];
+}
+
+const compare = (actual: number, method: string, wanted: number) => {
+  if (method === '>') return actual > wanted;
+  if (method === '<=') return actual <= wanted;
+  if (method === '<') return actual < wanted;
+  if (method === '=' || method === '==') return actual === wanted;
+  return actual >= wanted;
+};
+
+/** Whether a trader requirement is met. Only loyalty levels are tracked; other kinds count as met. */
+export function traderRequirementMet(req: TraderRequirement, traders: Record<string, number> = {}): boolean {
+  if (req.type !== 'level') return true;
+  return compare(traders[req.traderId] ?? 1, req.compare, req.value);
 }
 
 /** Quests for the other faction are hidden. Without a chosen faction, all quests are shown. */
@@ -68,9 +89,15 @@ export function computeTaskStates(tasks: Task[], progress: QuestProgress): Map<s
         reasons.push({ kind: 'task', taskId: req.taskId, status: req.status });
       }
     }
+    for (const req of task.traderRequirements) {
+      if (!traderRequirementMet(req, progress.traders)) reasons.push({ kind: 'trader', traderId: req.traderId, level: req.value });
+    }
 
     visiting.delete(task.id);
-    const state: TaskState = { status: reasons.length ? 'locked' : 'available', reasons };
+    let state: TaskState = { status: reasons.length ? 'locked' : 'available', reasons };
+    if (!reasons.length && task.progress?.length) {
+      state = { status: 'maybe', reasons: task.progress.map((p) => ({ kind: 'progress', type: p.type })) };
+    }
     states.set(task.id, state);
     return state;
   };
@@ -132,4 +159,17 @@ export interface KappaProgress {
 export function kappaProgress(tasks: Task[], progress: QuestProgress): KappaProgress {
   const kappa = tasks.filter((t) => t.kappa && isForFaction(t, progress.faction));
   return { done: kappa.filter((t) => progress.tasks[t.id] === 'done').length, total: kappa.length };
+}
+
+/** Traders that some quest needs a higher loyalty level with, and how many levels each has. */
+export function tradersWithLevels(traders: Trader[], tasks: Task[]): { trader: Trader; max: number }[] {
+  const needed = new Map<string, number>();
+  for (const task of tasks) {
+    for (const req of task.traderRequirements) {
+      if (req.type === 'level' && req.value > 1) needed.set(req.traderId, Math.max(needed.get(req.traderId) ?? 0, req.value));
+    }
+  }
+  return traders
+    .filter((trader) => needed.has(trader.id))
+    .map((trader) => ({ trader, max: Math.max(trader.levels.length, needed.get(trader.id) ?? 1) }));
 }

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { computeTaskStates, isForFaction, kappaProgress, marksWithPrerequisites, sortTasks, type QuestProgress } from './quests.ts';
+import {
+  computeTaskStates,
+  isForFaction,
+  kappaProgress,
+  marksWithPrerequisites,
+  sortTasks,
+  tradersWithLevels,
+  type QuestProgress,
+} from './quests.ts';
 import { makeTask } from './testing.ts';
 
 const progress = (extra: Partial<QuestProgress> = {}): QuestProgress => ({
@@ -78,6 +86,47 @@ describe('computeTaskStates', () => {
     expect(states.get('orphan')?.status).toBe('available');
     expect(states.get('a')?.status).toBe('locked');
     expect(states.get('b')?.status).toBe('locked');
+  });
+});
+
+describe('trader levels and progress since patch 1.1', () => {
+  const ll = (traderId: string, value: number) => ({ traderId, type: 'level', compare: '>=', value });
+  const counter = { type: 'globalVariable', variableId: 'v', compare: '>=', value: 2, traderIds: [] };
+
+  it('locks a quest until the loyalty level is set high enough', () => {
+    const tasks = [makeTask('tier2', { traderRequirements: [ll('prapor', 2)] })];
+    expect(computeTaskStates(tasks, progress()).get('tier2')).toEqual({
+      status: 'locked',
+      reasons: [{ kind: 'trader', traderId: 'prapor', level: 2 }],
+    });
+    expect(computeTaskStates(tasks, progress({ traders: { prapor: 2 } })).get('tier2')?.status).toBe('available');
+  });
+
+  it('does not lock on trader requirements it cannot track', () => {
+    const tasks = [makeTask('rep', { traderRequirements: [{ traderId: 'prapor', type: 'reputation', compare: '>=', value: 0.5 }] })];
+    expect(computeTaskStates(tasks, progress()).get('rep')?.status).toBe('available');
+  });
+
+  it('marks a quest that waits for unknown progress as maybe, once everything else is met', () => {
+    const tasks = [
+      makeTask('first'),
+      makeTask('group2', { requires: [complete('first')], progress: [counter] }),
+      makeTask('after', { requires: [{ taskId: 'group2', status: ['active'] }] }),
+    ];
+    expect(computeTaskStates(tasks, progress()).get('group2')?.status).toBe('locked');
+    const states = computeTaskStates(tasks, progress({ tasks: { first: 'done' } }));
+    expect(states.get('group2')).toEqual({ status: 'maybe', reasons: [{ kind: 'progress', type: 'globalVariable' }] });
+    // A maybe quest is not known to be started, so it does not unlock what needs it started.
+    expect(states.get('after')?.status).toBe('locked');
+  });
+
+  it('lists traders that some quest needs a higher level with', () => {
+    const traders = [
+      { id: 'prapor', name: 'Prapor', levels: [1, 2, 3, 4].map((level) => ({ level })) },
+      { id: 'fence', name: 'Fence', levels: [] },
+    ];
+    const tasks = [makeTask('a', { traderRequirements: [ll('prapor', 3), ll('fence', 1)] })];
+    expect(tradersWithLevels(traders, tasks)).toEqual([{ trader: traders[0], max: 4 }]);
   });
 });
 

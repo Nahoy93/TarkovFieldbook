@@ -9,15 +9,17 @@ import {
   kappaProgress,
   marksWithPrerequisites,
   sortTasks,
+  tradersWithLevels,
   type TaskState,
   type TaskStatus,
 } from '../domain/quests.ts';
 import { useFormat } from '../format.ts';
 import { useProfile, useStore } from '../state/store.ts';
 import { QuestCard } from './QuestCard.tsx';
+import { TraderLevels } from './TraderLevels.tsx';
 
 type StatusFilter = TaskStatus | 'all';
-const STATUS_FILTERS: StatusFilter[] = ['available', 'locked', 'done', 'failed', 'all'];
+const STATUS_FILTERS: StatusFilter[] = ['available', 'maybe', 'locked', 'done', 'failed', 'all'];
 const PAGE = 40;
 
 function matchesSearch(task: Task, query: string): boolean {
@@ -38,6 +40,7 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
   const format = useFormat();
   const profile = useProfile();
   const markTasks = useStore((s) => s.markTasks);
+  const setTraderLevel = useStore((s) => s.setTraderLevel);
 
   const [status, setStatus] = useState<StatusFilter>('available');
   const [traderId, setTraderId] = useState<string | null>(null);
@@ -73,6 +76,8 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
   const traderCounts = new Map<string, number>();
   for (const task of byStatus) traderCounts.set(task.traderId, (traderCounts.get(task.traderId) ?? 0) + 1);
   const traders = data.traders.filter((tr) => tasks.some((task) => task.traderId === tr.id));
+  const levelRows = useMemo(() => tradersWithLevels(data.traders, data.tasks), [data.traders, data.tasks]);
+  const maybeCount = status === 'available' ? statusCount('maybe') : 0;
   const mapsWithTasks = data.maps.filter((m) => tasks.some((task) => task.mapId === m.id));
 
   const resetPaging = <T,>(fn: (v: T) => void) => (v: T) => {
@@ -138,6 +143,8 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
           {t('quests.moreFilters')}
         </button>
         <div id="quest-more-filters" className={moreFilters ? 'xf open' : 'xf'}>
+          <TraderLevels rows={levelRows} levels={profile.traders} onChange={setTraderLevel} />
+
           <label className="fld col">
             <span>{t('quests.map')}</span>
             <select value={mapId} onChange={(e) => resetPaging(setMapId)(e.target.value)}>
@@ -169,6 +176,7 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
       <section className="ql" aria-live="polite">
         <p className="cnt-line">{t('quests.showing', { count: visible.length })}</p>
         {profile.faction === null && <p className="hint">{t('quests.chooseFaction')}</p>}
+        {status === 'maybe' && <p className="hint">{t('quests.maybeHint')}</p>}
         {visible.length === 0 && <p className="empty">{t('quests.empty')}</p>}
         {visible.slice(0, shown).map((task) => (
           <QuestCard
@@ -176,6 +184,7 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
             task={task}
             state={states.get(task.id) as TaskState}
             level={profile.level}
+            traderLevels={profile.traders}
             lookups={lookups}
             format={format}
             onMark={(mark) => markTasks({ [task.id]: mark })}
@@ -186,6 +195,14 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
           <button type="button" className="btn more" onClick={() => setShown((n) => n + PAGE)}>
             {t('quests.showMore', { count: Math.min(PAGE, visible.length - shown) })}
           </button>
+        )}
+        {maybeCount > 0 && visible.length <= shown && (
+          <p className="hint">
+            {t('quests.maybeNote', { count: maybeCount })}{' '}
+            <button type="button" className="lnk" onClick={() => resetPaging(setStatus)('maybe')}>
+              {t('quests.showMaybe')}
+            </button>
+          </p>
         )}
       </section>
     </div>

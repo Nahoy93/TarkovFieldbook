@@ -60,4 +60,26 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Items' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Next level/ }).textContent).toContain('items left to find');
   });
+
+  it('unlocks quests by trader level and lists quests that wait for more trader tasks', async () => {
+    act(() => {
+      useStore.getState().setFaction('usec');
+      useStore.getState().setLevel(12);
+      useStore.getState().markTasks({ shortage: 'done' });
+    });
+    render(<App />);
+    expect(await screen.findByRole('article', { name: 'Sanitary Standards - Part 1' })).toBeTruthy();
+    expect(screen.queryByRole('article', { name: 'Textile - Part 1' })).toBeNull();
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Lojalitetsnivå hos Ragman' })).getByRole('button', { name: '2' }));
+    expect(await screen.findByRole('article', { name: 'Textile - Part 1' })).toBeTruthy();
+    expect(useStore.getState().profiles.pvp.traders).toEqual({ ragman: 2 });
+
+    // Operation Aquarius waits for more Therapist tasks: not in the available list, but pointed to.
+    expect(screen.queryByRole('article', { name: 'Operation Aquarius - Part 1' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Visa dem' }));
+    const aquarius = await screen.findByRole('article', { name: 'Operation Aquarius - Part 1' });
+    expect(within(aquarius).getByText('Kanske tillgänglig')).toBeTruthy();
+    expect(within(aquarius).getByText('Fler klarade uppdrag hos Therapist')).toBeTruthy();
+  });
 });

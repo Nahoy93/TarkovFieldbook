@@ -22,6 +22,8 @@ export interface Store extends SavedState {
   /** Sets or clears marks for the active mode. `null` clears. */
   markTasks: (marks: Record<string, TaskMark | null>) => void;
   setStationLevel: (stationId: string, level: number) => void;
+  /** Loyalty level with a trader; 1 (the start) is not stored. */
+  setTraderLevel: (traderId: string, level: number) => void;
   setCollected: (key: string, count: number) => void;
   resetProfile: (mode: GameMode) => void;
   replaceState: (state: SavedState) => void;
@@ -54,6 +56,13 @@ export const useStore = create<Store>()(
           }),
         setStationLevel: (stationId, level) =>
           update((p) => ({ ...p, hideout: { ...p.hideout, [stationId]: Math.max(0, Math.floor(level)) } })),
+        setTraderLevel: (traderId, level) =>
+          update((p) => {
+            const traders = { ...p.traders };
+            if (level > 1) traders[traderId] = Math.floor(level);
+            else delete traders[traderId];
+            return { ...p, traders };
+          }),
         setCollected: (key, count) =>
           update((p) => {
             const items = { ...p.items };

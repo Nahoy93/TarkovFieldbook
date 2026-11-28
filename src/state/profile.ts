@@ -7,6 +7,7 @@ export const LANGS: Lang[] = ['sv', 'en'];
 export const MODES: GameMode[] = ['pvp', 'pve'];
 export const MAX_LEVEL = 79;
 const MAX_STATION_LEVEL = 10;
+const MAX_TRADER_LEVEL = 10;
 const MAX_ITEM_COUNT = 10_000_000;
 
 /** Progress for one game mode. PvP and PvE are tracked separately. */
@@ -15,6 +16,8 @@ export interface Profile {
   level: number;
   tasks: Record<string, TaskMark>;
   hideout: Record<string, number>;
+  /** Loyalty level per trader id. A trader that is not listed is at level 1. */
+  traders: Record<string, number>;
   /** Collected count per item need key (see ItemNeed.key). */
   items: Record<string, number>;
 }
@@ -33,7 +36,7 @@ export interface SavedState {
 export const EXPORT_APP = 'tarkovfieldbook';
 export const EXPORT_VERSION = 1;
 
-export const emptyProfile = (): Profile => ({ faction: null, level: 1, tasks: {}, hideout: {}, items: {} });
+export const emptyProfile = (): Profile => ({ faction: null, level: 1, tasks: {}, hideout: {}, traders: {}, items: {} });
 
 export function defaultLang(): Lang {
   const language = typeof navigator === 'undefined' ? '' : navigator.language;
@@ -71,6 +74,7 @@ export function sanitizeProfile(value: unknown): Profile {
     level: clampLevel(value.level),
     tasks,
     hideout: counts(value.hideout, MAX_STATION_LEVEL),
+    traders: Object.fromEntries(Object.entries(counts(value.traders, MAX_TRADER_LEVEL)).filter(([, level]) => level > 1)),
     items: counts(value.items, MAX_ITEM_COUNT),
   };
 }

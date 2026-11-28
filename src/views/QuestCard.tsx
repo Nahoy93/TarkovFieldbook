@@ -2,22 +2,23 @@ import { useTranslation } from 'react-i18next';
 import { KeyIcon } from '../components/controls.tsx';
 import type { Lookups } from '../data/useGameData.ts';
 import type { ProgressRequirement, Task, TaskRequirement, TraderRequirement } from '../data/types.ts';
-import type { TaskMark, TaskState } from '../domain/quests.ts';
+import { traderRequirementMet, type TaskMark, type TaskState } from '../domain/quests.ts';
 import type { Format } from '../format.ts';
 
 interface Props {
   task: Task;
   state: TaskState;
   level: number;
+  traderLevels: Record<string, number>;
   lookups: Lookups;
   format: Format;
   onMark: (mark: TaskMark | null) => void;
   onMarkChain: () => void;
 }
 
-const STATUS_CLASS = { available: 'p-avail', locked: 'p-locked', done: 'p-done', failed: 'p-failed' } as const;
+const STATUS_CLASS = { available: 'p-avail', maybe: 'p-maybe', locked: 'p-locked', done: 'p-done', failed: 'p-failed' } as const;
 
-export function QuestCard({ task, state, level, lookups, format, onMark, onMarkChain }: Props) {
+export function QuestCard({ task, state, level, traderLevels, lookups, format, onMark, onMarkChain }: Props) {
   const { t } = useTranslation();
   const finished = state.status === 'done' || state.status === 'failed';
   const lockedByTasks = state.reasons.some((r) => r.kind === 'task');
@@ -97,11 +98,20 @@ export function QuestCard({ task, state, level, lookups, format, onMark, onMarkC
                   </span>
                 );
               })}
-              {task.traderRequirements.map((req) => (
-                <span key={`${req.traderId}-${req.type}`} className="chip un" title={t('quests.notTracked')}>
-                  {traderRequirement(req)}
-                </span>
-              ))}
+              {task.traderRequirements.map((req) =>
+                req.type === 'level' ? (
+                  <span
+                    key={`${req.traderId}-${req.type}`}
+                    className={finished || traderRequirementMet(req, traderLevels) ? 'chip ok' : 'chip no'}
+                  >
+                    {traderRequirement(req)}
+                  </span>
+                ) : (
+                  <span key={`${req.traderId}-${req.type}`} className="chip un" title={t('quests.notTracked')}>
+                    {traderRequirement(req)}
+                  </span>
+                ),
+              )}
               {task.progress.map((req, index) => (
                 <span key={`p${index}`} className="chip un" title={t('quests.progressTitle')}>
                   {progressRequirement(req)}

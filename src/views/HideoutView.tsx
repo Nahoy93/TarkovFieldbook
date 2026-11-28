@@ -85,7 +85,11 @@ export function HideoutView({ data, lookups }: { data: GameData; lookups: Lookup
                         </span>
                       ))}
                       {level.traders.map((req) => (
-                        <span key={req.traderId} className="chip un" title={t('quests.notTracked')}>
+                        <span
+                          key={req.traderId}
+                          className={(profile.traders[req.traderId] ?? 1) >= req.level ? 'chip ok' : 'chip no'}
+                          title={t('hideout.traderReqTitle')}
+                        >
                           {t('hideout.traderReq', { trader: lookups.traderName(req.traderId), level: req.level })}
                         </span>
                       ))}

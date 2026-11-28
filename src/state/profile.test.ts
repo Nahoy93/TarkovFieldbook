@@ -11,9 +11,17 @@ describe('sanitizeProfile', () => {
         level: 120.4,
         tasks: { a: 'done', b: 'failed', c: 'started', d: 1 },
         hideout: { generator: 2.7, broken: 'x', negative: -1 },
+        traders: { prapor: 3, therapist: 1, skier: 'x', jaeger: 40 },
         items: { salewa: 3, junk: Number.NaN },
       }),
-    ).toEqual({ faction: 'usec', level: 79, tasks: { a: 'done', b: 'failed' }, hideout: { generator: 2 }, items: { salewa: 3 } });
+    ).toEqual({
+      faction: 'usec',
+      level: 79,
+      tasks: { a: 'done', b: 'failed' },
+      hideout: { generator: 2 },
+      traders: { prapor: 3, jaeger: 10 },
+      items: { salewa: 3 },
+    });
     expect(sanitizeProfile('nonsense')).toEqual(emptyProfile());
     expect(sanitizeProfile({ faction: 'scav', level: 0 })).toMatchObject({ faction: null, level: 1 });
   });
@@ -22,7 +30,7 @@ describe('sanitizeProfile', () => {
 describe('export and import', () => {
   const state: SavedState = {
     settings: { lang: 'en', theme: 'm90', mode: 'pve' },
-    profiles: { pvp: { ...emptyProfile(), level: 42, tasks: { debut: 'done' } }, pve: emptyProfile() },
+    profiles: { pvp: { ...emptyProfile(), level: 42, tasks: { debut: 'done' }, traders: { prapor: 2 } }, pve: emptyProfile() },
   };
 
   it('round-trips progress for both modes', () => {

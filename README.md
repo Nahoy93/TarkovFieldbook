@@ -8,7 +8,7 @@ A companion for Escape from Tarkov: quest tracker, hideout planner, a list of it
 
 Phase 0, the foundation, is in place:
 
-- **Quests**: faction and level, done and failed marks, automatic unlocking from prerequisites (complete, failed and started), requirements, needed keys and rewards on every card, filters by status, trader and map, Kappa and Lightkeeper progress, and "done, with all earlier quests" for players who start mid-wipe.
+- **Quests**: faction, level and loyalty level (LL) per trader, done and failed marks, automatic unlocking from prerequisites (complete, failed and started) and trader levels, requirements, needed keys and rewards on every card, filters by status, trader and map, Kappa and Lightkeeper progress, and "done, with all earlier quests" for players who start mid-wipe. Since patch 1.1 many side quests also wait for more completed tasks with their trader; the data does not say exactly when, so those are listed separately as "maybe available".
 - **Hideout**: set each station's level, see what the next level needs (items, station levels, trader levels, skills) and totals for the next level and for everything left.
 - **Items**: one list of items to collect for the hideout and quests, with counts you can fill in or tick off. Found-in-raid items are kept apart.
 - **Maps**: an overview of the map data that is already fetched (extracts, transits, bosses, locked doors, hidden stashes, hazards, BTR stops). The interactive map comes in the next phase.
