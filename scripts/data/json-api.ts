@@ -218,6 +218,13 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>, mode?: Gam
       compareMethod: pick(r, 'compareMethod', 'compare_method', 'compare'),
       value: pick(r, 'value', 'level'),
     })),
+    otherRequirements: list(t.otherRequirements).map((r) => ({
+      type: r.type,
+      variableId: r.variableId,
+      compareMethod: pick(r, 'compareMethod', 'compare'),
+      value: r.value,
+      traders: asArray(r.traders).map((tr) => ref('traders', isObject(tr) ? (refId(tr, 'trader', 'trader_id', 'id') ?? tr) : tr)),
+    })),
     neededKeys: list(t.neededKeys).map((k) => ({
       keys: (Array.isArray(k.keys) ? k.keys : Array.isArray(k.key_ids) ? k.key_ids : []).map((key) => itemRef(key)),
       map: ref('maps', pick(k, 'map', 'map_id', 'mapId')),

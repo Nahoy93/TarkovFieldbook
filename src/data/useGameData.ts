@@ -12,7 +12,7 @@ const cache = new Map<GameMode, Promise<GameData>>();
 export function loadGameData(mode: GameMode): Promise<GameData> {
   let pending = cache.get(mode);
   if (!pending) {
-    pending = fetch(`${import.meta.env.BASE_URL}data/${mode}.json`).then(async (response) => {
+    pending = fetch(`${import.meta.env.BASE_URL}data/${mode}.json?v=${__BUILD_ID__}`).then(async (response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return (await response.json()) as GameData;
     });

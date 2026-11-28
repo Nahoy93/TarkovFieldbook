@@ -8,6 +8,7 @@ import type {
   MapPoint,
   Objective,
   Position,
+  ProgressRequirement,
   Ref,
   Rewards,
   Task,
@@ -78,6 +79,13 @@ export interface RawTask {
     requirementType?: Maybe<string>;
     compareMethod?: Maybe<string>;
     value?: Maybe<number>;
+  }>;
+  otherRequirements?: List<{
+    type?: Maybe<string>;
+    variableId?: Maybe<string>;
+    compareMethod?: Maybe<string>;
+    value?: Maybe<number>;
+    traders?: List<RawRef>;
   }>;
   neededKeys?: List<{ keys?: List<RawItem>; map?: Maybe<RawRef> }>;
   objectives?: List<RawObjective>;
@@ -298,6 +306,21 @@ export function normalizeTask(raw: RawTask): Task | undefined {
         value: num(r.value) ?? 0,
       }))
       .filter((r) => r.traderId),
+    progress: list(raw.otherRequirements).map((r) => {
+      const requirement: ProgressRequirement = {
+        type: str(r.type) ?? 'unknown',
+        traderIds: list(r.traders)
+          .map((t) => str(t.id))
+          .filter((id): id is string => !!id),
+      };
+      const variableId = str(r.variableId);
+      const compare = str(r.compareMethod);
+      const value = num(r.value);
+      if (variableId) requirement.variableId = variableId;
+      if (compare) requirement.compare = compare;
+      if (value !== undefined) requirement.value = value;
+      return requirement;
+    }),
     keys: list(raw.neededKeys)
       .map((k) => ({
         mapId: str(k.map?.id) ?? null,

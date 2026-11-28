@@ -78,6 +78,12 @@ const sv: Messages = {
       other: '{{trader}} {{type}} {{compare}} {{value}}',
     },
     notTracked: 'Handlarnivåer följs inte än. Kolla det i spelet.',
+    progressReq: {
+      globalVariable: 'Fler klarade uppdrag hos {{trader}}',
+      dialogue: 'Dialogval hos {{trader}}',
+      other: 'Annat upplåsningskrav',
+    },
+    progressTitle: 'Sedan patch 1.1 låses det här questet upp efter mer framsteg hos handlaren. Datan säger inte exakt när, så kolla hos handlaren i spelet.',
     keyTitle: 'Nyckel som behövs på {{map}}',
     keyTitleAny: 'Nyckel som behövs',
     noRequirements: 'Inga krav',

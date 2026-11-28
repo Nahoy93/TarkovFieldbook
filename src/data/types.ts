@@ -46,6 +46,19 @@ export interface TraderRequirement {
   value: number;
 }
 
+/**
+ * An unlock condition the data names but cannot check. Since patch 1.1 many side quests wait for a
+ * game counter that completing more of the trader's quests raises (type 'globalVariable', unlocked
+ * at `value`), and a few for a choice in a trader dialogue (type 'dialogue').
+ */
+export interface ProgressRequirement {
+  type: string;
+  variableId?: string;
+  compare?: string;
+  value?: number;
+  traderIds: string[];
+}
+
 export interface TaskKeys {
   mapId: string | null;
   keys: ItemRef[];
@@ -89,6 +102,7 @@ export interface Task {
   image?: string;
   requires: TaskRequirement[];
   traderRequirements: TraderRequirement[];
+  progress: ProgressRequirement[];
   keys: TaskKeys[];
   objectives: Objective[];
   rewards: Rewards;

@@ -76,6 +76,12 @@ const en = {
       other: '{{trader}} {{type}} {{compare}} {{value}}',
     },
     notTracked: 'Trader levels are not tracked yet. Check this in the game.',
+    progressReq: {
+      globalVariable: 'More completed {{trader}} tasks',
+      dialogue: 'Dialogue choice with {{trader}}',
+      other: 'Other unlock condition',
+    },
+    progressTitle: 'Since patch 1.1 this quest unlocks after more progress with the trader. The data does not say exactly when, so check with the trader in the game.',
     keyTitle: 'Key needed on {{map}}',
     keyTitleAny: 'Key needed',
     noRequirements: 'No requirements',

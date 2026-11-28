@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { KeyIcon } from '../components/controls.tsx';
 import type { Lookups } from '../data/useGameData.ts';
-import type { Task, TaskRequirement, TraderRequirement } from '../data/types.ts';
+import type { ProgressRequirement, Task, TaskRequirement, TraderRequirement } from '../data/types.ts';
 import type { TaskMark, TaskState } from '../domain/quests.ts';
 import type { Format } from '../format.ts';
 
@@ -32,9 +32,17 @@ export function QuestCard({ task, state, level, lookups, format, onMark, onMarkC
     return t('quests.traderReq.other', values);
   };
 
+  const progressRequirement = (req: ProgressRequirement) => {
+    const trader = lookups.traderName(req.traderIds[0] ?? task.traderId);
+    if (req.type === 'globalVariable') return t('quests.progressReq.globalVariable', { trader });
+    if (req.type === 'dialogue') return t('quests.progressReq.dialogue', { trader });
+    return t('quests.progressReq.other');
+  };
+
   const r = task.rewards;
   const hasRewards = r.xp > 0 || r.standing.length || r.items.length || r.offers.length || r.skills.length || r.traders.length;
-  const hasRequirements = task.minLevel > 1 || task.requires.length || task.traderRequirements.length || task.keys.length;
+  const hasRequirements =
+    task.minLevel > 1 || task.requires.length || task.traderRequirements.length || task.progress.length || task.keys.length;
   const mapName = lookups.mapName(task.mapId);
 
   return (
@@ -92,6 +100,11 @@ export function QuestCard({ task, state, level, lookups, format, onMark, onMarkC
               {task.traderRequirements.map((req) => (
                 <span key={`${req.traderId}-${req.type}`} className="chip un" title={t('quests.notTracked')}>
                   {traderRequirement(req)}
+                </span>
+              ))}
+              {task.progress.map((req, index) => (
+                <span key={`p${index}`} className="chip un" title={t('quests.progressTitle')}>
+                  {progressRequirement(req)}
                 </span>
               ))}
               {task.keys.flatMap((group) =>

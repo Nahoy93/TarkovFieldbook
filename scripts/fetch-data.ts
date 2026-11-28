@@ -20,7 +20,6 @@ import {
   JSON_BASE,
   REQUIRED,
   adaptJsonApi,
-  collection,
   datasetUrl,
   describeLayout,
   type Dataset,
@@ -81,89 +80,6 @@ export function untranslatedTexts(value: unknown): number {
   return count;
 }
 
-const tally = (values: unknown[]) => {
-  const counts: Record<string, number> = {};
-  for (const value of values) {
-    const key = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : value == null ? 'unset' : typeof value;
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-  return counts;
-};
-
-/**
- * How quests are gated in the live file: which quests have no prerequisites, and what the
- * otherRequirements entries look like. Logged in CI only, to work out how to read them.
- */
-function gatingReport(tasksDoc: unknown, tradersDoc: unknown): string[] {
-  const tasks = collection(tasksDoc, ['tasks'], (r) => typeof r.name === 'string');
-  const traders = new Map(collection(tradersDoc, [], (r) => typeof r.name === 'string').map((t) => [String(t.id), String(t.name)]));
-  const ids = new Set(tasks.map((t) => String(t.id)));
-  const list = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is Record<string, unknown> => typeof v === 'object' && v !== null) : []);
-  const open = tasks.filter((t) => list(t.taskRequirements).length === 0);
-  const others = tasks.flatMap((t) => list(t.otherRequirements));
-  return [
-    `quests without task prerequisites per trader: ${summary(tally(open.map((t) => traders.get(String(t.trader)) ?? t.trader)))}`,
-    `  of those, with level > 1: ${open.filter((t) => Number(t.minPlayerLevel) > 1).length}, with otherRequirements: ${open.filter((t) => list(t.otherRequirements).length).length}`,
-    `otherRequirements types: ${summary(tally(others.map((o) => o.type)))}; compare: ${summary(tally(others.map((o) => o.compareMethod)))}`,
-    `  variableId is a task id: ${others.filter((o) => ids.has(String(o.variableId))).length} of ${others.length}; distinct variableIds: ${new Set(others.map((o) => o.variableId)).size}; values: ${summary(tally(others.map((o) => o.value)))}`,
-  ];
-}
-
-/**
- * Where each otherRequirements variable id occurs anywhere in the documents (path patterns, with
- * record keys as * and list positions as []), plus its text if a language file has one. CI only:
- * this is to find out what raises the variables.
- */
-function variableReport(docs: Partial<Record<Dataset, unknown>>, dicts: Partial<Record<Dataset, Map<string, string>>>): string[] {
-  const tasks = collection(docs.tasks, ['tasks'], (r) => typeof r.name === 'string');
-  const gated = new Map<string, { quests: number; values: number[]; traders: Set<string> }>();
-  for (const task of tasks) {
-    for (const o of Array.isArray(task.otherRequirements) ? task.otherRequirements : []) {
-      const id = typeof o?.variableId === 'string' ? o.variableId : undefined;
-      if (!id) continue;
-      const entry = gated.get(id) ?? { quests: 0, values: [], traders: new Set<string>() };
-      entry.quests += 1;
-      if (typeof o.value === 'number') entry.values.push(o.value);
-      entry.traders.add(String(task.trader));
-      gated.set(id, entry);
-    }
-  }
-  const found = new Map<string, Map<string, number>>();
-  const walk = (node: unknown, path: string, depth: number) => {
-    if (typeof node === 'string') {
-      if (gated.has(node)) {
-        const paths = found.get(node) ?? new Map<string, number>();
-        paths.set(path, (paths.get(path) ?? 0) + 1);
-        found.set(node, paths);
-      }
-    } else if (Array.isArray(node)) node.forEach((child) => walk(child, `${path}[]`, depth + 1));
-    else if (typeof node === 'object' && node !== null) {
-      for (const [key, child] of Object.entries(node)) {
-        // Record keys (ids) become *, so paths group across records.
-        const part = /^[0-9a-f]{24}$/i.test(key) || (depth === 2 && path.endsWith('.tasks')) ? '*' : key;
-        if (gated.has(key)) {
-          const paths = found.get(key) ?? new Map<string, number>();
-          paths.set(`${path} (as key)`, (paths.get(`${path} (as key)`) ?? 0) + 1);
-          found.set(key, paths);
-        }
-        walk(child, `${path}.${part}`, depth + 1);
-      }
-    }
-  };
-  for (const [name, doc] of Object.entries(docs)) walk(doc, name, 0);
-  const textOf = (id: string) => {
-    for (const dict of Object.values(dicts)) {
-      for (const key of [id, `${id} name`, `${id} Name`, `${id} description`]) if (dict?.has(key)) return dict.get(key);
-    }
-    return undefined;
-  };
-  return [...gated].map(([id, g]) => {
-    const where = [...(found.get(id) ?? new Map<string, number>())].map(([path, n]) => `${path} x${n}`).join(', ');
-    const text = textOf(id);
-    return `variable ${id}${text ? ` "${text.slice(0, 60)}"` : ''}: gates ${g.quests} quests (values ${Math.min(...g.values)}-${Math.max(...g.values)}, traders ${g.traders.size}); found at: ${where}`;
-  });
-}
-
 const summary = (counts: Record<string, number>) =>
   Object.entries(counts)
     .map(([kind, n]) => `${kind} ${n}`)
@@ -172,7 +88,6 @@ const summary = (counts: Record<string, number>) =>
 export async function fetchLive(mode: GameMode, options: FetchOptions = {}): Promise<GameData> {
   const { get = getJson, base = jsonBase(), log = console.log, layout = Boolean(process.env.CI) } = options;
   const docs: Partial<Record<Dataset, unknown>> = {};
-  const dicts: Partial<Record<Dataset, Map<string, string>>> = {};
   const parts: Record<string, string> = {};
 
   for (const dataset of DATASETS) {
@@ -190,9 +105,7 @@ export async function fetchLive(mode: GameMode, options: FetchOptions = {}): Pro
     let status: string;
     try {
       const lang = await getFirst(get, [datasetUrl(base, mode, dataset, DATA_LANG), `${base}/${dataset}_${DATA_LANG}`]);
-      const dict = dictionaryOf(lang);
-      dicts[dataset] = dict;
-      const { applied, unsupported } = translateDocument(doc, dict);
+      const { applied, unsupported } = translateDocument(doc, dictionaryOf(lang));
       status = unsupported.length
         ? `ok, ${applied} texts; unread translation paths: ${unsupported.slice(0, 3).join(' ')}`
         : `ok, ${applied} texts`;
@@ -232,14 +145,6 @@ export async function fetchLive(mode: GameMode, options: FetchOptions = {}): Pro
   parts.references = missing ? `ok, unresolved ids: ${summary(unresolved)}` : 'ok';
   parts.texts = untranslated ? `ok, ${untranslated} untranslated` : 'ok';
   log(`  records: ${summary(found)}; tasks per game mode in the file: ${summary(taskModes)}`);
-  if (layout) {
-    for (const line of gatingReport(docs.tasks, docs.traders)) log(`  ${line}`);
-    for (const line of variableReport(docs, dicts)) log(`  ${line}`);
-    const objectiveTypes = collection(docs.tasks, ['tasks'], (r) => typeof r.name === 'string').flatMap((t) =>
-      (Array.isArray(t.objectives) ? t.objectives : []).map((o) => (o as { type?: unknown }).type),
-    );
-    log(`  objective types: ${summary(tally(objectiveTypes))}`);
-  }
   if (missing) log(`  ! unresolved ids: ${summary(unresolved)}`);
   if (untranslated) log(`  ! ${untranslated} texts still look like translation keys`);
   return data;

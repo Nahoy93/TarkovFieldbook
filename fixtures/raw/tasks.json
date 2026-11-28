@@ -867,6 +867,14 @@
    }
   ],
   "traderRequirements": [],
+  "otherRequirements": [
+   {
+    "type": "globalVariable",
+    "variableId": "sample-therapist-group-2",
+    "compareMethod": ">=",
+    "value": 2
+   }
+  ],
   "neededKeys": [
    {
     "keys": [

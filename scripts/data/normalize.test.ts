@@ -136,6 +136,23 @@ describe('normalizeGameData', () => {
     expect(data.tasks[0]).toMatchObject({ objectives: [], requires: [] });
   });
 
+  it('keeps unlock conditions it cannot check', () => {
+    const task = {
+      id: 't',
+      name: 'T',
+      trader: { id: 'p' },
+      otherRequirements: [
+        { type: 'globalVariable', variableId: 'v1', compareMethod: '>=', value: 3 },
+        { type: 'dialogue', traders: [{ id: 'p' }] },
+      ],
+    };
+    const data = normalizeGameData({ tasks: [task], traders: [], hideoutStations: [], maps: [] }, meta);
+    expect(data.tasks[0].progress).toEqual([
+      { type: 'globalVariable', variableId: 'v1', compare: '>=', value: 3, traderIds: [] },
+      { type: 'dialogue', traderIds: ['p'] },
+    ]);
+  });
+
   it('names the record when one cannot be read', () => {
     const tasks = [{ id: 'broken', name: 'T', trader: { id: 'p' }, taskRequirements: [{ task: { id: 'x' }, status: [1] }] }];
     expect(() => normalizeGameData({ tasks, traders: [], hideoutStations: [], maps: [] }, meta)).toThrow(/^task broken: /);

@@ -63,6 +63,16 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
         withZones: objectives.filter((o) => o.zones?.length).length,
         withLocations: objectives.filter((o) => o.locations?.length).length,
         unknownRequirements: `${unknownRequirements.length} of ${requirements.length}`,
+        withTaskPrerequisites: data.tasks.filter((t) => t.requires.length).length,
+        withTraderLevel: data.tasks.filter((t) => t.traderRequirements.some((r) => r.type === 'level' && r.value > 1)).length,
+        withProgress: data.tasks.filter((t) => t.progress.length).length,
+        openAtStart: data.tasks.filter(
+          (t) =>
+            t.minLevel <= 1 &&
+            !t.requires.length &&
+            !t.progress.length &&
+            !t.traderRequirements.some((r) => r.type === 'level' && r.value > 1),
+        ).length,
         hideoutLevels: data.hideout.reduce((n, s) => n + s.levels.length, 0),
         hideoutItems: hideoutNeeds(data.hideout, {}, 'all').length,
         questItems: questNeeds(data.tasks, states, 'remaining').length,

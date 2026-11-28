@@ -13,6 +13,7 @@ export function makeTask(id: string, extra: Partial<Task> = {}): Task {
     lightkeeper: false,
     requires: [],
     traderRequirements: [],
+    progress: [],
     keys: [],
     objectives: [],
     rewards: { xp: 0, standing: [], items: [], offers: [], skills: [], traders: [] },

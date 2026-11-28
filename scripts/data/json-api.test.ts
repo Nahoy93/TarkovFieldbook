@@ -110,7 +110,16 @@ describe('adaptJsonApi with the live field shapes', () => {
       tasks: {
         data: {
           tasks: {
-            t2: { name: 'Two', trader: 'prapor', taskRequirements: [{ task: 't1', status: 'complete' }], finishRewards: { skillLevelReward: [{ skill: { id: 'Metabolism' }, level: 1 }] } },
+            t2: {
+              name: 'Two',
+              trader: 'prapor',
+              taskRequirements: [{ task: 't1', status: 'complete' }],
+              otherRequirements: [
+                { id: 'r1', type: 'globalVariable', variableId: 'v1', compareMethod: '>=', value: 2 },
+                { id: 'r2', type: 'dialogue', traders: ['prapor'] },
+              ],
+              finishRewards: { skillLevelReward: [{ skill: { id: 'Metabolism' }, level: 1 }] },
+            },
           },
         },
       },
@@ -118,6 +127,10 @@ describe('adaptJsonApi with the live field shapes', () => {
     const data = normalizeGameData(raw, { mode: 'pvp', source: 'tarkov.dev', lang: 'en', fetchedAt: '', parts: {} });
     expect(data.tasks[0].requires).toEqual([{ taskId: 't1', status: ['complete'] }]);
     expect(data.tasks[0].rewards.skills).toEqual([{ name: 'Metabolism', level: 1 }]);
+    expect(data.tasks[0].progress).toEqual([
+      { type: 'globalVariable', variableId: 'v1', compare: '>=', value: 2, traderIds: [] },
+      { type: 'dialogue', traderIds: ['prapor'] },
+    ]);
     expect(data.hideout[0].levels[0].items).toEqual([{ item: expect.objectContaining({ id: 'plug' }), count: 2, foundInRaid: true }]);
     expect(data.hideout[0].levels[0].skills).toEqual([{ name: 'Endurance', level: 2 }]);
     expect(data.maps[0].bosses).toEqual([{ name: 'Reshala', slug: 'reshala', chance: 0.3, locations: [{ name: 'Dorms', chance: 1 }] }]);
