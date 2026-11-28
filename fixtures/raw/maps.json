@@ -1,0 +1,473 @@
+[
+ {
+  "id": "customs",
+  "name": "Customs",
+  "normalizedName": "customs",
+  "description": "A large industrial area next to the Tarkov port, with dorms, a factory and a fuel depot.",
+  "wiki": "https://escapefromtarkov.fandom.com/wiki/Customs",
+  "raidDuration": 40,
+  "players": "10-12",
+  "minPlayerLevel": null,
+  "maxPlayerLevel": null,
+  "accessKeys": [],
+  "bosses": [
+   {
+    "boss": {
+     "name": "Reshala",
+     "normalizedName": "reshala"
+    },
+    "spawnChance": 0.35,
+    "spawnLocations": [
+     {
+      "name": "Dorms",
+      "chance": 0.6
+     },
+     {
+      "name": "Stronghold",
+      "chance": 0.4
+     }
+    ]
+   },
+   {
+    "boss": {
+     "name": "Cultist Priest",
+     "normalizedName": "cultist-priest"
+    },
+    "spawnChance": 0.2,
+    "spawnLocations": [
+     {
+      "name": "Fortress",
+      "chance": 1
+     }
+    ]
+   }
+  ],
+  "extracts": [
+   {
+    "id": "cu-zb1011",
+    "name": "ZB-1011",
+    "faction": "pmc",
+    "position": {
+     "x": 620,
+     "y": -120,
+     "z": 0
+    }
+   },
+   {
+    "id": "cu-crossroads",
+    "name": "Crossroads",
+    "faction": "pmc",
+    "position": {
+     "x": -330,
+     "y": -240,
+     "z": 0
+    }
+   },
+   {
+    "id": "cu-gas",
+    "name": "Old Gas Station",
+    "faction": "pmc",
+    "position": {
+     "x": 270,
+     "y": -210,
+     "z": 0
+    }
+   },
+   {
+    "id": "cu-shack",
+    "name": "Shack",
+    "faction": "scav",
+    "position": {
+     "x": -280,
+     "y": 20,
+     "z": 0
+    }
+   },
+   {
+    "id": "cu-boat",
+    "name": "Smuggler's Boat",
+    "faction": "shared",
+    "position": {
+     "x": 120,
+     "y": 150,
+     "z": 0
+    }
+   }
+  ],
+  "transits": [
+   {
+    "id": "cu-t-factory",
+    "description": "Transit to Factory",
+    "map": {
+     "id": "factory"
+    },
+    "conditions": null,
+    "position": {
+     "x": 400,
+     "y": -60,
+     "z": 0
+    }
+   },
+   {
+    "id": "cu-t-interchange",
+    "description": "Transit to Interchange",
+    "map": {
+     "id": "interchange"
+    },
+    "conditions": "Requires 2 raids completed",
+    "position": {
+     "x": -400,
+     "y": 120,
+     "z": 0
+    }
+   }
+  ],
+  "locks": [
+   {
+    "lockType": "door",
+    "key": {
+     "id": "tarcone-key",
+     "name": "Tarcone Director's office key",
+     "shortName": "Tarcone",
+     "iconLink": null
+    },
+    "needsPower": false,
+    "position": {
+     "x": 318,
+     "y": -62,
+     "z": 0
+    }
+   },
+   {
+    "lockType": "door",
+    "key": {
+     "id": "machinery-key",
+     "name": "Machinery key",
+     "shortName": "Machinery",
+     "iconLink": null
+    },
+    "needsPower": false,
+    "position": {
+     "x": 212,
+     "y": -148,
+     "z": 0
+    }
+   },
+   {
+    "lockType": "door",
+    "key": {
+     "id": "dorm-314-key",
+     "name": "Dorm room 314 marked key",
+     "shortName": "314",
+     "iconLink": null
+    },
+    "needsPower": false,
+    "position": {
+     "x": 260,
+     "y": -120,
+     "z": 0
+    }
+   }
+  ],
+  "switches": [],
+  "hazards": [],
+  "btrStops": [],
+  "lootContainers": [
+   {
+    "lootContainer": {
+     "id": "buried-barrel-cache",
+     "name": "Buried barrel cache"
+    },
+    "position": {
+     "x": -200,
+     "y": 80,
+     "z": 0
+    }
+   },
+   {
+    "lootContainer": {
+     "id": "buried-barrel-cache",
+     "name": "Buried barrel cache"
+    },
+    "position": {
+     "x": 40,
+     "y": -260,
+     "z": 0
+    }
+   },
+   {
+    "lootContainer": {
+     "id": "ground-cache",
+     "name": "Ground cache"
+    },
+    "position": {
+     "x": 360,
+     "y": 60,
+     "z": 0
+    }
+   },
+   {
+    "lootContainer": {
+     "id": "weapon-box",
+     "name": "Weapon box"
+    },
+    "position": {
+     "x": 10,
+     "y": 10,
+     "z": 0
+    }
+   },
+   {
+    "lootContainer": {
+     "id": "ground-cache",
+     "name": "Ground cache"
+    },
+    "position": {
+     "x": -120,
+     "y": -180,
+     "z": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "woods",
+  "name": "Woods",
+  "normalizedName": "woods",
+  "description": "Forest around a sawmill and a crashed plane, with a lake and an abandoned village.",
+  "wiki": "https://escapefromtarkov.fandom.com/wiki/Woods",
+  "raidDuration": 45,
+  "players": "10-14",
+  "minPlayerLevel": null,
+  "maxPlayerLevel": null,
+  "accessKeys": [],
+  "bosses": [
+   {
+    "boss": {
+     "name": "Shturman",
+     "normalizedName": "shturman"
+    },
+    "spawnChance": 0.4,
+    "spawnLocations": [
+     {
+      "name": "Sawmill",
+      "chance": 1
+     }
+    ]
+   },
+   {
+    "boss": {
+     "name": "Cultist Priest",
+     "normalizedName": "cultist-priest"
+    },
+    "spawnChance": 0.2,
+    "spawnLocations": [
+     {
+      "name": "Scav bunker",
+      "chance": 0.5
+     },
+     {
+      "name": "Abandoned village",
+      "chance": 0.5
+     }
+    ]
+   }
+  ],
+  "extracts": [
+   {
+    "id": "wo-un",
+    "name": "UN Roadblock",
+    "faction": "pmc",
+    "position": {
+     "x": -400,
+     "y": 300,
+     "z": 0
+    }
+   },
+   {
+    "id": "wo-outskirts",
+    "name": "Outskirts",
+    "faction": "pmc",
+    "position": {
+     "x": 300,
+     "y": -350,
+     "z": 0
+    }
+   },
+   {
+    "id": "wo-southvex",
+    "name": "South V-Ex",
+    "faction": "pmc",
+    "position": {
+     "x": 100,
+     "y": -420,
+     "z": 0
+    }
+   },
+   {
+    "id": "wo-old-station",
+    "name": "Old Station",
+    "faction": "scav",
+    "position": {
+     "x": 500,
+     "y": 100,
+     "z": 0
+    }
+   },
+   {
+    "id": "wo-factory-gate",
+    "name": "Factory Gate",
+    "faction": "shared",
+    "position": {
+     "x": -100,
+     "y": 450,
+     "z": 0
+    }
+   }
+  ],
+  "transits": [
+   {
+    "id": "wo-t-factory",
+    "description": "Transit to Factory",
+    "map": {
+     "id": "factory"
+    },
+    "conditions": null,
+    "position": {
+     "x": -120,
+     "y": 440,
+     "z": 0
+    }
+   }
+  ],
+  "locks": [],
+  "switches": [],
+  "hazards": [
+   {
+    "hazardType": "minefield",
+    "name": "Minefield",
+    "position": {
+     "x": -300,
+     "y": 100,
+     "z": 0
+    }
+   },
+   {
+    "hazardType": "minefield",
+    "name": "Minefield",
+    "position": {
+     "x": 250,
+     "y": 300,
+     "z": 0
+    }
+   }
+  ],
+  "btrStops": [
+   {
+    "name": "Sawmill",
+    "position": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    }
+   },
+   {
+    "name": "Scav bunker",
+    "position": {
+     "x": -200,
+     "y": -100,
+     "z": 0
+    }
+   }
+  ],
+  "lootContainers": [
+   {
+    "lootContainer": {
+     "id": "buried-barrel-cache",
+     "name": "Buried barrel cache"
+    },
+    "position": {
+     "x": -60,
+     "y": 220,
+     "z": 0
+    }
+   },
+   {
+    "lootContainer": {
+     "id": "buried-barrel-cache",
+     "name": "Buried barrel cache"
+    },
+    "position": {
+     "x": 330,
+     "y": -100,
+     "z": 0
+    }
+   }
+  ]
+ },
+ {
+  "id": "factory",
+  "name": "Factory",
+  "normalizedName": "factory",
+  "description": "A small, dark industrial complex. Short raids and close-quarters fights.",
+  "wiki": "https://escapefromtarkov.fandom.com/wiki/Factory",
+  "raidDuration": 20,
+  "players": "5-6",
+  "minPlayerLevel": null,
+  "maxPlayerLevel": null,
+  "accessKeys": [],
+  "bosses": [
+   {
+    "boss": {
+     "name": "Tagilla",
+     "normalizedName": "tagilla"
+    },
+    "spawnChance": 0.3,
+    "spawnLocations": [
+     {
+      "name": "Factory",
+      "chance": 1
+     }
+    ]
+   }
+  ],
+  "extracts": [
+   {
+    "id": "fa-gate3",
+    "name": "Gate 3",
+    "faction": "shared",
+    "position": {
+     "x": 60,
+     "y": -30,
+     "z": 0
+    }
+   },
+   {
+    "id": "fa-gate0",
+    "name": "Gate 0",
+    "faction": "shared",
+    "position": {
+     "x": -50,
+     "y": 40,
+     "z": 0
+    }
+   },
+   {
+    "id": "fa-cellars",
+    "name": "Cellars",
+    "faction": "pmc",
+    "position": {
+     "x": 10,
+     "y": 70,
+     "z": 0
+    }
+   }
+  ],
+  "transits": [],
+  "locks": [],
+  "switches": [],
+  "hazards": [],
+  "btrStops": [],
+  "lootContainers": []
+ }
+]

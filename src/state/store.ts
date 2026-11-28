@@ -1,0 +1,80 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type { Faction, GameMode } from '../data/types.ts';
+import type { TaskMark } from '../domain/quests.ts';
+import type { ThemeId } from '../theme/themes.ts';
+import {
+  clampLevel,
+  defaultSettings,
+  emptyProfile,
+  sanitizeState,
+  type Lang,
+  type Profile,
+  type SavedState,
+} from './profile.ts';
+
+export interface Store extends SavedState {
+  setLang: (lang: Lang) => void;
+  setTheme: (theme: ThemeId) => void;
+  setMode: (mode: GameMode) => void;
+  setFaction: (faction: Faction | null) => void;
+  setLevel: (level: number) => void;
+  /** Sets or clears marks for the active mode. `null` clears. */
+  markTasks: (marks: Record<string, TaskMark | null>) => void;
+  setStationLevel: (stationId: string, level: number) => void;
+  setCollected: (key: string, count: number) => void;
+  resetProfile: (mode: GameMode) => void;
+  replaceState: (state: SavedState) => void;
+}
+
+export const STORAGE_KEY = 'tarkovfieldbook';
+
+export const useStore = create<Store>()(
+  persist(
+    (set) => {
+      const update = (fn: (profile: Profile) => Profile) =>
+        set((s) => ({ profiles: { ...s.profiles, [s.settings.mode]: fn(s.profiles[s.settings.mode]) } }));
+      return {
+        settings: defaultSettings(),
+        profiles: { pvp: emptyProfile(), pve: emptyProfile() },
+
+        setLang: (lang) => set((s) => ({ settings: { ...s.settings, lang } })),
+        setTheme: (theme) => set((s) => ({ settings: { ...s.settings, theme } })),
+        setMode: (mode) => set((s) => ({ settings: { ...s.settings, mode } })),
+        setFaction: (faction) => update((p) => ({ ...p, faction })),
+        setLevel: (level) => update((p) => ({ ...p, level: clampLevel(level) })),
+        markTasks: (marks) =>
+          update((p) => {
+            const tasks = { ...p.tasks };
+            for (const [id, mark] of Object.entries(marks)) {
+              if (mark) tasks[id] = mark;
+              else delete tasks[id];
+            }
+            return { ...p, tasks };
+          }),
+        setStationLevel: (stationId, level) =>
+          update((p) => ({ ...p, hideout: { ...p.hideout, [stationId]: Math.max(0, Math.floor(level)) } })),
+        setCollected: (key, count) =>
+          update((p) => {
+            const items = { ...p.items };
+            if (count > 0) items[key] = Math.floor(count);
+            else delete items[key];
+            return { ...p, items };
+          }),
+        resetProfile: (mode) => set((s) => ({ profiles: { ...s.profiles, [mode]: emptyProfile() } })),
+        replaceState: (state) => set(() => state),
+      };
+    },
+    {
+      name: STORAGE_KEY,
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s): SavedState => ({ settings: s.settings, profiles: s.profiles }),
+      // Saved data is checked like an imported file, so a damaged value cannot break the app.
+      merge: (saved, current) => ({ ...current, ...sanitizeState(saved, current.settings) }),
+    },
+  ),
+);
+
+export const useProfile = () => useStore((s) => s.profiles[s.settings.mode]);
+export const useSettings = () => useStore((s) => s.settings);

@@ -1,0 +1,572 @@
+[
+ {
+  "id": "generator",
+  "name": "Generator",
+  "normalizedName": "generator",
+  "imageLink": null,
+  "levels": [
+   {
+    "level": 1,
+    "constructionTime": 3600,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "spark-plug",
+       "name": "Spark plug",
+       "shortName": "Plug",
+       "iconLink": null
+      },
+      "count": 3,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "pliers",
+       "name": "Pliers",
+       "shortName": "Pliers",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "roubles",
+       "name": "Roubles",
+       "shortName": "RUB",
+       "iconLink": null
+      },
+      "count": 25000,
+      "attributes": []
+     }
+    ],
+    "stationLevelRequirements": [],
+    "skillRequirements": [],
+    "traderRequirements": []
+   },
+   {
+    "level": 2,
+    "constructionTime": 14400,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "electric-motor",
+       "name": "Electric motor",
+       "shortName": "Motor",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "corrugated-hose",
+       "name": "Corrugated hose",
+       "shortName": "Hose",
+       "iconLink": null
+      },
+      "count": 2,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "car-battery",
+       "name": "Car battery",
+       "shortName": "Battery",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     }
+    ],
+    "stationLevelRequirements": [
+     {
+      "station": {
+       "id": "workbench"
+      },
+      "level": 1
+     }
+    ],
+    "skillRequirements": [],
+    "traderRequirements": [
+     {
+      "trader": {
+       "id": "mechanic"
+      },
+      "value": 2
+     }
+    ]
+   },
+   {
+    "level": 3,
+    "constructionTime": 36000,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "electric-motor",
+       "name": "Electric motor",
+       "shortName": "Motor",
+       "iconLink": null
+      },
+      "count": 2,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "car-battery",
+       "name": "Car battery",
+       "shortName": "Battery",
+       "iconLink": null
+      },
+      "count": 2,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "power-filter",
+       "name": "Military power filter",
+       "shortName": "MPF",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": [
+       {
+        "type": "foundInRaid",
+        "name": "foundInRaid",
+        "value": "true"
+       }
+      ]
+     }
+    ],
+    "stationLevelRequirements": [
+     {
+      "station": {
+       "id": "workbench"
+      },
+      "level": 2
+     },
+     {
+      "station": {
+       "id": "lavatory"
+      },
+      "level": 2
+     }
+    ],
+    "skillRequirements": [],
+    "traderRequirements": [
+     {
+      "trader": {
+       "id": "mechanic"
+      },
+      "value": 3
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lavatory",
+  "name": "Lavatory",
+  "normalizedName": "lavatory",
+  "imageLink": null,
+  "levels": [
+   {
+    "level": 1,
+    "constructionTime": 1800,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "toilet-paper",
+       "name": "Toilet paper",
+       "shortName": "TP",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "soap",
+       "name": "Pack of soap",
+       "shortName": "Soap",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     }
+    ],
+    "stationLevelRequirements": [],
+    "skillRequirements": [],
+    "traderRequirements": []
+   },
+   {
+    "level": 2,
+    "constructionTime": 10800,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "corrugated-hose",
+       "name": "Corrugated hose",
+       "shortName": "Hose",
+       "iconLink": null
+      },
+      "count": 3,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "duct-tape",
+       "name": "Duct tape",
+       "shortName": "Tape",
+       "iconLink": null
+      },
+      "count": 2,
+      "attributes": []
+     }
+    ],
+    "stationLevelRequirements": [
+     {
+      "station": {
+       "id": "generator"
+      },
+      "level": 1
+     }
+    ],
+    "skillRequirements": [],
+    "traderRequirements": []
+   },
+   {
+    "level": 3,
+    "constructionTime": 28800,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "electric-drill",
+       "name": "Electric drill",
+       "shortName": "Drill",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "corrugated-hose",
+       "name": "Corrugated hose",
+       "shortName": "Hose",
+       "iconLink": null
+      },
+      "count": 3,
+      "attributes": [
+       {
+        "type": "foundInRaid",
+        "name": "foundInRaid",
+        "value": "true"
+       }
+      ]
+     }
+    ],
+    "stationLevelRequirements": [
+     {
+      "station": {
+       "id": "generator"
+      },
+      "level": 2
+     }
+    ],
+    "skillRequirements": [
+     {
+      "name": "Strength",
+      "level": 2
+     }
+    ],
+    "traderRequirements": []
+   }
+  ]
+ },
+ {
+  "id": "medstation",
+  "name": "Medstation",
+  "normalizedName": "medstation",
+  "imageLink": null,
+  "levels": [
+   {
+    "level": 1,
+    "constructionTime": 1800,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "salewa",
+       "name": "Salewa first aid kit",
+       "shortName": "Salewa",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": [
+       {
+        "type": "foundInRaid",
+        "name": "foundInRaid",
+        "value": "true"
+       }
+      ]
+     },
+     {
+      "item": {
+       "id": "roubles",
+       "name": "Roubles",
+       "shortName": "RUB",
+       "iconLink": null
+      },
+      "count": 30000,
+      "attributes": []
+     }
+    ],
+    "stationLevelRequirements": [],
+    "skillRequirements": [],
+    "traderRequirements": []
+   },
+   {
+    "level": 2,
+    "constructionTime": 14400,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "ophthalmoscope",
+       "name": "Ophthalmoscope",
+       "shortName": "OScope",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "salewa",
+       "name": "Salewa first aid kit",
+       "shortName": "Salewa",
+       "iconLink": null
+      },
+      "count": 2,
+      "attributes": [
+       {
+        "type": "foundInRaid",
+        "name": "foundInRaid",
+        "value": "true"
+       }
+      ]
+     }
+    ],
+    "stationLevelRequirements": [
+     {
+      "station": {
+       "id": "generator"
+      },
+      "level": 1
+     }
+    ],
+    "skillRequirements": [],
+    "traderRequirements": [
+     {
+      "trader": {
+       "id": "therapist"
+      },
+      "value": 2
+     }
+    ]
+   },
+   {
+    "level": 3,
+    "constructionTime": 36000,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "ledx",
+       "name": "LEDX Skin Transilluminator",
+       "shortName": "LEDX",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": [
+       {
+        "type": "foundInRaid",
+        "name": "foundInRaid",
+        "value": "true"
+       }
+      ]
+     },
+     {
+      "item": {
+       "id": "ophthalmoscope",
+       "name": "Ophthalmoscope",
+       "shortName": "OScope",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     }
+    ],
+    "stationLevelRequirements": [
+     {
+      "station": {
+       "id": "generator"
+      },
+      "level": 2
+     }
+    ],
+    "skillRequirements": [
+     {
+      "name": "Vitality",
+      "level": 2
+     }
+    ],
+    "traderRequirements": [
+     {
+      "trader": {
+       "id": "therapist"
+      },
+      "value": 3
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "workbench",
+  "name": "Workbench",
+  "normalizedName": "workbench",
+  "imageLink": null,
+  "levels": [
+   {
+    "level": 1,
+    "constructionTime": 2700,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "screwdriver",
+       "name": "Screwdriver",
+       "shortName": "Scdr",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "pliers",
+       "name": "Pliers",
+       "shortName": "Pliers",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "bolts",
+       "name": "Bolts",
+       "shortName": "Bolts",
+       "iconLink": null
+      },
+      "count": 2,
+      "attributes": []
+     }
+    ],
+    "stationLevelRequirements": [],
+    "skillRequirements": [],
+    "traderRequirements": []
+   },
+   {
+    "level": 2,
+    "constructionTime": 18000,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "toolset",
+       "name": "Toolset",
+       "shortName": "Tools",
+       "iconLink": null
+      },
+      "count": 2,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "electric-drill",
+       "name": "Electric drill",
+       "shortName": "Drill",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     }
+    ],
+    "stationLevelRequirements": [
+     {
+      "station": {
+       "id": "generator"
+      },
+      "level": 1
+     }
+    ],
+    "skillRequirements": [],
+    "traderRequirements": [
+     {
+      "trader": {
+       "id": "mechanic"
+      },
+      "value": 2
+     }
+    ]
+   },
+   {
+    "level": 3,
+    "constructionTime": 43200,
+    "itemRequirements": [
+     {
+      "item": {
+       "id": "toolset",
+       "name": "Toolset",
+       "shortName": "Tools",
+       "iconLink": null
+      },
+      "count": 1,
+      "attributes": []
+     },
+     {
+      "item": {
+       "id": "circuit-board",
+       "name": "Military circuit board",
+       "shortName": "MCB",
+       "iconLink": null
+      },
+      "count": 2,
+      "attributes": [
+       {
+        "type": "foundInRaid",
+        "name": "foundInRaid",
+        "value": "true"
+       }
+      ]
+     }
+    ],
+    "stationLevelRequirements": [
+     {
+      "station": {
+       "id": "generator"
+      },
+      "level": 3
+     }
+    ],
+    "skillRequirements": [],
+    "traderRequirements": [
+     {
+      "trader": {
+       "id": "mechanic"
+      },
+      "value": 3
+     }
+    ]
+   }
+  ]
+ }
+]

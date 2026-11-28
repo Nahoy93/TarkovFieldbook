@@ -1,0 +1,173 @@
+/**
+ * Normalized game data, as written by `scripts/fetch-data.ts` to `public/data/<mode>.json`.
+ * The app only depends on these shapes, never on the raw tarkov.dev API response.
+ */
+
+export type GameMode = 'pvp' | 'pve';
+export type Faction = 'usec' | 'bear';
+
+export interface Ref {
+  id: string;
+  name: string;
+}
+
+export interface ItemRef extends Ref {
+  shortName?: string;
+  icon?: string;
+}
+
+export interface Position {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Zone {
+  id: string;
+  mapId: string | null;
+  position?: Position;
+  outline?: Position[];
+  top?: number;
+  bottom?: number;
+}
+
+/** Status values from tarkov.dev: 'complete', 'active' or 'failed'. */
+export type RequirementStatus = string;
+
+export interface TaskRequirement {
+  taskId: string;
+  status: RequirementStatus[];
+}
+
+export interface TraderRequirement {
+  traderId: string;
+  type: string;
+  compare: string;
+  value: number;
+}
+
+export interface TaskKeys {
+  mapId: string | null;
+  keys: ItemRef[];
+}
+
+export interface Objective {
+  id: string;
+  type: string;
+  description: string;
+  optional: boolean;
+  mapIds: string[];
+  items?: ItemRef[];
+  count?: number;
+  foundInRaid?: boolean;
+  questItem?: ItemRef;
+  markerItem?: ItemRef;
+  zones?: Zone[];
+  locations?: { mapId: string | null; positions: Position[] }[];
+}
+
+export interface Rewards {
+  xp: number;
+  standing: { traderId: string; value: number }[];
+  items: { item: ItemRef; count: number }[];
+  offers: { traderId: string; level: number; item: ItemRef }[];
+  skills: { name: string; level: number }[];
+  traders: Ref[];
+}
+
+export interface Task {
+  id: string;
+  name: string;
+  slug?: string;
+  traderId: string;
+  mapId: string | null;
+  minLevel: number;
+  faction: 'any' | Faction;
+  kappa: boolean;
+  lightkeeper: boolean;
+  wiki?: string;
+  image?: string;
+  requires: TaskRequirement[];
+  traderRequirements: TraderRequirement[];
+  keys: TaskKeys[];
+  objectives: Objective[];
+  rewards: Rewards;
+}
+
+export interface TraderLevel {
+  level: number;
+  playerLevel?: number;
+  reputation?: number;
+  commerce?: number;
+}
+
+export interface Trader extends Ref {
+  slug?: string;
+  image?: string;
+  levels: TraderLevel[];
+}
+
+export interface HideoutItemRequirement {
+  item: ItemRef;
+  count: number;
+  foundInRaid?: boolean;
+}
+
+export interface HideoutLevel {
+  level: number;
+  constructionTime: number;
+  items: HideoutItemRequirement[];
+  stations: { stationId: string; level: number }[];
+  skills: { name: string; level: number }[];
+  traders: { traderId: string; level: number }[];
+}
+
+export interface HideoutStation extends Ref {
+  slug?: string;
+  image?: string;
+  levels: HideoutLevel[];
+}
+
+export interface MapPoint {
+  id?: string;
+  name: string;
+  position?: Position;
+}
+
+export interface GameMap extends Ref {
+  slug?: string;
+  description?: string;
+  wiki?: string;
+  raidDuration?: number;
+  players?: string;
+  minLevel?: number;
+  maxLevel?: number;
+  accessKeys: ItemRef[];
+  bosses: { name: string; slug?: string; chance: number; locations: { name: string; chance: number }[] }[];
+  extracts: (MapPoint & { faction: string })[];
+  transits: (MapPoint & { toMapId: string | null; conditions?: string })[];
+  locks: (MapPoint & { lockType?: string; key?: ItemRef; needsPower?: boolean })[];
+  switches: (MapPoint & { switchType?: string })[];
+  hazards: (MapPoint & { hazardType?: string })[];
+  btrStops: MapPoint[];
+  /** Hidden stashes such as buried barrel caches and ground caches. */
+  stashes: MapPoint[];
+}
+
+export interface DataMeta {
+  mode: GameMode;
+  fetchedAt: string;
+  source: 'tarkov.dev' | 'fixtures';
+  lang: string;
+  counts: { tasks: number; traders: number; stations: number; maps: number };
+  /** Optional parts of the snapshot: 'ok', or the error that made it fall back. */
+  parts: Record<string, string>;
+}
+
+export interface GameData {
+  meta: DataMeta;
+  tasks: Task[];
+  traders: Trader[];
+  hideout: HideoutStation[];
+  maps: GameMap[];
+}

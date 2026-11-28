@@ -1,0 +1,1465 @@
+[
+ {
+  "id": "debut",
+  "name": "Debut",
+  "normalizedName": "debut",
+  "trader": {
+   "id": "prapor",
+   "name": "Prapor"
+  },
+  "map": null,
+  "experience": 1700,
+  "minPlayerLevel": 1,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Debut",
+  "taskImageLink": null,
+  "taskRequirements": [],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "debut-1",
+    "type": "shoot",
+    "description": "Eliminate 5 Scavs all over the Tarkov territory",
+    "optional": false,
+    "maps": [],
+    "count": 5
+   },
+   {
+    "id": "debut-2",
+    "type": "giveItem",
+    "description": "Hand over 2 MP-133 shotguns",
+    "optional": false,
+    "maps": [],
+    "items": [
+     {
+      "id": "mp133",
+      "name": "MP-133 12ga pump-action shotgun",
+      "shortName": "MP-133",
+      "iconLink": null
+     }
+    ],
+    "count": 2,
+    "foundInRaid": false
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "prapor"
+     },
+     "standing": 0.02
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 15000
+    }
+   ],
+   "offerUnlock": [
+    {
+     "trader": {
+      "id": "prapor"
+     },
+     "level": 1,
+     "item": {
+      "id": "pso",
+      "name": "PSO scope mount",
+      "shortName": "PSO",
+      "iconLink": null
+     }
+    }
+   ],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "checking",
+  "name": "Checking",
+  "normalizedName": "checking",
+  "trader": {
+   "id": "prapor",
+   "name": "Prapor"
+  },
+  "map": {
+   "id": "customs",
+   "name": "Customs"
+  },
+  "experience": 2100,
+  "minPlayerLevel": 2,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Checking",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "debut"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [
+   {
+    "keys": [
+     {
+      "id": "machinery-key",
+      "name": "Machinery key",
+      "shortName": "Machinery",
+      "iconLink": null
+     }
+    ],
+    "map": {
+     "id": "customs"
+    }
+   }
+  ],
+  "objectives": [
+   {
+    "id": "checking-1",
+    "type": "findQuestItem",
+    "description": "Locate and obtain the Bronze pocket watch on Customs",
+    "optional": false,
+    "maps": [
+     {
+      "id": "customs",
+      "name": "Customs"
+     }
+    ],
+    "questItem": {
+     "id": "bronze-watch",
+     "name": "Bronze pocket watch on a chain",
+     "shortName": "Watch",
+     "iconLink": null
+    },
+    "count": 1,
+    "possibleLocations": [
+     {
+      "map": {
+       "id": "customs"
+      },
+      "positions": [
+       {
+        "x": 212,
+        "y": -148,
+        "z": 1
+       }
+      ]
+     }
+    ],
+    "zones": [
+     {
+      "id": "z-watch",
+      "map": {
+       "id": "customs"
+      },
+      "position": {
+       "x": 212,
+       "y": -148,
+       "z": 0
+      },
+      "outline": [
+       {
+        "x": 206,
+        "y": -152,
+        "z": 0
+       },
+       {
+        "x": 218,
+        "y": -152,
+        "z": 0
+       },
+       {
+        "x": 218,
+        "y": -144,
+        "z": 0
+       },
+       {
+        "x": 206,
+        "y": -144,
+        "z": 0
+       }
+      ],
+      "top": 10,
+      "bottom": -2
+     }
+    ]
+   },
+   {
+    "id": "checking-2",
+    "type": "giveQuestItem",
+    "description": "Hand over the pocket watch",
+    "optional": false,
+    "maps": [],
+    "questItem": {
+     "id": "bronze-watch",
+     "name": "Bronze pocket watch on a chain",
+     "shortName": "Watch",
+     "iconLink": null
+    },
+    "count": 1
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "prapor"
+     },
+     "standing": 0.03
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 20000
+    },
+    {
+     "item": {
+      "id": "ai-2",
+      "name": "AI-2 medkit",
+      "shortName": "AI-2",
+      "iconLink": null
+     },
+     "count": 2
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "shootout-picnic",
+  "name": "Shootout Picnic",
+  "normalizedName": "shootout-picnic",
+  "trader": {
+   "id": "prapor",
+   "name": "Prapor"
+  },
+  "map": {
+   "id": "woods",
+   "name": "Woods"
+  },
+  "experience": 3600,
+  "minPlayerLevel": 5,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Shootout_Picnic",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "debut"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "picnic-1",
+    "type": "shoot",
+    "description": "Eliminate 15 Scavs on Woods",
+    "optional": false,
+    "maps": [
+     {
+      "id": "woods",
+      "name": "Woods"
+     }
+    ],
+    "count": 15
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "prapor"
+     },
+     "standing": 0.03
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 30000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "delivery-from-the-past",
+  "name": "Delivery from the Past",
+  "normalizedName": "delivery-from-the-past",
+  "trader": {
+   "id": "prapor",
+   "name": "Prapor"
+  },
+  "map": {
+   "id": "customs",
+   "name": "Customs"
+  },
+  "experience": 7300,
+  "minPlayerLevel": 5,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Delivery_from_the_Past",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "checking"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [
+   {
+    "keys": [
+     {
+      "id": "tarcone-key",
+      "name": "Tarcone Director's office key",
+      "shortName": "Tarcone",
+      "iconLink": null
+     }
+    ],
+    "map": {
+     "id": "customs"
+    }
+   }
+  ],
+  "objectives": [
+   {
+    "id": "delivery-1",
+    "type": "findQuestItem",
+    "description": "Obtain the secure folder 0022 in the Factory office",
+    "optional": false,
+    "maps": [
+     {
+      "id": "factory",
+      "name": "Factory"
+     }
+    ],
+    "questItem": {
+     "id": "folder-0022",
+     "name": "Secure folder 0022",
+     "shortName": "Folder",
+     "iconLink": null
+    },
+    "count": 1,
+    "possibleLocations": [
+     {
+      "map": {
+       "id": "factory"
+      },
+      "positions": [
+       {
+        "x": -18,
+        "y": 44,
+        "z": 3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "delivery-2",
+    "type": "plantQuestItem",
+    "description": "Stash the folder in the Tarcone Director's office at the Customs terminal",
+    "optional": false,
+    "maps": [
+     {
+      "id": "customs",
+      "name": "Customs"
+     }
+    ],
+    "questItem": {
+     "id": "folder-0022",
+     "name": "Secure folder 0022",
+     "shortName": "Folder",
+     "iconLink": null
+    },
+    "count": 1,
+    "zones": [
+     {
+      "id": "z-tarcone",
+      "map": {
+       "id": "customs"
+      },
+      "position": {
+       "x": 318,
+       "y": -62,
+       "z": 0
+      },
+      "outline": [
+       {
+        "x": 306,
+        "y": -70,
+        "z": 0
+       },
+       {
+        "x": 330,
+        "y": -70,
+        "z": 0
+       },
+       {
+        "x": 330,
+        "y": -54,
+        "z": 0
+       },
+       {
+        "x": 306,
+        "y": -54,
+        "z": 0
+       }
+      ],
+      "top": 10,
+      "bottom": -2
+     }
+    ]
+   },
+   {
+    "id": "delivery-3",
+    "type": "extract",
+    "description": "Survive and extract from Customs",
+    "optional": false,
+    "maps": [
+     {
+      "id": "customs",
+      "name": "Customs"
+     }
+    ]
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "prapor"
+     },
+     "standing": 0.04
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 40000
+    }
+   ],
+   "offerUnlock": [
+    {
+     "trader": {
+      "id": "prapor"
+     },
+     "level": 2,
+     "item": {
+      "id": "mp133",
+      "name": "MP-133 12ga pump-action shotgun",
+      "shortName": "MP-133",
+      "iconLink": null
+     }
+    }
+   ],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "bp-depot",
+  "name": "BP Depot",
+  "normalizedName": "bp-depot",
+  "trader": {
+   "id": "prapor",
+   "name": "Prapor"
+  },
+  "map": {
+   "id": "customs",
+   "name": "Customs"
+  },
+  "experience": 6400,
+  "minPlayerLevel": 6,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/BP_Depot",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "delivery-from-the-past"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "bp-1",
+    "type": "mark",
+    "description": "Mark the first fuel tank with an MS2000 Marker",
+    "optional": false,
+    "maps": [
+     {
+      "id": "customs",
+      "name": "Customs"
+     }
+    ],
+    "markerItem": {
+     "id": "ms2000",
+     "name": "MS2000 Marker",
+     "shortName": "MS2000",
+     "iconLink": null
+    },
+    "zones": [
+     {
+      "id": "z-tank-1",
+      "map": {
+       "id": "customs"
+      },
+      "position": {
+       "x": 120,
+       "y": 40,
+       "z": 0
+      },
+      "outline": [
+       {
+        "x": 115,
+        "y": 35,
+        "z": 0
+       },
+       {
+        "x": 125,
+        "y": 35,
+        "z": 0
+       },
+       {
+        "x": 125,
+        "y": 45,
+        "z": 0
+       },
+       {
+        "x": 115,
+        "y": 45,
+        "z": 0
+       }
+      ],
+      "top": 10,
+      "bottom": -2
+     }
+    ]
+   },
+   {
+    "id": "bp-2",
+    "type": "mark",
+    "description": "Mark the second fuel tank with an MS2000 Marker",
+    "optional": false,
+    "maps": [
+     {
+      "id": "customs",
+      "name": "Customs"
+     }
+    ],
+    "markerItem": {
+     "id": "ms2000",
+     "name": "MS2000 Marker",
+     "shortName": "MS2000",
+     "iconLink": null
+    },
+    "zones": [
+     {
+      "id": "z-tank-2",
+      "map": {
+       "id": "customs"
+      },
+      "position": {
+       "x": 140,
+       "y": 46,
+       "z": 0
+      },
+      "outline": [
+       {
+        "x": 135,
+        "y": 41,
+        "z": 0
+       },
+       {
+        "x": 145,
+        "y": 41,
+        "z": 0
+       },
+       {
+        "x": 145,
+        "y": 51,
+        "z": 0
+       },
+       {
+        "x": 135,
+        "y": 51,
+        "z": 0
+       }
+      ],
+      "top": 10,
+      "bottom": -2
+     }
+    ]
+   },
+   {
+    "id": "bp-3",
+    "type": "extract",
+    "description": "Survive and extract from Customs",
+    "optional": false,
+    "maps": [
+     {
+      "id": "customs",
+      "name": "Customs"
+     }
+    ]
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "prapor"
+     },
+     "standing": 0.04
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 45000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "shortage",
+  "name": "Shortage",
+  "normalizedName": "shortage",
+  "trader": {
+   "id": "therapist",
+   "name": "Therapist"
+  },
+  "map": null,
+  "experience": 1500,
+  "minPlayerLevel": 1,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Shortage",
+  "taskImageLink": null,
+  "taskRequirements": [],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "shortage-1",
+    "type": "findItem",
+    "description": "Find 3 Salewa first aid kits in raid",
+    "optional": false,
+    "maps": [],
+    "items": [
+     {
+      "id": "salewa",
+      "name": "Salewa first aid kit",
+      "shortName": "Salewa",
+      "iconLink": null
+     }
+    ],
+    "count": 3,
+    "foundInRaid": true
+   },
+   {
+    "id": "shortage-2",
+    "type": "giveItem",
+    "description": "Hand over 3 Salewa first aid kits",
+    "optional": false,
+    "maps": [],
+    "items": [
+     {
+      "id": "salewa",
+      "name": "Salewa first aid kit",
+      "shortName": "Salewa",
+      "iconLink": null
+     }
+    ],
+    "count": 3,
+    "foundInRaid": true
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "therapist"
+     },
+     "standing": 0.02
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 15000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "sanitary-standards-1",
+  "name": "Sanitary Standards - Part 1",
+  "normalizedName": "sanitary-standards-1",
+  "trader": {
+   "id": "therapist",
+   "name": "Therapist"
+  },
+  "map": null,
+  "experience": 2900,
+  "minPlayerLevel": 3,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Sanitary_Standards_-_Part_1",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "shortage"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "sanitary-1",
+    "type": "giveItem",
+    "description": "Hand over 1 Gas analyzer found in raid",
+    "optional": false,
+    "maps": [],
+    "items": [
+     {
+      "id": "gas-analyzer",
+      "name": "Gas analyzer",
+      "shortName": "GasAn",
+      "iconLink": null
+     }
+    ],
+    "count": 1,
+    "foundInRaid": true
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "therapist"
+     },
+     "standing": 0.03
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 25000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "operation-aquarius-1",
+  "name": "Operation Aquarius - Part 1",
+  "normalizedName": "operation-aquarius-1",
+  "trader": {
+   "id": "therapist",
+   "name": "Therapist"
+  },
+  "map": {
+   "id": "customs",
+   "name": "Customs"
+  },
+  "experience": 3300,
+  "minPlayerLevel": 4,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Operation_Aquarius_-_Part_1",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "shortage"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [
+   {
+    "keys": [
+     {
+      "id": "dorm-314-key",
+      "name": "Dorm room 314 marked key",
+      "shortName": "314",
+      "iconLink": null
+     }
+    ],
+    "map": {
+     "id": "customs"
+    }
+   }
+  ],
+  "objectives": [
+   {
+    "id": "aquarius-1",
+    "type": "visit",
+    "description": "Locate the hidden water stash in the dorms on Customs",
+    "optional": false,
+    "maps": [
+     {
+      "id": "customs",
+      "name": "Customs"
+     }
+    ],
+    "zones": [
+     {
+      "id": "z-aquarius",
+      "map": {
+       "id": "customs"
+      },
+      "position": {
+       "x": 260,
+       "y": -120,
+       "z": 0
+      },
+      "outline": [
+       {
+        "x": 248,
+        "y": -128,
+        "z": 0
+       },
+       {
+        "x": 272,
+        "y": -128,
+        "z": 0
+       },
+       {
+        "x": 272,
+        "y": -112,
+        "z": 0
+       },
+       {
+        "x": 248,
+        "y": -112,
+        "z": 0
+       }
+      ],
+      "top": 10,
+      "bottom": -2
+     }
+    ]
+   },
+   {
+    "id": "aquarius-2",
+    "type": "findQuestItem",
+    "description": "Obtain the hidden water stash",
+    "optional": true,
+    "maps": [
+     {
+      "id": "customs",
+      "name": "Customs"
+     }
+    ],
+    "questItem": {
+     "id": "water-stash",
+     "name": "Hidden water stash",
+     "shortName": "Stash",
+     "iconLink": null
+    },
+    "count": 1
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "therapist"
+     },
+     "standing": 0.03
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 30000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "friend-from-the-west-1",
+  "name": "Friend from the West - Part 1",
+  "normalizedName": "friend-from-the-west-1",
+  "trader": {
+   "id": "skier",
+   "name": "Skier"
+  },
+  "map": null,
+  "experience": 6200,
+  "minPlayerLevel": 10,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Friend_from_the_West_-_Part_1",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "shootout-picnic"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "west-1",
+    "type": "shoot",
+    "description": "Eliminate 7 USEC PMC operatives",
+    "optional": false,
+    "maps": [],
+    "count": 7
+   },
+   {
+    "id": "west-2",
+    "type": "giveItem",
+    "description": "Hand over 7 USEC PMC dogtags",
+    "optional": false,
+    "maps": [],
+    "items": [
+     {
+      "id": "usec-dogtag",
+      "name": "Dogtag USEC",
+      "shortName": "Dogtag",
+      "iconLink": null
+     }
+    ],
+    "count": 7,
+    "foundInRaid": true
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "skier"
+     },
+     "standing": 0.04
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "dollars",
+      "name": "Dollars",
+      "shortName": "USD",
+      "iconLink": null
+     },
+     "count": 300
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "textile-1-usec",
+  "name": "Textile - Part 1",
+  "normalizedName": "textile-1-usec",
+  "trader": {
+   "id": "ragman",
+   "name": "Ragman"
+  },
+  "map": null,
+  "experience": 5200,
+  "minPlayerLevel": 12,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "USEC",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Textile_-_Part_1",
+  "taskImageLink": null,
+  "taskRequirements": [],
+  "traderRequirements": [
+   {
+    "trader": {
+     "id": "ragman"
+    },
+    "requirementType": "level",
+    "compareMethod": ">=",
+    "value": 2
+   }
+  ],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "textile-u-1",
+    "type": "giveItem",
+    "description": "Hand over 2 Ripstop fabric found in raid",
+    "optional": false,
+    "maps": [],
+    "items": [
+     {
+      "id": "ripstop",
+      "name": "Ripstop fabric",
+      "shortName": "Ripstop",
+      "iconLink": null
+     }
+    ],
+    "count": 2,
+    "foundInRaid": true
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "ragman"
+     },
+     "standing": 0.04
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 45000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "textile-1-bear",
+  "name": "Textile - Part 1",
+  "normalizedName": "textile-1-bear",
+  "trader": {
+   "id": "ragman",
+   "name": "Ragman"
+  },
+  "map": null,
+  "experience": 5200,
+  "minPlayerLevel": 12,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "BEAR",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Textile_-_Part_1",
+  "taskImageLink": null,
+  "taskRequirements": [],
+  "traderRequirements": [
+   {
+    "trader": {
+     "id": "ragman"
+    },
+    "requirementType": "level",
+    "compareMethod": ">=",
+    "value": 2
+   }
+  ],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "textile-b-1",
+    "type": "giveItem",
+    "description": "Hand over 2 Aramid fiber fabric found in raid",
+    "optional": false,
+    "maps": [],
+    "items": [
+     {
+      "id": "aramid",
+      "name": "Aramid fiber fabric",
+      "shortName": "Aramid",
+      "iconLink": null
+     }
+    ],
+    "count": 2,
+    "foundInRaid": true
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "ragman"
+     },
+     "standing": 0.04
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 45000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "gunsmith-1",
+  "name": "Gunsmith - Part 1",
+  "normalizedName": "gunsmith-1",
+  "trader": {
+   "id": "mechanic",
+   "name": "Mechanic"
+  },
+  "map": null,
+  "experience": 1800,
+  "minPlayerLevel": 2,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Gunsmith_-_Part_1",
+  "taskImageLink": null,
+  "taskRequirements": [],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "gunsmith-1-1",
+    "type": "buildWeapon",
+    "description": "Modify an MP-133 to comply with the given specifications",
+    "optional": false,
+    "maps": []
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "mechanic"
+     },
+     "standing": 0.03
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 20000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [
+    {
+     "name": "Weapon Maintenance",
+     "level": 1
+    }
+   ],
+   "traderUnlock": []
+  }
+ },
+ {
+  "id": "introduction",
+  "name": "Introduction",
+  "normalizedName": "introduction",
+  "trader": {
+   "id": "mechanic",
+   "name": "Mechanic"
+  },
+  "map": {
+   "id": "woods",
+   "name": "Woods"
+  },
+  "experience": 4400,
+  "minPlayerLevel": 8,
+  "kappaRequired": true,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Introduction",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "gunsmith-1"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "intro-1",
+    "type": "findQuestItem",
+    "description": "Obtain Jaeger's encrypted message at the camp on Woods",
+    "optional": false,
+    "maps": [
+     {
+      "id": "woods",
+      "name": "Woods"
+     }
+    ],
+    "questItem": {
+     "id": "jaeger-letter",
+     "name": "Jaeger's encrypted message",
+     "shortName": "Message",
+     "iconLink": null
+    },
+    "count": 1,
+    "zones": [
+     {
+      "id": "z-camp",
+      "map": {
+       "id": "woods"
+      },
+      "position": {
+       "x": -150,
+       "y": 210,
+       "z": 0
+      },
+      "outline": [
+       {
+        "x": -162,
+        "y": 202,
+        "z": 0
+       },
+       {
+        "x": -138,
+        "y": 202,
+        "z": 0
+       },
+       {
+        "x": -138,
+        "y": 218,
+        "z": 0
+       },
+       {
+        "x": -162,
+        "y": 218,
+        "z": 0
+       }
+      ],
+      "top": 10,
+      "bottom": -2
+     }
+    ]
+   },
+   {
+    "id": "intro-2",
+    "type": "giveQuestItem",
+    "description": "Hand over the message",
+    "optional": false,
+    "maps": [],
+    "questItem": {
+     "id": "jaeger-letter",
+     "name": "Jaeger's encrypted message",
+     "shortName": "Message",
+     "iconLink": null
+    },
+    "count": 1
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "mechanic"
+     },
+     "standing": 0.02
+    }
+   ],
+   "items": [],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": [
+    {
+     "id": "jaeger",
+     "name": "Jaeger"
+    }
+   ]
+  }
+ },
+ {
+  "id": "survivalist-unprotected",
+  "name": "The Survivalist Path - Unprotected but Dangerous",
+  "normalizedName": "survivalist-unprotected",
+  "trader": {
+   "id": "jaeger",
+   "name": "Jaeger"
+  },
+  "map": {
+   "id": "woods",
+   "name": "Woods"
+  },
+  "experience": 5600,
+  "minPlayerLevel": 10,
+  "kappaRequired": true,
+  "lightkeeperRequired": true,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/The_Survivalist_Path_-_Unprotected_but_Dangerous",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "introduction"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [
+   {
+    "trader": {
+     "id": "jaeger"
+    },
+    "requirementType": "level",
+    "compareMethod": ">=",
+    "value": 1
+   }
+  ],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "surv-1",
+    "type": "shoot",
+    "description": "Eliminate 5 Scavs on Woods without wearing body armor",
+    "optional": false,
+    "maps": [
+     {
+      "id": "woods",
+      "name": "Woods"
+     }
+    ],
+    "count": 5
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "jaeger"
+     },
+     "standing": 0.03
+    }
+   ],
+   "items": [
+    {
+     "item": {
+      "id": "roubles",
+      "name": "Roubles",
+      "shortName": "RUB",
+      "iconLink": null
+     },
+     "count": 35000
+    }
+   ],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ }
+]
