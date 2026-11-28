@@ -21,13 +21,25 @@ export interface QueryResult<T> {
 
 interface Body<T> {
   data?: T | null;
-  errors?: { message?: string }[];
+  errors?: unknown;
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-function messages(errors: Body<unknown>['errors']): string[] {
-  return (errors ?? []).map((e) => e?.message ?? 'unknown error');
+/** Shortened text for error messages, so a failing run shows what the API answered. */
+const snippet = (text: string, max = 300) => {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+};
+
+function messages(errors: unknown): string[] {
+  if (errors === undefined || errors === null) return [];
+  const list = Array.isArray(errors) ? errors : [errors];
+  return list.map((e) => {
+    if (typeof e === 'string') return e;
+    const message = (e as { message?: unknown } | null)?.message;
+    return typeof message === 'string' && message ? message : snippet(JSON.stringify(e) ?? String(e));
+  });
 }
 
 export async function request<T>(query: string, options: RequestOptions = {}): Promise<QueryResult<T>> {
@@ -60,17 +72,18 @@ export async function request<T>(query: string, options: RequestOptions = {}): P
       continue;
     }
 
+    const text = await response.text();
     let body: Body<T>;
     try {
-      body = (await response.json()) as Body<T>;
+      body = JSON.parse(text) as Body<T>;
     } catch {
-      lastError = new Error(`HTTP ${response.status}: response was not JSON`);
+      lastError = new Error(`HTTP ${response.status}, not JSON: ${snippet(text, 200)}`);
       continue;
     }
 
-    const errors = messages(body.errors);
-    if (body.data) return { data: body.data, warnings: errors };
-    throw new QueryError(errors.join('; ') || `HTTP ${response.status} without data`);
+    const errors = messages(body?.errors);
+    if (body?.data) return { data: body.data, warnings: errors };
+    throw new QueryError(`HTTP ${response.status}: ${errors.join('; ') || `no data in ${snippet(text)}`}`);
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
