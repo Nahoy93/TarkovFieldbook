@@ -30,10 +30,14 @@ describe('sanitizeProfile', () => {
 describe('export and import', () => {
   const state: SavedState = {
     settings: { lang: 'en', theme: 'm90', mode: 'pve' },
-    profiles: { pvp: { ...emptyProfile(), level: 42, tasks: { debut: 'done' }, traders: { prapor: 2 } }, pve: emptyProfile() },
+    profiles: {
+      pvp: { ...emptyProfile(), level: 42, tasks: { debut: 'done' }, traders: { prapor: 2 } },
+      pve: emptyProfile(),
+      seasonal: { ...emptyProfile(), level: 7, tasks: { 'wiki-keep-them-in-line': 'done' } },
+    },
   };
 
-  it('round-trips progress for both modes', () => {
+  it('round-trips progress for every mode', () => {
     const result = parseImport(exportState(state), settings);
     expect(result).toEqual({ ok: true, state });
   });

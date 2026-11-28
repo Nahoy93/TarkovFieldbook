@@ -3,7 +3,8 @@
  * The app only depends on these shapes, never on the raw tarkov.dev API response.
  */
 
-export type GameMode = 'pvp' | 'pve';
+/** 'seasonal' is the seasonal PvP mode: the PvP data plus the season's own quests and events from the wiki. */
+export type GameMode = 'pvp' | 'pve' | 'seasonal';
 export type Faction = 'usec' | 'bear';
 
 export interface Ref {
@@ -57,6 +58,11 @@ export interface ProgressRequirement {
   compare?: string;
   value?: number;
   traderIds: string[];
+  /**
+   * What the counter counts, from the wiki: completed quests of this trader's loyalty tier
+   * ("LL2 quests completed: 3"). Without it the requirement cannot be checked.
+   */
+  tier?: { traderId: string; level: number };
 }
 
 export interface TaskKeys {
@@ -86,6 +92,28 @@ export interface Rewards {
   offers: { traderId: string; level: number; item: ItemRef }[];
   skills: { name: string; level: number }[];
   traders: Ref[];
+  /** Reward lines from the wiki that have no structured form (wiki-only quests). */
+  other?: string[];
+}
+
+/**
+ * A condition the wiki lists that the data cannot check: a game edition, the seasonal mode,
+ * how the quest differs in the seasonal mode, or another requirement as the wiki words it (English).
+ */
+export interface WikiNote {
+  kind: 'edition' | 'seasonal' | 'seasonalChange' | 'text';
+  text: string;
+}
+
+/**
+ * A field where the wiki and tarkov.dev disagree; values are short display texts. Quest fields:
+ * trader, level, previous, loyalty, counter, maps, kappa. Map fields: duration, players, extracts,
+ * bosses. Hideout fields: items, time, stations, traders, skills.
+ */
+export interface WikiDiff {
+  field: string;
+  wiki: string;
+  tarkovDev: string;
 }
 
 export interface Task {
@@ -106,6 +134,13 @@ export interface Task {
   keys: TaskKeys[];
   objectives: Objective[];
   rewards: Rewards;
+  /** Loyalty tier on the wiki ("LL requirement"); completed quests of a tier count toward its counter. */
+  tier?: number;
+  /** 'wiki' for event and season quests that tarkov.dev does not have; their texts are the wiki's (English). */
+  source?: 'wiki';
+  notes?: WikiNote[];
+  /** Where the wiki says something else than tarkov.dev. */
+  diffs?: WikiDiff[];
 }
 
 export interface TraderLevel {
@@ -157,7 +192,14 @@ export interface GameMap extends Ref {
   minLevel?: number;
   maxLevel?: number;
   accessKeys: ItemRef[];
-  bosses: { name: string; slug?: string; chance: number; locations: { name: string; chance: number }[] }[];
+  bosses: {
+    name: string;
+    slug?: string;
+    chance: number;
+    locations: { name: string; chance: number }[];
+    /** Followers that spawn with the boss (the Goons, guards). */
+    escorts?: string[];
+  }[];
   extracts: (MapPoint & { faction: string })[];
   transits: (MapPoint & { toMapId: string | null; conditions?: string })[];
   locks: (MapPoint & { lockType?: string; key?: ItemRef; needsPower?: boolean })[];
@@ -178,10 +220,41 @@ export interface DataMeta {
   parts: Record<string, string>;
 }
 
+/** An event or season that runs now, per the wiki, with its quests in this snapshot. */
+export interface GameEvent {
+  id: string;
+  name: string;
+  kind: 'event' | 'season';
+  /** ISO dates (YYYY-MM-DD). Events usually have no announced end. */
+  start?: string;
+  end?: string;
+  wiki: string;
+  taskIds: string[];
+  /** Only in the seasonal PvP mode. */
+  seasonalOnly: boolean;
+}
+
+/** What the wiki added to the snapshot, for the data check in the app. */
+export interface WikiSummary {
+  fetchedAt: string;
+  /** tarkov.dev quests matched to a wiki quest page. */
+  matched: number;
+  /** tarkov.dev quests without a wiki quest page. */
+  unmatched: string[];
+  /** tarkov.dev quests the wiki marks as removed from the game; they are left out of the snapshot. */
+  removed: string[];
+  /** Map and hideout differences; quest differences are on the tasks (Task.diffs). */
+  maps: { mapId: string; diffs: WikiDiff[] }[];
+  hideout: { stationId: string; level: number; diffs: WikiDiff[] }[];
+}
+
 export interface GameData {
   meta: DataMeta;
   tasks: Task[];
   traders: Trader[];
   hideout: HideoutStation[];
   maps: GameMap[];
+  /** Running events and the current season (seasonal mode), from the wiki. */
+  events?: GameEvent[];
+  wiki?: WikiSummary;
 }

@@ -38,7 +38,7 @@ export const useStore = create<Store>()(
         set((s) => ({ profiles: { ...s.profiles, [s.settings.mode]: fn(s.profiles[s.settings.mode]) } }));
       return {
         settings: defaultSettings(),
-        profiles: { pvp: emptyProfile(), pve: emptyProfile() },
+        profiles: { pvp: emptyProfile(), pve: emptyProfile(), seasonal: emptyProfile() },
 
         setLang: (lang) => set((s) => ({ settings: { ...s.settings, lang } })),
         setTheme: (theme) => set((s) => ({ settings: { ...s.settings, theme } })),

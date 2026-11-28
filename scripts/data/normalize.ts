@@ -136,6 +136,7 @@ export interface RawMap extends RawRef {
     boss?: Maybe<{ name?: Maybe<string>; normalizedName?: Maybe<string> }>;
     spawnChance?: Maybe<number>;
     spawnLocations?: List<{ name?: Maybe<string>; chance?: Maybe<number> }>;
+    escorts?: List<{ boss?: Maybe<{ name?: Maybe<string> }> }>;
   }>;
   extracts?: List<{ id?: Maybe<string>; name?: Maybe<string>; faction?: Maybe<string>; position?: Maybe<RawPos> }>;
   transits?: List<{
@@ -433,6 +434,8 @@ export function normalizeMap(raw: RawMap): GameMap | undefined {
       };
       const slug = str(b.boss?.normalizedName);
       if (slug) boss.slug = slug;
+      const escorts = [...new Set(list(b.escorts).map((e) => str(e.boss?.name)).filter((n): n is string => !!n))];
+      if (escorts.length) boss.escorts = escorts;
       return boss;
     }),
     extracts: list(raw.extracts).map((e) => ({

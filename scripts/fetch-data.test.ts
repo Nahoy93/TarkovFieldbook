@@ -43,7 +43,7 @@ describe('fetchLive', () => {
     const data = await fetchLive('pvp', { get: api.get, ...quiet });
 
     expect(content(data)).toEqual(content(fixtureData('pvp')));
-    expect(data.meta).toMatchObject({ mode: 'pvp', source: 'tarkov.dev', lang: 'en', counts: { tasks: 14, traders: 7, stations: 4, maps: 3 } });
+    expect(data.meta).toMatchObject({ mode: 'pvp', source: 'tarkov.dev', lang: 'en', counts: { tasks: 15, traders: 7, stations: 4, maps: 3 } });
     expect(Object.values(data.meta.parts).every((status) => status.startsWith('ok'))).toBe(true);
     expect(data.meta.parts).toMatchObject({ references: 'ok', texts: 'ok' });
     expect(api.seen).toContain(`${JSON_BASE}/regular/tasks`);
@@ -62,14 +62,14 @@ describe('fetchLive', () => {
     const served = Object.fromEntries(Object.entries(docs()).map(([name, doc]) => [`${name}.json`, doc]));
     const api = serve(served, 'pvp');
     const data = await fetchLive('pvp', { get: api.get, ...quiet });
-    expect(data.meta.counts.tasks).toBe(14);
+    expect(data.meta.counts.tasks).toBe(15);
   });
 
   it('keeps going without items, using ids as item names', async () => {
     const { items: _items, ...rest } = docs();
     const data = await fetchLive('pvp', { get: serve(rest, 'pvp').get, ...quiet });
     expect(data.meta.parts.items).toMatch(/^failed: HTTP 404/);
-    expect(data.tasks.length).toBe(14);
+    expect(data.tasks.length).toBe(15);
     const reward = data.tasks.flatMap((t) => t.rewards.items)[0];
     expect(reward.item.name).toBe(reward.item.id);
   });

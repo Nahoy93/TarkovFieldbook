@@ -4,13 +4,13 @@ import { DEFAULT_THEME, isTheme, type ThemeId } from '../theme/themes.ts';
 
 export type Lang = 'sv' | 'en';
 export const LANGS: Lang[] = ['sv', 'en'];
-export const MODES: GameMode[] = ['pvp', 'pve'];
+export const MODES: GameMode[] = ['pvp', 'pve', 'seasonal'];
 export const MAX_LEVEL = 79;
 const MAX_STATION_LEVEL = 10;
 const MAX_TRADER_LEVEL = 10;
 const MAX_ITEM_COUNT = 10_000_000;
 
-/** Progress for one game mode. PvP and PvE are tracked separately. */
+/** Progress for one game mode. PvP, PvE and the seasonal mode are tracked separately (separate characters). */
 export interface Profile {
   faction: Faction | null;
   level: number;
@@ -93,7 +93,11 @@ export function sanitizeState(value: unknown, fallback: Settings = defaultSettin
   const profiles = isObject(source.profiles) ? source.profiles : {};
   return {
     settings: sanitizeSettings(source.settings, fallback),
-    profiles: { pvp: sanitizeProfile(profiles.pvp), pve: sanitizeProfile(profiles.pve) },
+    profiles: {
+      pvp: sanitizeProfile(profiles.pvp),
+      pve: sanitizeProfile(profiles.pve),
+      seasonal: sanitizeProfile(profiles.seasonal),
+    },
   };
 }
 

@@ -100,7 +100,7 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>, mode?: Gam
   const containers = collection(docs.maps, ['lootContainers', 'LootContainer'], named);
   const stations = collection(docs.hideout, ['hideoutStations', 'stations', 'hideout', 'HideoutStation'], (r) => named(r) && Array.isArray(r.levels));
   const allTasks = collection(docs.tasks, ['tasks', 'Task'], (r) => named(r) && (r.trader !== undefined || r.objectives !== undefined));
-  const otherMode = mode === 'pve' ? 'regular' : mode === 'pvp' ? 'pve' : undefined;
+  const otherMode = mode === 'pve' ? 'regular' : mode === 'pvp' || mode === 'seasonal' ? 'pve' : undefined;
   const tasks = allTasks.filter((t) => !otherMode || t.gameMode !== otherMode);
   const taskModes: Record<string, number> = {};
   for (const t of allTasks) {
@@ -293,6 +293,10 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>, mode?: Gam
         },
         spawnChance: b.spawnChance,
         spawnLocations: list(b.spawnLocations).map((l) => ({ name: l.name, chance: l.chance })),
+        escorts: list(b.escorts).map((e) => {
+          const escortId = refId(e, 'mob', 'boss', 'id');
+          return { boss: { name: str(escortId ? lookups.mobs.get(escortId)?.name : undefined) ?? str(e.name) ?? escortId } };
+        }),
       };
     }),
     extracts: list(m.extracts).map((e) => ({ id: e.id, name: e.name, faction: e.faction, position: position(e) })),

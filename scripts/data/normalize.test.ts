@@ -109,7 +109,7 @@ describe('fixtures', () => {
   it('normalize into a complete snapshot', () => {
     const data = fixtureData('pve');
     expect(data.meta).toMatchObject({ mode: 'pve', source: 'fixtures', lang: 'en' });
-    expect(data.meta.counts).toEqual({ tasks: 14, traders: 7, stations: 4, maps: 3 });
+    expect(data.meta.counts).toEqual({ tasks: 15, traders: 7, stations: 4, maps: 3 });
 
     const ids = new Set(data.tasks.map((t) => t.id));
     for (const task of data.tasks) {

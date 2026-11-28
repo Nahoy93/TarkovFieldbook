@@ -1,15 +1,16 @@
-name: Research probe
+name: Research recording
 
-# Temporary: logs what the wiki and the map sources contain. Runs only on research/** branches.
+# Temporary: records live tarkov.dev data and wiki pages to the research/live-data branch, for
+# offline work on the wiki step. Runs only on research/** branches; removed before merging.
 on:
   push:
     branches: ['research/**']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  probe:
+  record:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -18,7 +19,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run data
-      - run: node research/probe6.ts
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: node research/record.ts
+      - name: Push the recording
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan live-data
+          git rm -rq --cached .
+          git add -f research-out
+          git commit -qm "Live data recording"
+          git push -qf origin HEAD:refs/heads/research/live-data

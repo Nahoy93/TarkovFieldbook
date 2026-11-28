@@ -838,6 +838,68 @@
   }
  },
  {
+  "id": "sanitary-standards-2",
+  "name": "Sanitary Standards - Part 2",
+  "normalizedName": "sanitary-standards-2",
+  "trader": {
+   "id": "therapist",
+   "name": "Therapist"
+  },
+  "map": null,
+  "experience": 3600,
+  "minPlayerLevel": 8,
+  "kappaRequired": false,
+  "lightkeeperRequired": false,
+  "factionName": "Any",
+  "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Sanitary_Standards_-_Part_2",
+  "taskImageLink": null,
+  "taskRequirements": [
+   {
+    "task": {
+     "id": "sanitary-standards-1"
+    },
+    "status": [
+     "complete"
+    ]
+   }
+  ],
+  "traderRequirements": [],
+  "neededKeys": [],
+  "objectives": [
+   {
+    "id": "sanitary-2",
+    "type": "giveItem",
+    "description": "Hand over 2 Gas analyzers found in raid",
+    "optional": false,
+    "maps": [],
+    "items": [
+     {
+      "id": "gas-analyzer",
+      "name": "Gas analyzer",
+      "shortName": "GasAn",
+      "iconLink": null
+     }
+    ],
+    "count": 2,
+    "foundInRaid": true
+   }
+  ],
+  "finishRewards": {
+   "traderStanding": [
+    {
+     "trader": {
+      "id": "therapist"
+     },
+     "standing": 0.03
+    }
+   ],
+   "items": [],
+   "offerUnlock": [],
+   "skillLevelReward": [],
+   "traderUnlock": []
+  }
+ },
+ {
   "id": "operation-aquarius-1",
   "name": "Operation Aquarius - Part 1",
   "normalizedName": "operation-aquarius-1",

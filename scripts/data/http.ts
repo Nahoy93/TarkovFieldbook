@@ -13,6 +13,8 @@ export interface GetOptions {
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
+  /** Extra request headers, such as a user agent. */
+  headers?: Record<string, string>;
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -28,7 +30,7 @@ export const snippet = (text: string, max = 200) => {
  * (3 s, 9 s, 27 s apart); other error statuses fail at once with HttpError.
  */
 export async function getJson(url: string, options: GetOptions = {}): Promise<unknown> {
-  const { retries = 3, timeoutMs = 120_000, fetchImpl = fetch, sleep = wait } = options;
+  const { retries = 3, timeoutMs = 120_000, fetchImpl = fetch, sleep = wait, headers = {} } = options;
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -36,7 +38,10 @@ export async function getJson(url: string, options: GetOptions = {}): Promise<un
     let response: Response;
     let text: string;
     try {
-      response = await fetchImpl(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+      response = await fetchImpl(url, {
+        headers: { accept: 'application/json', ...headers },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
       text = await response.text();
     } catch (error) {
       lastError = new Error(`${url}: ${error instanceof Error ? error.message : String(error)}`);
