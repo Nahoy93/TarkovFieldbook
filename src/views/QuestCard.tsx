@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { KeyIcon } from '../components/controls.tsx';
+import { SeasonalNotes, WikiDiffs } from '../components/wiki.tsx';
 import type { Lookups } from '../data/useGameData.ts';
-import type { ProgressRequirement, Task, TaskRequirement, TraderRequirement } from '../data/types.ts';
-import { traderRequirementMet, type TaskMark, type TaskState } from '../domain/quests.ts';
+import type { GameEvent, ProgressRequirement, Task, TaskRequirement, TraderRequirement, WikiNote } from '../data/types.ts';
+import { checkable, previousNote, traderRequirementMet, type TaskMark, type TaskState } from '../domain/quests.ts';
 import type { Format } from '../format.ts';
 
 interface Props {
@@ -10,15 +11,23 @@ interface Props {
   state: TaskState;
   level: number;
   traderLevels: Record<string, number>;
+  marks: Record<string, TaskMark>;
+  /** The running events the quest belongs to. */
+  events: GameEvent[];
+  /** Completed quests of a trader's loyalty tier, what the unlock counters count. */
+  tierDone: (traderId: string, level: number) => number;
   lookups: Lookups;
   format: Format;
   onMark: (mark: TaskMark | null) => void;
   onMarkChain: () => void;
 }
 
+/** Wiki notes that are conditions, shown with the requirements. */
+const isCondition = (note: WikiNote) => note.kind !== 'seasonalChange';
+
 const STATUS_CLASS = { available: 'p-avail', maybe: 'p-maybe', locked: 'p-locked', done: 'p-done', failed: 'p-failed' } as const;
 
-export function QuestCard({ task, state, level, traderLevels, lookups, format, onMark, onMarkChain }: Props) {
+export function QuestCard({ task, state, level, traderLevels, marks, events, tierDone, lookups, format, onMark, onMarkChain }: Props) {
   const { t } = useTranslation();
   const finished = state.status === 'done' || state.status === 'failed';
   const lockedByTasks = state.reasons.some((r) => r.kind === 'task');
@@ -33,18 +42,72 @@ export function QuestCard({ task, state, level, traderLevels, lookups, format, o
     return t('quests.traderReq.other', values);
   };
 
-  const progressRequirement = (req: ProgressRequirement) => {
+  const progressRequirement = (req: ProgressRequirement, index: number) => {
+    if (checkable(req)) {
+      const { traderId, level: tier } = req.tier;
+      const met = finished || !state.reasons.some((r) => r.kind === 'tier' && r.traderId === traderId && r.level === tier);
+      const values = {
+        level: tier,
+        trader: lookups.traderName(traderId),
+        done: Math.min(tierDone(traderId, tier), req.value),
+        needed: req.value,
+      };
+      return (
+        <span key={`p${index}`} className={met ? 'chip ok' : 'chip no'} title={t('quests.tierTitle')}>
+          {t('quests.tierReq', values)}
+        </span>
+      );
+    }
     const trader = lookups.traderName(req.traderIds[0] ?? task.traderId);
-    if (req.type === 'globalVariable') return t('quests.progressReq.globalVariable', { trader });
-    if (req.type === 'dialogue') return t('quests.progressReq.dialogue', { trader });
-    return t('quests.progressReq.other');
+    let text = t('quests.progressReq.other');
+    if (req.type === 'globalVariable') text = t('quests.progressReq.globalVariable', { trader });
+    if (req.type === 'dialogue') text = t('quests.progressReq.dialogue', { trader });
+    return (
+      <span key={`p${index}`} className="chip un" title={t('quests.progressTitle')}>
+        {text}
+      </span>
+    );
+  };
+
+  const noteChip = (note: WikiNote) => {
+    const previous = previousNote(note, marks);
+    if (previous) {
+      const text =
+        note.kind === 'previousAny'
+          ? t('quests.note.previousAny', { quests: (note.quests ?? [note.text]).join(t('quests.or')) })
+          : t('quests.note.previous', { quest: note.text });
+      const known = previous !== 'unknown' || finished;
+      return (
+        <span
+          key={`n-${note.kind}-${note.text}`}
+          className={!known ? 'chip un' : finished || previous === 'met' ? 'chip ok' : 'chip no'}
+          title={known ? undefined : t('quests.previousTitle')}
+        >
+          {text}
+        </span>
+      );
+    }
+    const text = note.kind === 'edition' ? t('quests.note.edition', { edition: note.text }) : note.text;
+    return (
+      <span key={`n-${note.kind}-${note.text}`} className="chip un" title={t('quests.noteTitle')} lang={note.kind === 'text' ? 'en' : undefined}>
+        {text}
+      </span>
+    );
   };
 
   const r = task.rewards;
-  const hasRewards = r.xp > 0 || r.standing.length || r.items.length || r.offers.length || r.skills.length || r.traders.length;
+  const conditions = (task.notes ?? []).filter(isCondition);
+  const hasRewards =
+    r.xp > 0 || r.standing.length || r.items.length || r.offers.length || r.skills.length || r.traders.length || r.other?.length;
   const hasRequirements =
-    task.minLevel > 1 || task.requires.length || task.traderRequirements.length || task.progress.length || task.keys.length;
+    task.minLevel > 1 ||
+    task.requires.length ||
+    task.traderRequirements.length ||
+    task.progress.length ||
+    task.keys.length ||
+    conditions.length;
   const mapName = lookups.mapName(task.mapId);
+  const fromWiki = task.source === 'wiki';
 
   return (
     <article className={`q is-${state.status}`} aria-labelledby={`q-${task.id}`}>
@@ -59,10 +122,20 @@ export function QuestCard({ task, state, level, traderLevels, lookups, format, o
           {task.faction !== 'any' && (
             <span className="tg hot">{t('quests.factionOnly', { faction: task.faction.toUpperCase() })}</span>
           )}
+          {events.map((event) => (
+            <span key={event.id} className="tg ev">
+              {event.name}
+            </span>
+          ))}
+          {fromWiki && (
+            <span className="tg wk" title={t('quests.fromWikiTitle')}>
+              {t('quests.fromWiki')}
+            </span>
+          )}
         </div>
 
         {task.objectives.length > 0 && (
-          <ul className="qo" aria-label={t('quests.objectives')}>
+          <ul className="qo" aria-label={t('quests.objectives')} lang={fromWiki ? 'en' : undefined}>
             {task.objectives.map((o) => (
               <li key={o.id}>
                 {o.description}
@@ -76,6 +149,7 @@ export function QuestCard({ task, state, level, traderLevels, lookups, format, o
             ))}
           </ul>
         )}
+        <SeasonalNotes notes={task.notes} />
 
         <div className="qx">
           <section aria-label={t('quests.requirements')}>
@@ -112,11 +186,8 @@ export function QuestCard({ task, state, level, traderLevels, lookups, format, o
                   </span>
                 ),
               )}
-              {task.progress.map((req, index) => (
-                <span key={`p${index}`} className="chip un" title={t('quests.progressTitle')}>
-                  {progressRequirement(req)}
-                </span>
-              ))}
+              {task.progress.map(progressRequirement)}
+              {conditions.map(noteChip)}
               {task.keys.flatMap((group) =>
                 group.keys.map((key) => {
                   const map = lookups.mapName(group.mapId);
@@ -165,9 +236,15 @@ export function QuestCard({ task, state, level, traderLevels, lookups, format, o
                   {t('quests.rewardTrader', { trader: tr.name })}
                 </span>
               ))}
+              {r.other?.map((line) => (
+                <span key={line} className="chip rw" lang="en">
+                  {line}
+                </span>
+              ))}
             </div>
           </section>
         </div>
+        <WikiDiffs diffs={task.diffs} />
       </div>
 
       <div className="qs">

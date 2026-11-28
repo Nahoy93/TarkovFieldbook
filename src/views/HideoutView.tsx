@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Stepper } from '../components/controls.tsx';
+import { WikiDiffs } from '../components/wiki.tsx';
 import type { GameData } from '../data/types.ts';
 import type { Lookups } from '../data/useGameData.ts';
 import { stationState } from '../domain/hideout.ts';
@@ -19,6 +20,11 @@ export function HideoutView({ data, lookups }: { data: GameData; lookups: Lookup
   const next = useMemo(() => hideoutNeeds(data.hideout, profile.hideout, 'next'), [data.hideout, profile.hideout]);
   const all = useMemo(() => hideoutNeeds(data.hideout, profile.hideout, 'all'), [data.hideout, profile.hideout]);
   const totals = { next: needTotals(next, profile.items), all: needTotals(all, profile.items) };
+  const diffsOf = (stationId: string, level: number) =>
+    data.wiki?.hideout.find((h) => h.stationId === stationId && h.level === level)?.diffs;
+  // The seasonal snapshot drops found-in-raid from the hideout when the wiki says so.
+  const noFir =
+    data.meta.mode === 'seasonal' && !data.hideout.some((s) => s.levels.some((l) => l.items.some((i) => i.foundInRaid)));
 
   return (
     <div className="hv">
@@ -26,6 +32,7 @@ export function HideoutView({ data, lookups }: { data: GameData; lookups: Lookup
         <header className="vh">
           <h2>{t('hideout.title')}</h2>
           <p className="lede">{t('hideout.intro')}</p>
+          {noFir && <p className="lede">{t('hideout.seasonalNoFir')}</p>}
         </header>
         <div className="hs">
           {data.hideout.map((station) => {
@@ -112,6 +119,7 @@ export function HideoutView({ data, lookups }: { data: GameData; lookups: Lookup
                         {t('hideout.build', { level: level.level })}
                       </button>
                     </div>
+                    <WikiDiffs diffs={diffsOf(station.id, level.level)} hint={t('wiki.listHint')} />
                   </>
                 )}
               </article>

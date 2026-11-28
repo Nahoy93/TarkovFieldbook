@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { SeasonalNotes, WikiDiffs } from '../components/wiki.tsx';
 import type { GameData } from '../data/types.ts';
 import { useFormat } from '../format.ts';
 
@@ -57,7 +58,9 @@ export function MapView({ data }: { data: GameData }) {
                   </div>
                 ))}
               </dl>
+              <SeasonalNotes notes={map.notes} />
               <p className="mute">{t('map.quests', { count: quests })}</p>
+              <WikiDiffs diffs={data.wiki?.maps.find((m) => m.mapId === map.id)?.diffs} hint={t('wiki.listHint')} />
             </article>
           );
         })}

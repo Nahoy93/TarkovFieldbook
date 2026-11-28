@@ -12,6 +12,7 @@ a { color: var(--accent); }
 h2, h3, h4 { font-family: 'Barlow Condensed', sans-serif; }
 .i { width: 16px; height: 16px; flex: none; vertical-align: -3px; }
 .mute { color: var(--mute); font-size: 14px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, .ick:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -181,6 +182,8 @@ h4 { margin: 0 0 6px; font-weight: 600; font-size: 15px; color: var(--mute); }
   white-space: nowrap;
 }
 .tg.hot { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.tg.ev { color: var(--ink); border-color: color-mix(in srgb, var(--c-transit) 60%, transparent); background: color-mix(in srgb, var(--c-transit) 14%, transparent); }
+.tg.wk { color: var(--mute); border-style: dashed; }
 .cl, .chr { display: flex; flex-wrap: wrap; gap: 5px; }
 .chr:empty { display: none; }
 .chip {
@@ -263,6 +266,9 @@ h4 { margin: 0 0 6px; font-weight: 600; font-size: 15px; color: var(--mute); }
   flex: none;
 }
 .kap p { margin: 0; font-size: 14px; }
+.av.ev { color: var(--c-transit); border-color: color-mix(in srgb, var(--c-transit) 55%, transparent); }
+.av.ev.season { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.qf .none { margin: 0; }
 .tl ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .tl li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tl .nm { font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -293,6 +299,46 @@ h4 { margin: 0 0 6px; font-weight: 600; font-size: 15px; color: var(--mute); }
 .q.is-locked .qx > section { background: transparent; }
 .qx h4 { font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; }
 .qs { display: grid; gap: 6px; justify-items: end; align-content: start; }
+
+/* Wiki notes and differences (quests, maps, hideout) */
+.qn {
+  margin: 6px 0 0;
+  padding: 4px 9px;
+  font-size: 14px;
+  border-left: 3px solid var(--khaki);
+  border-radius: 0 7px 7px 0;
+  background: color-mix(in srgb, var(--khaki) 10%, transparent);
+}
+.qn b { font-weight: 600; color: var(--khaki); }
+.wd { margin-top: 8px; font-size: 14px; }
+.wd summary { cursor: pointer; width: fit-content; color: var(--khaki); font: 600 14.5px 'Barlow Condensed', sans-serif; }
+.wd summary:hover { color: var(--ink); }
+.wd table { width: 100%; margin-top: 6px; border-collapse: collapse; table-layout: fixed; }
+.wd th, .wd td { padding: 4px 6px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.wd thead th { border-top: 0; color: var(--mute); font: 600 12.5px 'Barlow Condensed', sans-serif; letter-spacing: 0.07em; text-transform: uppercase; }
+.wd tbody th { width: 30%; font-weight: 600; color: var(--mute); }
+.wd p { margin: 4px 0 0; font-size: 13px; }
+
+/* Events above their quests */
+.evg { display: grid; gap: 10px; }
+.evg + .evg { margin-top: 12px; }
+.evh {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c-transit);
+  border-radius: 12px;
+  background: var(--panel2);
+}
+.evh.season { border-left-color: var(--accent); }
+.evt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.evt h3 { margin: 0; font-weight: 600; font-size: 22px; line-height: 1.15; }
+.evt .lnk { margin-left: auto; }
+.evc h4 { margin: 0 0 2px; font-size: 12.5px; letter-spacing: 0.07em; text-transform: uppercase; }
+.evc ul { margin: 0; padding-left: 18px; font-size: 14.5px; }
+.evc b { font-weight: 600; }
+.evh > p { margin: 0; }
 
 /* Hideout */
 .hv { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
@@ -378,6 +424,11 @@ h4 { margin: 0 0 6px; font-weight: 600; font-size: 15px; color: var(--mute); }
 .box .note { margin: 0; color: var(--mute); font-size: 14px; }
 .box .note.warn { color: var(--accent); }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.wcheck { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.wcheck h4 { margin: 0; }
+.wcheck ul.note { margin: 0; padding-left: 18px; }
+.nm summary { cursor: pointer; font-size: 14px; }
+.nm ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: var(--mute); columns: 2 220px; }
 .msg { margin: 0; font-weight: 600; }
 .msg.ok { color: var(--okc); }
 .msg.no { color: var(--accent); }

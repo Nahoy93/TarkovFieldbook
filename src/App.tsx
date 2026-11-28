@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { routeHref, useHashRoute, type Route } from './app/useHashRoute.ts';
 import { Seg, Stepper } from './components/controls.tsx';
 import type { Faction } from './data/types.ts';
 import { makeLookups, useGameData } from './data/useGameData.ts';
 import i18n from './i18n/index.ts';
-import { MAX_LEVEL } from './state/profile.ts';
+import { MAX_LEVEL, MODES } from './state/profile.ts';
 import { useProfile, useSettings, useStore } from './state/store.ts';
 import { HideoutView } from './views/HideoutView.tsx';
 import { ItemsView } from './views/ItemsView.tsx';
@@ -40,10 +40,7 @@ function Header({ route }: { route: Route }) {
           label={t('profile.mode')}
           value={settings.mode}
           onChange={setMode}
-          options={[
-            { value: 'pvp', label: 'PvP' },
-            { value: 'pve', label: 'PvE' },
-          ]}
+          options={MODES.map((mode) => ({ value: mode, label: t(`modes.${mode}`) }))}
         />
         <Seg<Faction>
           small
@@ -120,10 +117,14 @@ export default function App() {
       <main className="view">{view}</main>
       <footer className="afoot">
         <span>
-          {t('app.dataCredit')}{' '}
-          <a href="https://tarkov.dev" target="_blank" rel="noreferrer">
-            tarkov.dev
-          </a>
+          <Trans
+            i18nKey={gameData?.wiki ? 'app.dataCreditWiki' : 'app.dataCredit'}
+            components={{
+              tarkovdev: <a href="https://tarkov.dev" target="_blank" rel="noreferrer" />,
+              wiki: <a href="https://escapefromtarkov.fandom.com/" target="_blank" rel="noreferrer" />,
+              license: <a href="https://www.fandom.com/licensing" target="_blank" rel="noreferrer" />,
+            }}
+          />
         </span>
         <span>{t('app.notAffiliated')}</span>
       </footer>
