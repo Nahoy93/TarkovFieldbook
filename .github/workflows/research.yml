@@ -1,0 +1,24 @@
+name: Research probe
+
+# Temporary: logs what the wiki and the map sources contain. Runs only on research/** branches.
+on:
+  push:
+    branches: ['research/**']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run data
+      - run: node research/probe.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
