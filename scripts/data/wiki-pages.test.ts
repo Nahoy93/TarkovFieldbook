@@ -95,6 +95,35 @@ describe('parseQuest', () => {
     expect(gone).toMatchObject({ seasonalUnavailable: true, notes: [] });
   });
 
+  it('reads the previous quests from the requirements when the infobox points there', () => {
+    const collector = parseQuest(
+      page(
+        'Collector',
+        `{{Infobox quest
+|given by        =[[Fence]]
+|PMC level       =40
+|previous        =[[Collector#Requirements|See requirements]]
+}}
+==Requirements==
+* Reach Loyalty Level 4 with [[Prapor]] and [[Jaeger]].
+* Complete the quests:
+** [[Chemical - Part 3]]
+** [[Sew it Good - Part 2]]
+* [[Scavs#Scav karma|Scav karma]] of at least +3
+** [[Not a quest]]`,
+      ),
+    );
+    expect(collector).toMatchObject({
+      level: 40,
+      previous: ['Chemical - Part 3', 'Sew it Good - Part 2'],
+      loyalty: [
+        { trader: 'Prapor', level: 4 },
+        { trader: 'Jaeger', level: 4 },
+      ],
+      notes: [{ kind: 'text', text: 'Scav karma of at least +3' }],
+    });
+  });
+
   it('only reads pages with the quest infobox', () => {
     expect(questInfobox('{{Infobox skill|name=Immunity}}')).toBeNull();
     expect(questInfobox('{{Infobox quest|given by=[[Prapor]]}}')).toEqual({ 'given by': '[[Prapor]]' });

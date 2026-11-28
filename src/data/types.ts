@@ -104,6 +104,10 @@ export interface Rewards {
 export interface WikiNote {
   kind: 'edition' | 'seasonalChange' | 'previous' | 'previousAny' | 'text';
   text: string;
+  /** 'previousAny': the quests, one of which unlocks this one (names can contain commas). */
+  quests?: string[];
+  /** 'previousAny': the ids of those quests that are in the snapshot. */
+  taskIds?: string[];
 }
 
 /**

@@ -58,6 +58,10 @@ export const questInfobox = (text: string) => templateParams(text, 'Infobox ques
 
 export function parseQuest(page: WikiPage): WikiQuest {
   const box = questInfobox(page.text) ?? {};
+  // A "previous" that links back to the page itself points at its requirements section, where a
+  // "Complete the quests:" line lists them as sub-items.
+  const self = (title: string) => titleKey(title) === titleKey(page.title);
+  const seeRequirements = wikiLinks(box.previous).some(self);
   const quest: WikiQuest = {
     title: page.title,
     removed: page.categories.includes('Historical content'),
@@ -71,8 +75,7 @@ export function parseQuest(page: WikiPage): WikiQuest {
     loyalty: [],
     reputation: [],
     seasonalSkips: [],
-    // A "previous" that links back to the page itself only points at its requirements section.
-    previous: wikiLinks(box.previous).filter((title) => titleKey(title) !== titleKey(page.title)),
+    previous: wikiLinks(box.previous).filter((title) => !self(title)),
     previousAny: /(?:^|>|\s)or(?:\s|<|$)/i.test(box.previous ?? ''),
     seasonalUnavailable: false,
     kappa: box.reqkappa === undefined || plainText(box.reqkappa) === '' ? undefined : /^yes/i.test(plainText(box.reqkappa)),
@@ -81,9 +84,24 @@ export function parseQuest(page: WikiPage): WikiQuest {
     rewards: [],
   };
 
-  // Sub-items list the quests of a "Complete the quests:" line, which the data has as prerequisites.
-  for (const { text } of bullets(sectionBody(page.text, /^requirements$/i)).filter((b) => b.depth === 1)) {
+  const addPrevious = (text: string) => {
+    if (!seeRequirements) return;
+    for (const title of wikiLinks(text)) {
+      if (!self(title) && !quest.previous.some((p) => titleKey(p) === titleKey(title))) quest.previous.push(title);
+    }
+  };
+  let completeLine = false;
+  for (const { depth, text } of bullets(sectionBody(page.text, /^requirements$/i))) {
+    if (depth > 1) {
+      if (completeLine) addPrevious(text);
+      continue;
+    }
     const plain = plainText(text);
+    completeLine = /^(?:must )?(?:complete|finish)\b/i.test(plain);
+    if (completeLine) {
+      addPrevious(text);
+      continue;
+    }
     const faction = /only (?:obtainable|available) (?:by|for|to) (usec|bear)\b/i.exec(plain);
     const level = /must be (?:at least )?level (\d+)/i.exec(plain);
     const loyalty = /reach loyalty level (\d+) with/i.exec(plain);

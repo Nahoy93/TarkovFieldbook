@@ -1,9 +1,10 @@
-import type { Faction, ProgressRequirement, Task, TraderRequirement, Trader } from '../data/types.ts';
+import type { Faction, ProgressRequirement, Task, TraderRequirement, Trader, WikiNote } from '../data/types.ts';
 
 export type TaskMark = 'done' | 'failed';
 /**
- * 'maybe': everything the data can check is met, but the quest also waits for progress it cannot
- * check (a trader dialogue, or an unlock counter the wiki does not explain).
+ * 'maybe': everything the data can check is met, but the quest also waits for something it cannot
+ * check: a trader dialogue, an unlock counter the wiki does not explain, or a previous quest that
+ * is only named on the wiki.
  */
 export type TaskStatus = 'done' | 'failed' | 'available' | 'maybe' | 'locked';
 
@@ -21,7 +22,11 @@ export type LockReason =
   | { kind: 'trader'; traderId: string; level: number }
   /** An unlock counter the wiki explains: `needed` completed quests of the trader's loyalty tier, `done` so far. */
   | { kind: 'tier'; traderId: string; level: number; needed: number; done: number }
-  | { kind: 'progress'; type: string };
+  /** One of these quests must be done first (from the wiki). */
+  | { kind: 'anyTask'; taskIds: string[] }
+  | { kind: 'progress'; type: string }
+  /** A previous quest the wiki names that the data does not have, so it cannot be checked. */
+  | { kind: 'note'; text: string };
 
 export interface TaskState {
   status: TaskStatus;
@@ -59,6 +64,19 @@ export function completedByTier(tasks: Task[], marks: Record<string, TaskMark>):
 /** Whether the data can check a progress requirement: a counter the wiki explains. */
 export const checkable = (req: ProgressRequirement): req is ProgressRequirement & { tier: { traderId: string; level: number }; value: number } =>
   req.type === 'globalVariable' && req.tier !== undefined && typeof req.value === 'number';
+
+/**
+ * A wiki note on previous quests: 'met', 'unmet', or 'unknown' when it names quests the data does
+ * not have and none of the known ones is done. Other notes are conditions the player can see for
+ * themselves (game edition, karma) and do not change the status.
+ */
+export function previousNote(note: WikiNote, marks: Record<string, TaskMark>): 'met' | 'unmet' | 'unknown' | undefined {
+  if (note.kind === 'previous') return 'unknown';
+  if (note.kind !== 'previousAny') return undefined;
+  const known = note.taskIds ?? [];
+  if (known.some((id) => marks[id] === 'done')) return 'met';
+  return known.length === (note.quests?.length ?? 0) ? 'unmet' : 'unknown';
+}
 
 /** Quests for the other faction are hidden. Without a chosen faction, all quests are shown. */
 export function isForFaction(task: Task, faction: Faction | null): boolean {
@@ -120,13 +138,16 @@ export function computeTaskStates(tasks: Task[], progress: QuestProgress): Map<s
       const done = tiers.get(tierKey(req.tier.traderId, req.tier.level)) ?? 0;
       if (!compare(done, req.compare ?? '>=', req.value)) reasons.push({ kind: 'tier', ...req.tier, needed: req.value, done });
     }
+    const unchecked: LockReason[] = (task.progress ?? []).filter((p) => !checkable(p)).map((p) => ({ kind: 'progress', type: p.type }));
+    for (const note of task.notes ?? []) {
+      const result = previousNote(note, progress.tasks);
+      if (result === 'unmet') reasons.push({ kind: 'anyTask', taskIds: note.taskIds ?? [] });
+      if (result === 'unknown') unchecked.push({ kind: 'note', text: note.text });
+    }
 
     visiting.delete(task.id);
     let state: TaskState = { status: reasons.length ? 'locked' : 'available', reasons };
-    const unchecked = (task.progress ?? []).filter((p) => !checkable(p));
-    if (!reasons.length && unchecked.length) {
-      state = { status: 'maybe', reasons: unchecked.map((p) => ({ kind: 'progress', type: p.type })) };
-    }
+    if (!reasons.length && unchecked.length) state = { status: 'maybe', reasons: unchecked };
     states.set(task.id, state);
     return state;
   };

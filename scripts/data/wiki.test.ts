@@ -323,6 +323,7 @@ describe('applyWiki', () => {
     expect(out.wiki?.notInSeason).toEqual(['Hold the Lead']);
     // "follows directly after Debut without completing Hold the Lead"
     expect(out.tasks.find((t) => t.id === 'conscience')?.requires).toEqual([{ taskId: 'debut', status: ['complete'] }]);
+    expect(out.tasks.find((t) => t.id === 'conscience')?.diffs).toBeUndefined();
     expect(out.tasks.find((t) => t.id === 'gunsmith')?.notes).toEqual([{ kind: 'seasonalChange', text: 'the weapon does not need to be found in raid.' }]);
 
     expect(out.events?.map((e) => [e.kind, e.name, e.taskIds, e.seasonalOnly])).toEqual([
@@ -335,8 +336,11 @@ describe('applyWiki', () => {
       traderId: 'wiki-btr-driver',
       requires: [],
       traderRequirements: [{ traderId: 'prapor', type: 'reputation', compare: '>=', value: 0.2 }],
-      notes: [{ kind: 'previousAny', text: 'Snowball, Debut' }],
     });
+    // Both quests are in the seasonal snapshot (Snowball from the wiki), so the app can check them.
+    expect(out.tasks.find((t) => t.id === 'wiki-cast-the-net')?.notes).toEqual([
+      { kind: 'previousAny', text: 'Snowball, Debut', quests: ['Snowball', 'Debut'], taskIds: ['wiki-snowball', 'debut'] },
+    ]);
 
     expect(out.hideout[0].levels[0].items[0].foundInRaid).toBe(false);
     expect(out.maps[0].notes).toEqual([{ kind: 'seasonalChange', text: 'Black Division operatives roam through the map.' }]);

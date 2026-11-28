@@ -149,6 +149,26 @@ describe('trader levels and progress since patch 1.1', () => {
     expect(states.get('unknown')).toEqual({ status: 'maybe', reasons: [{ kind: 'progress', type: 'globalVariable' }] });
   });
 
+  it('checks previous quests that only the wiki names where it can', () => {
+    const tasks = [
+      makeTask('a'),
+      makeTask('b'),
+      makeTask('either', { notes: [{ kind: 'previousAny', text: 'A, B', quests: ['A', 'B'], taskIds: ['a', 'b'] }] }),
+      makeTask('either-unknown', { notes: [{ kind: 'previousAny', text: 'A, Gone', quests: ['A', 'Gone'], taskIds: ['a'] }] }),
+      makeTask('after-unknown', { notes: [{ kind: 'previous', text: 'Gone' }] }),
+      makeTask('edition', { notes: [{ kind: 'edition', text: 'Edge of Darkness' }] }),
+    ];
+    let states = computeTaskStates(tasks, progress());
+    expect(states.get('either')).toEqual({ status: 'locked', reasons: [{ kind: 'anyTask', taskIds: ['a', 'b'] }] });
+    expect(states.get('either-unknown')).toEqual({ status: 'maybe', reasons: [{ kind: 'note', text: 'A, Gone' }] });
+    expect(states.get('after-unknown')).toEqual({ status: 'maybe', reasons: [{ kind: 'note', text: 'Gone' }] });
+    expect(states.get('edition')?.status).toBe('available');
+
+    states = computeTaskStates(tasks, progress({ tasks: { b: 'done' } }));
+    expect(states.get('either')?.status).toBe('available');
+    expect(computeTaskStates(tasks, progress({ tasks: { a: 'done' } })).get('either-unknown')?.status).toBe('available');
+  });
+
   it('lists traders that some quest needs a higher level with', () => {
     const traders = [
       { id: 'prapor', name: 'Prapor', levels: [1, 2, 3, 4].map((level) => ({ level })) },

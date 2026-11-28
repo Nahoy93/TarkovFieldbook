@@ -419,7 +419,9 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
     if (quest.tier !== undefined) next.tier = quest.tier;
     const notes = seasonNotes(quest.notes);
     if (notes.length) next.notes = notes;
-    const diffs = compareQuest(next, quest, {
+    // Compared like the requirements above: without the steps the season skips.
+    const compared = mode === 'seasonal' ? { ...quest, previous: quest.previous.filter((p) => !quest.seasonalSkips.some((s) => title(s) === title(p))) } : quest;
+    const diffs = compareQuest(next, compared, {
       traderName,
       mapName,
       taskTitle: (id) => taskTitle.get(id) ?? id,
@@ -492,13 +494,17 @@ export function applyWiki(data: GameData, wiki: WikiBundle, today: string): Game
     // that is in neither source stays a note, so the quest does not look open too early.
     const notes = seasonNotes(quest.notes);
     const previous = quest.previous.filter((p) => !(mode === 'seasonal' && quest.seasonalSkips.some((t) => title(t) === title(p))));
+    const known = (p: string) => {
+      const other = wiki.quests.get(title(p));
+      return byTitle.get(title(p)) ?? (other ? wikiTask(other) : undefined);
+    };
     if (quest.previousAny && previous.length > 1) {
-      // One of several quests unlocks it: the data can only say so.
-      notes.push({ kind: 'previousAny', text: previous.join(', ') });
+      // One of several quests unlocks it; the app checks those that are in the snapshot.
+      const taskIds = previous.map(known).filter((id): id is string => !!id);
+      notes.push({ kind: 'previousAny', text: previous.join(', '), quests: previous, ...(taskIds.length ? { taskIds } : {}) });
     } else {
       for (const p of previous) {
-        const other = wiki.quests.get(title(p));
-        const prev = byTitle.get(title(p)) ?? (other ? wikiTask(other) : undefined);
+        const prev = known(p);
         if (prev) task.requires.push({ taskId: prev, status: ['complete'] });
         else notes.push({ kind: 'previous', text: p });
       }
