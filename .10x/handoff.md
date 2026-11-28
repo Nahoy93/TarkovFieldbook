@@ -2,6 +2,21 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** quest-map (see `.10x/decisions/sde/quest-map.md`)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm test && npm run build`; `npm run data` with network also writes `public/data/maps.json` and logs its maps, markers, pictures and pins.
+- In the app (`#/map/customs`): the wiki's map picture fills the box and zooms and drags; layers turn markers on and off; choosing a quest in "active quests here" flies to its pins beside the panel and shows objectives, what to bring and guide pictures; a picture opens large and Escape closes it; full screen and back; the same on a phone (panel under the map, at the bottom in full screen).
+- A map without an interactive map or with `maps.json` missing shows a message, and the card below still works.
+
+**What to review**
+- `questPins` in `scripts/data/build-maps.ts`: which markers become pins.
+- `flyBeside` and `coveredBy` in `src/views/map/LeafletMap.tsx`.
+
+## Handoff history
+
+### SDE → QA / review (wiki-only)
+
 **Feature:** wiki-only (see `.10x/decisions/sde/wiki-only.md`), on top of phase-2-wiki-events-season
 
 **What to test**
@@ -12,8 +27,6 @@
 **What to review**
 - `scripts/data/build.ts`: objective types, quest items, Kappa and Lightkeeper chains, per-mode values.
 - `src/state/legacy.ts` and the async `migrate` in `src/state/store.ts`.
-
-## Handoff history
 
 ### SDE → QA / review (wiki-first, superseded by wiki-only)
 

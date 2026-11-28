@@ -5,8 +5,9 @@
 | Slug | Description | Status |
 | --- | --- | --- |
 | phase-0-foundation | App scaffold, data snapshot script (first json.tarkov.dev, now the wiki), quest/hideout/item logic, i18n, themes, local progress, CI and Pages deploy | On main, live |
-| phase-2-wiki-events-season | Unlock counters by tier, running events grouped by event, seasonal mode (its tarkov.dev comparison is superseded by wiki-only) | Branch `research/wiki-events-maps`, waiting for the owner's look before main |
-| wiki-only | All game data from the Escape from Tarkov Wiki; tarkov.dev removed; map cards from location pages; saved progress moved to the new ids | Same branch, waiting for the owner's look |
+| phase-2-wiki-events-season | Unlock counters by tier, running events grouped by event, seasonal mode | On main, live |
+| wiki-only | All game data from the Escape from Tarkov Wiki; tarkov.dev removed; map cards from location pages; saved progress moved to the new ids | On main, live |
+| quest-map | Own interactive maps (Leaflet) with the wiki's map pictures and markers, pins and guide pictures for the active quests (`maps.json`) | Branch `feature/quest-map`, waiting for the owner's look before main |
 
 ## Cross-cutting notes
 
@@ -16,4 +17,5 @@
 - Ids are slugs of wiki page titles. Saved state and exports carry a version; version 1 (tarkov.dev ids) is migrated through `src/state/legacy-ids.json`.
 - Pure logic lives in `src/domain/` and `scripts/data/` and is unit tested. Views stay thin.
 - Texts: `src/i18n/en.ts` defines the keys; `sv.ts` must match (enforced by `src/i18n/i18n.test.ts`).
-- Hash routing (`#/quests`) so GitHub Pages needs no rewrites.
+- Hash routing (`#/quests`, `#/map/customs`) so GitHub Pages needs no rewrites.
+- Heavy view code loads on demand (`React.lazy`): Leaflet only with the map, the id table only for old progress.

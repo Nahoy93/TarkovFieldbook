@@ -1,19 +1,19 @@
 # TarkovFieldbook
 
-A companion for Escape from Tarkov: quest tracker, hideout planner, a list of items to collect and (soon) interactive maps. In Swedish and English, for PvP, PvE and the seasonal mode.
+A companion for Escape from Tarkov: quest tracker, hideout planner, a list of items to collect and interactive maps with your active quests. In Swedish and English, for PvP, PvE and the seasonal mode.
 
-> **På svenska:** TarkovFieldbook är ett hjälpverktyg för Escape from Tarkov. Du väljer fraktion och nivå, bockar av quests och ser direkt vilka som låses upp, med krav, nycklar och belöningar på varje quest. I hideouten ställer du in stationernas nivåer och får en lista över allt du behöver till nästa nivå och till allt som är kvar. Pågående event visas med sina quests, och säsongsläget har säsongens egna quests och regler. Kartorna visar uttag, transiter, bossar, nycklar och wikins kartbilder. All speldata kommer från Escape from Tarkov Wiki. Framstegen sparas lokalt i webbläsaren, separat för PvP, PvE och säsongsläget.
+> **På svenska:** TarkovFieldbook är ett hjälpverktyg för Escape from Tarkov. Du väljer fraktion och nivå, bockar av quests och ser direkt vilka som låses upp, med krav, nycklar och belöningar på varje quest. I hideouten ställer du in stationernas nivåer och får en lista över allt du behöver till nästa nivå och till allt som är kvar. Pågående event visas med sina quests, och säsongsläget har säsongens egna quests och regler. Kartorna är wikins kartbilder som du kan zooma och dra i, med uttag, bossar, låsta dörrar och nycklar, och dina aktiva quests med sina platser och bilderna från deras guider. All speldata kommer från Escape from Tarkov Wiki. Framstegen sparas lokalt i webbläsaren, separat för PvP, PvE och säsongsläget.
 
 ## Status
 
-The foundation (phase 0), trader levels (phase 1), events, the seasonal mode and game data from the Escape from Tarkov Wiki alone (phase 2, first part) are in place. Our own interactive map with quest markers is next.
+The foundation (phase 0), trader levels (phase 1), events, the seasonal mode, game data from the Escape from Tarkov Wiki alone (phase 2) and our own interactive maps with the active quests (phase 3) are in place.
 
 - **Quests**: faction, level and loyalty level (LL) per trader, done and failed marks, automatic unlocking from prerequisites (complete, failed and started) and trader levels, requirements, needed keys and rewards on every card, filters by status, trader, event and map, Kappa and Lightkeeper progress, and "done, with all earlier quests" for players who start mid-wipe. Since patch 1.1 many side quests also wait for more completed quests at their trader's loyalty tier; the wiki says how many, so the card counts them ("Completed LL1 Prapor quests: 1 of 3") and the quest unlocks by itself. What the data cannot check (a story chapter, another condition the wiki only describes in words, a previous quest from an event that is not running) is listed separately as "maybe available".
 - **Events**: the events that run now, from the wiki, with their quests grouped under each event, its dates and what it changes.
 - **Seasonal mode**: a third game mode with its own progress. It is the PvP quests plus the season's quests, rules and events from the wiki; quests the season does not have are left out, and the hideout needs no found-in-raid items when the season says so.
 - **Hideout**: set each station's level, see what the next level needs (items, station levels, trader levels, skills) and totals for the next level and for everything left.
 - **Items**: one list of items to collect for the hideout and quests, with counts you can fill in or tick off. Found-in-raid items are kept apart.
-- **Maps**: a card per map as the wiki describes it: picture, raid time, players, extracts (PMC, Scav, shared) with their conditions, transits, bosses, keys, and links to the wiki's own interactive map and map pictures. Our own interactive map comes in the next phase.
+- **Maps**: the wiki's map picture of each map to zoom and drag, with the markers of the wiki's interactive map in layers you turn on and off (extracts, transits, bosses, locked doors, keys, caches, switches and more). Your active quests on the map are listed beside it; choosing one flies to its places (the keys and doors it needs, its bosses, extracts, switches and items) and shows its objectives, what to bring and the pictures of its guide on the wiki, which open large. A raid bar sums up what to bring for all active quests on the map. Below, a card describes the map as the wiki does: raid time, players, extracts with their conditions, transits, bosses and keys.
 - **Settings**: Swedish or English, eight military-inspired styles, PvP, PvE or the seasonal mode, export, import and reset of progress, and where the game data comes from.
 
 The visual direction follows the design mockup made at the start of the project.
@@ -49,12 +49,13 @@ What it reads:
 - **Events and the season**: the running events on the Events page, and the current season's page (dates, rules, seasonal quests, `{{Seasonal change}}` notes).
 - **Hideout**: the module tables on the Hideout page (items, station, trader and skill requirements, build times).
 - **Traders**: the trader pages (loyalty levels and their requirements, portraits).
-- **Maps**: the location pages (description, raid time, players, extracts and transits with their conditions, bosses, keys, map pictures) and the wiki's interactive map pages (`Map:Customs`) for a link and their counts of locked doors and hidden caches.
+- **Maps**: the location pages (description, raid time, players, extracts and transits with their conditions, bosses, keys, map pictures) and the wiki's interactive map pages (`Map:Customs`): the map picture, its size, and every marker with its kind, position, text, links and picture.
+- **Quest places and pictures** (`public/data/maps.json`, `scripts/data/build-maps.ts`, shared by the modes and loaded with the map view): the wiki has no quest markers, so a quest gets the markers its objectives point to: the spawn of a key to find, the door of a key to use, a boss to kill, an extract to leave through, a switch or an item it names. The pictures are those in the Guide section of each quest page, with their captions.
 - **Items**: the pages the quests, the hideout and the maps link to, for icons and to tell keys and quest items apart. Pictures are linked from the wiki's image server, not copied.
 
 Ids are made from page titles ("Gunsmith - Part 1" is `gunsmith-part-1`), so saved progress keeps working from one day to the next. Progress saved before the switch to the wiki used tarkov.dev's ids; `src/state/legacy-ids.json` maps them to the new ones once, when the app or an imported file finds such progress.
 
-What the wiki does not have, the app does not show: spawn chances of bosses, positions on the map, and dialogue choices. A hand-over of "any 3 medicine items" is listed as the wiki words it, without the items it accepts. Quest texts and item names are in English, the wiki's language; everything in the interface is translated.
+What the wiki does not have, the app does not show: spawn chances of bosses, places of quests its markers do not name (a quest that only says "the stash in the dorms" has its pictures, but no pin), and dialogue choices. A hand-over of "any 3 medicine items" is listed as the wiki words it, without the items it accepts. Quest texts and item names are in English, the wiki's language; everything in the interface is translated.
 
 If the wiki gives no quests, traders, stations or maps for a mode, the script fails instead of writing an empty snapshot. `meta.parts` records what each part gave, and the Settings page says if a part is missing.
 
@@ -78,12 +79,12 @@ src/domain/         quest, hideout and item logic, with tests
 src/state/          saved progress (zustand + localStorage), import and export
 src/i18n/           Swedish and English texts (sv.ts and en.ts have the same keys)
 src/styles/         the eight styles (themes.css) and the layout (app.css)
-src/views/          the pages
+src/views/          the pages; src/views/map/ has the map (Leaflet, loaded on demand), its layers and panels
 ```
 
 ## Credits
 
-Game data comes from the [Escape from Tarkov Wiki](https://escapefromtarkov.fandom.com/). The wiki's community content is available under [CC BY-SA](https://www.fandom.com/licensing); the texts the app shows from it (quest objectives and rewards, map descriptions and extract notes, event and season rules) keep that license, and the app credits the wiki in its footer. Pictures are shown from the wiki's image server. TarkovFieldbook is a fan-made tool and is not affiliated with or endorsed by Battlestate Games. Escape from Tarkov and its content are trademarks and copyright of Battlestate Games.
+Game data comes from the [Escape from Tarkov Wiki](https://escapefromtarkov.fandom.com/). The wiki's community content is available under [CC BY-SA](https://www.fandom.com/licensing); the texts the app shows from it (quest objectives and rewards, map descriptions and extract notes, event and season rules) keep that license, and the app credits the wiki in its footer. Pictures, including the map pictures and the markers' positions on them, are shown from the wiki and its image server. Maps are drawn with [Leaflet](https://leafletjs.com/) (BSD-2-Clause). TarkovFieldbook is a fan-made tool and is not affiliated with or endorsed by Battlestate Games. Escape from Tarkov and its content are trademarks and copyright of Battlestate Games.
 
 ## License
 
