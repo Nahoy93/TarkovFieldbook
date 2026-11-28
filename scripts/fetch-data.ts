@@ -20,6 +20,7 @@ import {
   JSON_BASE,
   REQUIRED,
   adaptJsonApi,
+  collection,
   datasetUrl,
   describeLayout,
   type Dataset,
@@ -78,6 +79,34 @@ export function untranslatedTexts(value: unknown): number {
   };
   walk(value);
   return count;
+}
+
+const tally = (values: unknown[]) => {
+  const counts: Record<string, number> = {};
+  for (const value of values) {
+    const key = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : value == null ? 'unset' : typeof value;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+};
+
+/**
+ * How quests are gated in the live file: which quests have no prerequisites, and what the
+ * otherRequirements entries look like. Logged in CI only, to work out how to read them.
+ */
+function gatingReport(tasksDoc: unknown, tradersDoc: unknown): string[] {
+  const tasks = collection(tasksDoc, ['tasks'], (r) => typeof r.name === 'string');
+  const traders = new Map(collection(tradersDoc, [], (r) => typeof r.name === 'string').map((t) => [String(t.id), String(t.name)]));
+  const ids = new Set(tasks.map((t) => String(t.id)));
+  const list = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is Record<string, unknown> => typeof v === 'object' && v !== null) : []);
+  const open = tasks.filter((t) => list(t.taskRequirements).length === 0);
+  const others = tasks.flatMap((t) => list(t.otherRequirements));
+  return [
+    `quests without task prerequisites per trader: ${summary(tally(open.map((t) => traders.get(String(t.trader)) ?? t.trader)))}`,
+    `  of those, with level > 1: ${open.filter((t) => Number(t.minPlayerLevel) > 1).length}, with otherRequirements: ${open.filter((t) => list(t.otherRequirements).length).length}`,
+    `otherRequirements types: ${summary(tally(others.map((o) => o.type)))}; compare: ${summary(tally(others.map((o) => o.compareMethod)))}`,
+    `  variableId is a task id: ${others.filter((o) => ids.has(String(o.variableId))).length} of ${others.length}; distinct variableIds: ${new Set(others.map((o) => o.variableId)).size}; values: ${summary(tally(others.map((o) => o.value)))}`,
+  ];
 }
 
 const summary = (counts: Record<string, number>) =>
@@ -145,6 +174,7 @@ export async function fetchLive(mode: GameMode, options: FetchOptions = {}): Pro
   parts.references = missing ? `ok, unresolved ids: ${summary(unresolved)}` : 'ok';
   parts.texts = untranslated ? `ok, ${untranslated} untranslated` : 'ok';
   log(`  records: ${summary(found)}; tasks per game mode in the file: ${summary(taskModes)}`);
+  if (layout) for (const line of gatingReport(docs.tasks, docs.traders)) log(`  ${line}`);
   if (missing) log(`  ! unresolved ids: ${summary(unresolved)}`);
   if (untranslated) log(`  ! ${untranslated} texts still look like translation keys`);
   return data;
