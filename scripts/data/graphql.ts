@@ -25,6 +25,7 @@ interface Body<T> {
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const TRANSIENT = /unavailable|try again later/i;
 
 /** Shortened text for error messages, so a failing run shows what the API answered. */
 const snippet = (text: string, max = 300) => {
@@ -45,7 +46,7 @@ function messages(errors: unknown): string[] {
 export async function request<T>(query: string, options: RequestOptions = {}): Promise<QueryResult<T>> {
   const {
     endpoint = ENDPOINT,
-    retries = 2,
+    retries = 3,
     timeoutMs = 90_000,
     fetchImpl = fetch,
     sleep = wait,
@@ -53,7 +54,8 @@ export async function request<T>(query: string, options: RequestOptions = {}): P
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
-    if (attempt > 0) await sleep(1000 * 2 ** attempt);
+    // 3 s, 9 s, 27 s between attempts.
+    if (attempt > 0) await sleep(1000 * 3 ** attempt);
     let response: Response;
     try {
       response = await fetchImpl(endpoint, {
@@ -83,7 +85,13 @@ export async function request<T>(query: string, options: RequestOptions = {}): P
 
     const errors = messages(body?.errors);
     if (body?.data) return { data: body.data, warnings: errors };
-    throw new QueryError(`HTTP ${response.status}: ${errors.join('; ') || `no data in ${snippet(text)}`}`);
+    const message = `HTTP ${response.status}: ${errors.join('; ') || `no data in ${snippet(text)}`}`;
+    // tarkov.dev answers 422 "GraphQL server unavailable. Try again later." when its backend is busy or down.
+    if (TRANSIENT.test(message)) {
+      lastError = new Error(message);
+      continue;
+    }
+    throw new QueryError(message);
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }

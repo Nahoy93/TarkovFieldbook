@@ -37,6 +37,15 @@ describe('request', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it('retries when the API says it is unavailable', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(422, { errors: ['GraphQL server unavailable. Try again later.'] }))
+      .mockResolvedValueOnce(json(200, { data: { maps: [] } }));
+    await expect(request('{ maps { id } }', { fetchImpl, sleep: noSleep })).resolves.toMatchObject({ data: { maps: [] } });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('retries server and network errors', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
