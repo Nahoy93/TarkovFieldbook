@@ -266,7 +266,8 @@ export async function fetchWiki(options: WikiFetchOptions): Promise<WikiBundle> 
   }
 
   // Pictures the app shows: item icons (also those of the quest and key tables), the hideout
-  // modules, the traders, map pictures and the pictures of extracts and transits.
+  // modules, the traders, map pictures and the pictures of extracts and transits, the interactive
+  // maps and their markers, and the pictures of the quests' guides.
   const files = new Set<string>();
   const add = (file?: string) => {
     if (file) files.add(file);
@@ -280,14 +281,25 @@ export async function fetchWiki(options: WikiFetchOptions): Promise<WikiBundle> 
     for (const p of location.pictures) add(p.file);
     for (const e of [...location.extracts, ...location.transits]) add(e.image);
   }
+  for (const map of interactiveMaps.values()) {
+    add(map.image);
+    for (const marker of map.markers) add(marker.image);
+  }
+  let guidePictures = 0;
+  for (const quest of quests.values()) {
+    if (quest.removed || quest.arena) continue;
+    for (const picture of quest.pictures) add(picture.file);
+    guidePictures += quest.pictures.length;
+  }
   const images = await imageAddresses(get, [...files], pause);
+  const markers = [...interactiveMaps.values()].reduce((n, map) => n + map.markers.length, 0);
 
   log(
     `  wiki: ${quests.size} quest pages (${removed.size} historical pages left out); events running: ${
       events.filter((e) => e.active).map((e) => e.name).join(', ') || 'none'
-    }; ${locations.length} locations (${interactiveMaps.size} interactive maps); ${traders.length} traders; hideout: ${
+    }; ${locations.length} locations (${interactiveMaps.size} interactive maps, ${markers} markers); ${traders.length} traders; hideout: ${
       hideout ? `${hideout.stations.length} modules` : 'missing'
-    }; ${items.size} item pages; ${images.size} of ${files.size} pictures`,
+    }; ${items.size} item pages; ${guidePictures} guide pictures; ${images.size} of ${files.size} pictures`,
   );
   return {
     fetchedAt: new Date().toISOString(),

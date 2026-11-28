@@ -1,18 +1,38 @@
+import { Suspense, lazy, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { routeHref, useHashSubPath } from '../app/useHashRoute.ts';
 import { KeyIcon } from '../components/controls.tsx';
 import { SeasonalNotes } from '../components/wiki.tsx';
-import type { GameData, GameMap } from '../data/types.ts';
+import type { GameData, GameMap, MapPlan, QuestPicture } from '../data/types.ts';
+import type { Lookups } from '../data/useGameData.ts';
+import { useMapData } from '../data/useMapData.ts';
+import { computeTaskStates, isForFaction } from '../domain/quests.ts';
 import { useFormat } from '../format.ts';
+import { useProfile } from '../state/store.ts';
+import { defaultLayers, type LayerId } from './map/layers.ts';
+import type { MapLabels, MapSelection, PlacedPin } from './map/LeafletMap.tsx';
+import { Detail, LayerList, Lightbox, QuestList } from './map/MapPanels.tsx';
+import { bringList, questsOnMap, type QuestOnMap } from './map/quests.ts';
+
+const LeafletMap = lazy(() => import('./map/LeafletMap.tsx'));
 
 /**
- * The maps as the wiki describes them: extracts, transits, bosses, keys and pictures, with the wiki's
- * interactive map a link away. Texts from the wiki are English.
+ * The maps: the wiki's map picture to zoom and drag, with the wiki's markers and pins for the active
+ * quests, the quests' pictures, and what the wiki says about the map. Texts from the wiki are English.
  */
-export function MapView({ data }: { data: GameData }) {
+export function MapView({ data, lookups }: { data: GameData; lookups: Lookups }) {
   const { t } = useTranslation();
-  const mapName = (id: string | null) => data.maps.find((m) => m.id === id)?.name;
-  const questCount = (map: GameMap) =>
-    data.tasks.filter((task) => task.mapId === map.id || task.objectives.some((o) => o.mapIds.includes(map.id))).length;
+  const profile = useProfile();
+  const chosen = useHashSubPath();
+  const mapData = useMapData();
+  const extra = mapData.status === 'ready' ? mapData.data : undefined;
+
+  const tasks = useMemo(() => data.tasks.filter((task) => isForFaction(task, profile.faction)), [data.tasks, profile.faction]);
+  const states = useMemo(() => computeTaskStates(tasks, profile), [tasks, profile]);
+  const active = useMemo(() => tasks.filter((task) => states.get(task.id)?.status === 'available'), [tasks, states]);
+  const byMap = useMemo(() => new Map(data.maps.map((m) => [m.id, questsOnMap(active, m.id, extra)])), [data.maps, active, extra]);
+  const plans = useMemo(() => new Map((extra?.plans ?? []).map((p) => [p.mapId, p])), [extra]);
+  const map = data.maps.find((m) => m.id === chosen) ?? data.maps[0];
 
   return (
     <div className="mpv">
@@ -20,16 +40,151 @@ export function MapView({ data }: { data: GameData }) {
         <h2>{t('map.title')}</h2>
         <p className="lede">{t('map.intro')}</p>
       </header>
-      <div className="mcards">
-        {data.maps.map((map) => (
-          <MapCard key={map.id} map={map} quests={questCount(map)} mapName={mapName} />
-        ))}
-      </div>
+      <nav className="mchips" aria-label={t('map.choose')}>
+        {data.maps.map((m) => {
+          const count = byMap.get(m.id)?.length ?? 0;
+          return (
+            <a key={m.id} href={routeHref('map', m.id)} className="mchip" aria-current={m.id === map?.id ? 'page' : undefined}>
+              {m.name}
+              {count > 0 && (
+                <span className="n" title={t('map.activeQuests', { count })}>
+                  {count}
+                </span>
+              )}
+            </a>
+          );
+        })}
+      </nav>
+      {map && (
+        <MapPage
+          key={map.id}
+          map={map}
+          quests={byMap.get(map.id) ?? []}
+          plan={plans.get(map.id)}
+          mapData={mapData}
+          lookups={lookups}
+          questTotal={data.tasks.filter((task) => task.mapId === map.id || task.objectives.some((o) => o.mapIds.includes(map.id))).length}
+        />
+      )}
     </div>
   );
 }
 
-function MapCard({ map, quests, mapName }: { map: GameMap; quests: number; mapName: (id: string | null) => string | undefined }) {
+function MapPage({
+  map,
+  quests,
+  plan,
+  mapData,
+  lookups,
+  questTotal,
+}: {
+  map: GameMap;
+  quests: QuestOnMap[];
+  plan?: MapPlan;
+  mapData: ReturnType<typeof useMapData>;
+  lookups: Lookups;
+  questTotal: number;
+}) {
+  const { t } = useTranslation();
+  const [layers, setLayers] = useState(defaultLayers);
+  const [selection, setSelection] = useState<MapSelection | null>(null);
+  const [full, setFull] = useState(false);
+  const [picture, setPicture] = useState<QuestPicture | null>(null);
+  const pins = useMemo<PlacedPin[]>(
+    () => quests.flatMap((q) => q.pins.map((pin) => ({ taskId: q.task.id, name: q.task.name, pin, pictures: q.pictures.length > 0 }))),
+    [quests],
+  );
+  const bring = bringList(quests, map.id);
+  const toggle = (id: LayerId) =>
+    setLayers((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const select = useCallback((next: MapSelection) => setSelection(next), []);
+  const closePicture = useCallback(() => setPicture(null), []);
+  const labels: MapLabels = {
+    zoomIn: t('map.zoomIn'),
+    zoomOut: t('map.zoomOut'),
+    fit: t('map.fit'),
+    fitTitle: t('map.fitTitle'),
+    full: t('map.full'),
+    exitFull: t('map.exitFull'),
+  };
+
+  let canvas;
+  if (mapData.status === 'loading') canvas = <p className="mload">{t('map.loadingMap')}</p>;
+  else if (mapData.status === 'error')
+    canvas = (
+      <div className="mload" role="alert">
+        <p>{t('map.mapError', { error: mapData.error })}</p>
+        <button type="button" className="btn" onClick={mapData.retry}>
+          {t('app.retry')}
+        </button>
+      </div>
+    );
+  else if (!plan) canvas = <p className="mload">{t('map.noPlan', { map: map.name })}</p>;
+  else
+    canvas = (
+      <Suspense fallback={<p className="mload">{t('map.loadingMap')}</p>}>
+        <LeafletMap plan={plan} layers={layers} pins={pins} selection={selection} onSelect={select} full={full} onFull={setFull} labels={labels} />
+      </Suspense>
+    );
+
+  return (
+    <section className="mpg" aria-label={map.name}>
+      <p className="raid">
+        <b>{t('map.raid', { map: map.name })}</b>{' '}
+        {quests.length ? t('map.raidQuests', { count: quests.length }) : t('map.raidNone')}
+        {bring.length > 0 && (
+          <>
+            {' · '}
+            {t('map.bring')}{' '}
+            <span lang="en">{bring.map(({ item, count }) => (count > 1 ? `${count} × ${item.name}` : item.name)).join(', ')}</span>
+          </>
+        )}
+      </p>
+      <div className="mlay">
+        <div className={full ? 'mbox full' : 'mbox'}>
+          {canvas}
+          {selection && (
+            <Detail
+              selection={selection}
+              plan={plan}
+              quests={quests}
+              pins={pins}
+              lookups={lookups}
+              onSelect={select}
+              onClose={() => setSelection(null)}
+              onPicture={setPicture}
+            />
+          )}
+        </div>
+        <aside className="mside">
+          <QuestList quests={quests} mapName={map.name} selection={selection} onSelect={select} lookups={lookups} />
+          {plan && <LayerList plan={plan} pins={pins.length} layers={layers} onToggle={toggle} />}
+          <p className="mute mnote">{t('map.pinsNote')}</p>
+        </aside>
+      </div>
+      <h3 className="mabout">{t('map.about', { map: map.name })}</h3>
+      <MapCard map={map} quests={questTotal} mapName={lookups.mapName} interactive={plan?.wiki} />
+      {picture && <Lightbox picture={picture} onClose={closePicture} />}
+    </section>
+  );
+}
+
+function MapCard({
+  map,
+  quests,
+  mapName,
+  interactive,
+}: {
+  map: GameMap;
+  quests: number;
+  mapName: (id: string | null) => string | undefined;
+  interactive?: string;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const [picture, ...pictures] = map.pictures;
@@ -152,8 +307,8 @@ function MapCard({ map, quests, mapName }: { map: GameMap; quests: number; mapNa
       <SeasonalNotes notes={map.notes} />
       <p className="mlinks">
         <span className="mute">{t('map.quests', { count: quests })}</span>
-        {map.interactive && (
-          <a className="lnk" href={map.interactive.url} target="_blank" rel="noreferrer">
+        {(interactive ?? map.interactive?.url) && (
+          <a className="lnk" href={interactive ?? map.interactive?.url} target="_blank" rel="noreferrer">
             {t('map.interactive')}
           </a>
         )}

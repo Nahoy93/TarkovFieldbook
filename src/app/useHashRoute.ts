@@ -3,9 +3,22 @@ import { useSyncExternalStore } from 'react';
 export const ROUTES = ['quests', 'map', 'hideout', 'items', 'settings'] as const;
 export type Route = (typeof ROUTES)[number];
 
+const segments = (hash: string) =>
+  hash
+    .replace(/^#\/?/, '')
+    .split('?')[0]
+    .split('/')
+    .filter(Boolean);
+
 export function parseRoute(hash: string): Route {
-  const name = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+  const name = segments(hash)[0] ?? '';
   return (ROUTES as readonly string[]).includes(name) ? (name as Route) : 'quests';
+}
+
+/** What follows the route ("#/map/customs" gives "customs"). */
+export function parseSubPath(hash: string): string | undefined {
+  const sub = segments(hash)[1];
+  return sub ? decodeURIComponent(sub) : undefined;
 }
 
 const subscribe = (onChange: () => void) => {
@@ -22,4 +35,12 @@ export function useHashRoute(): Route {
   );
 }
 
-export const routeHref = (route: Route) => `#/${route}`;
+export function useHashSubPath(): string | undefined {
+  return useSyncExternalStore(
+    subscribe,
+    () => parseSubPath(window.location.hash),
+    () => undefined,
+  );
+}
+
+export const routeHref = (route: Route, sub?: string) => `#/${route}${sub ? `/${encodeURIComponent(sub)}` : ''}`;

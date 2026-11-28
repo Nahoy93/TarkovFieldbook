@@ -58,6 +58,16 @@ export interface WikiQuest {
   items: WikiQuestItem[];
   /** Top-level reward lines (raw wikitext). */
   rewards: string[];
+  /** The guide's pictures: where to go and what to look for. */
+  pictures: WikiPicture[];
+}
+
+/** A picture of a quest page's guide. Captions are the wiki's (English, plain text). */
+export interface WikiPicture {
+  file: string;
+  caption?: string;
+  /** The guide's subsection it is in ("Customs", "First spawn"). */
+  section?: string;
 }
 
 /** An objective line. Texts are the wiki's (English). */
@@ -178,6 +188,7 @@ export function parseQuest(page: WikiPage): WikiQuest {
     objectives: [],
     items: questItems(page.text),
     rewards: [],
+    pictures: [],
   };
 
   const addPrevious = (text: string) => {
@@ -247,7 +258,78 @@ export function parseQuest(page: WikiPage): WikiQuest {
   quest.rewards = bullets(sectionBody(page.text, /^rewards$/i))
     .filter((b) => b.depth === 1)
     .map((b) => b.text);
+  quest.pictures = guidePictures(page.text);
   return quest;
+}
+
+/** Text without its wikitables ("{|" … "|}"), where the guide keeps item icons. */
+function withoutTables(text: string): string {
+  let depth = 0;
+  const kept: string[] = [];
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('{|')) depth++;
+    else if (depth > 0 && trimmed.startsWith('|}')) {
+      depth--;
+      continue;
+    }
+    if (depth === 0) kept.push(line);
+  }
+  return kept.join('\n');
+}
+
+/** Splits "File:A.png|alt=x|A [[B|c]] d" at the bars that are outside links and templates. */
+function splitBars(value: string): string[] {
+  const parts = [''];
+  let depth = 0;
+  for (let i = 0; i < value.length; i++) {
+    const two = value.slice(i, i + 2);
+    if (two === '[[' || two === '{{') depth++;
+    else if ((two === ']]' || two === '}}') && depth > 0) depth--;
+    if (value[i] === '|' && depth === 0) parts.push('');
+    else parts[parts.length - 1] += value[i];
+    if (two === '[[' || two === '{{' || two === ']]' || two === '}}') parts[parts.length - 1] += value[++i];
+  }
+  return parts;
+}
+
+const PICTURE_OPTION = /^\s*(?:thumb(?:nail)?|frame(?:less|d)?|border|left|right|center|centre|none|upright(?:\s*=?\s*[\d.]+)?|\d*x?\d+\s*px|(?:alt|link|class|page|lang)\s*=.*)\s*$/i;
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i;
+
+/**
+ * The pictures of a page's "Guide" section and its subsections: gallery lines ("File:A.png|Caption")
+ * and pictures shown large ("[[File:A.png|thumb|Caption]]", 200px or more). Item icons sit in tables
+ * and small inline pictures, which are left out.
+ */
+export function guidePictures(text: string): WikiPicture[] {
+  const all = sections(text);
+  const start = all.findIndex((s) => s.level > 0 && /^guide$/i.test(s.heading));
+  if (start < 0) return [];
+  const out: WikiPicture[] = [];
+  const add = (file: string, options: string[], section?: string) => {
+    const name = file.replace(/^\s*(?:file|image)\s*:/i, '').replace(/_/g, ' ').trim();
+    if (!IMAGE_FILE.test(name) || out.some((p) => p.file.toLowerCase() === name.toLowerCase())) return;
+    const caption = plainText(options.filter((o) => !PICTURE_OPTION.test(o)).at(-1) ?? '');
+    out.push({ file: name, ...(caption ? { caption } : {}), ...(section ? { section } : {}) });
+  };
+  const { level } = all[start];
+  for (const [n, s] of all.slice(start).entries()) {
+    if (n > 0 && s.level <= level) break;
+    const section = n > 0 ? s.heading : undefined;
+    const body = withoutTables(s.body);
+    for (const gallery of body.matchAll(/<gallery[^>]*>([\s\S]*?)<\/gallery>/gi)) {
+      for (const line of gallery[1].split('\n')) {
+        const [file = '', ...options] = splitBars(line.trim());
+        if (file.trim()) add(file, options, section);
+      }
+    }
+    for (const link of body.replace(/<gallery[^>]*>[\s\S]*?<\/gallery>/gi, '').matchAll(/\[\[\s*(?:file|image)\s*:([^\]|]+)((?:\|(?:[^[\]]|\[\[[^\]]*\]\])*)?)\]\]/gi)) {
+      const options = splitBars(link[2]).slice(1);
+      const width = Math.max(0, ...options.map((o) => Number(/^\s*(\d+)\s*(?:x\d+\s*)?px\s*$/i.exec(o)?.[1] ?? 0)));
+      if (options.some((o) => /^\s*(?:thumb(?:nail)?|frame)\s*$/i.test(o)) || width >= 200) add(link[1], options, section);
+    }
+  }
+  return out;
 }
 
 /** An event section of the Events page. */

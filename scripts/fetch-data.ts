@@ -1,12 +1,13 @@
 /**
  * Builds the game data snapshots the app reads: public/data/pvp.json, pve.json and seasonal.json,
- * all from the Escape from Tarkov Wiki. The wiki is read once (scripts/data/wiki.ts) and every mode
- * is built from what it says (scripts/data/build.ts).
+ * all from the Escape from Tarkov Wiki, and public/data/maps.json with the interactive maps and the
+ * quests' pictures and places, which every mode shares. The wiki is read once (scripts/data/wiki.ts)
+ * and every file is built from what it says (scripts/data/build.ts, scripts/data/build-maps.ts).
  *
  *   node scripts/fetch-data.ts                      read the wiki and build every mode
  *   node scripts/fetch-data.ts --mode pve           build one mode
  *   node scripts/fetch-data.ts --fixtures           build from the sample pages in fixtures/ (no network)
- *   node scripts/fetch-data.ts --if-missing         skip modes whose snapshot already exists
+ *   node scripts/fetch-data.ts --if-missing         skip the files that already exist
  *   node scripts/fetch-data.ts --fallback-fixtures  use the sample pages if the wiki cannot be read
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -14,6 +15,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { DataMeta, GameData, GameMode } from '../src/data/types.ts';
+import { buildMapData } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
 import { fixtureBundle } from './data/fixtures.ts';
 import { getJson } from './data/http.ts';
@@ -70,14 +72,17 @@ async function main() {
 
   mkdirSync(OUT_DIR, { recursive: true });
   const outPath = (mode: GameMode) => join(OUT_DIR, `${mode}.json`);
-  const wanted = modes.filter((mode) => {
-    if (values['if-missing'] && existsSync(outPath(mode))) {
-      console.log(`${relative(ROOT, outPath(mode))} exists, skipped`);
+  const mapsPath = join(OUT_DIR, 'maps.json');
+  const missing = (path: string) => {
+    if (values['if-missing'] && existsSync(path)) {
+      console.log(`${relative(ROOT, path)} exists, skipped`);
       return false;
     }
     return true;
-  });
-  if (!wanted.length) return;
+  };
+  const wanted = modes.filter((mode) => missing(outPath(mode)));
+  const mapsWanted = missing(mapsPath);
+  if (!wanted.length && !mapsWanted) return;
 
   const today = todayIso();
   const sample = async () => {
@@ -105,6 +110,17 @@ async function main() {
     const size = (Buffer.byteLength(json) / 1e6).toFixed(1);
     console.log(
       `${relative(ROOT, outPath(mode))}: ${counts.tasks} quests, ${counts.traders} traders, ${counts.stations} stations, ${counts.maps} maps, ${data.events?.length ?? 0} events, ${size} MB (${data.meta.source}; ${data.meta.parts.items})`,
+    );
+  }
+  if (mapsWanted) {
+    const maps = buildMapData(read.wiki, read.source);
+    const json = JSON.stringify(maps);
+    writeFileSync(mapsPath, json);
+    const markers = maps.plans.reduce((n, plan) => n + plan.markers.length, 0);
+    const pictures = Object.values(maps.pictures).reduce((n, list) => n + list.length, 0);
+    const size = (Buffer.byteLength(json) / 1e6).toFixed(1);
+    console.log(
+      `${relative(ROOT, mapsPath)}: ${maps.plans.length} maps, ${markers} markers, ${pictures} pictures of ${Object.keys(maps.pictures).length} quests, pins for ${Object.keys(maps.pins).length} quests, ${size} MB`,
     );
   }
 }

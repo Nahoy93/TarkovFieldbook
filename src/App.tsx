@@ -101,7 +101,7 @@ export default function App() {
       </div>
     );
   } else if (route === 'map') {
-    view = <MapView data={data.data} />;
+    view = <MapView data={data.data} lookups={lookups} />;
   } else if (route === 'hideout') {
     view = <HideoutView data={data.data} lookups={lookups} />;
   } else if (route === 'items') {

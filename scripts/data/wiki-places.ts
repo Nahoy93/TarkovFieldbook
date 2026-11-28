@@ -367,12 +367,86 @@ export function parseItem(page: WikiPage): WikiItem | null {
   return { title: page.title, ...(icon ? { icon } : {}), categories: page.categories };
 }
 
-/** An interactive map page ("Map:Customs", JSON): its base picture and how many markers of each kind it has. */
+/** What a marker of the wiki's interactive maps shows, told by its category's name and icon. */
+export type WikiMarkerKind =
+  | 'exit'
+  | 'scavExit'
+  | 'transit'
+  | 'pmcSpawn'
+  | 'scavSpawn'
+  | 'sniper'
+  | 'boss'
+  | 'cultist'
+  | 'raider'
+  | 'locked'
+  | 'key'
+  | 'keycard'
+  | 'cache'
+  | 'loot'
+  | 'quest'
+  | 'switch'
+  | 'gun'
+  | 'container';
+
+export interface WikiMarker {
+  kind: WikiMarkerKind;
+  /** The category's name on the wiki ("Weapon Box", "Locked"). */
+  category: string;
+  /** From the left and the top edge of the map's picture, in the map's units (the picture's pixels). */
+  x: number;
+  y: number;
+  title: string;
+  /** The description as plain text, a line per line. */
+  text?: string;
+  /** Pages the description links to: the key a lock needs ("Requires: [[Unknown key]]"), the boss … */
+  links: string[];
+  /** The first picture of the description. */
+  image?: string;
+}
+
+/** An interactive map page ("Map:Customs", JSON): its base picture, its size and its markers. */
 export interface WikiInteractiveMap {
   image?: string;
+  /** The map's units: its base picture's width and height. */
+  width: number;
+  height: number;
   /** Marker count by category name ("Locked", "Cache", "Key Spawn", ...); names that repeat add up. */
   counts: Record<string, number>;
+  markers: WikiMarker[];
 }
+
+/**
+ * The kind of a category. Names say most ("Transit", "Locked", "Key Spawn"); "PMC" and "Scav" are
+ * both an extract and a spawn category, which their icons tell apart ("Interactive map scav
+ * extract.png", "… scav spawn.png"). What is left are containers to loot.
+ */
+export function markerKind(name: string, icon = ''): WikiMarkerKind {
+  const n = name.toLowerCase();
+  const i = icon.toLowerCase();
+  if (/quest item/.test(i)) return 'quest';
+  if (/^transit/.test(n)) return 'transit';
+  if (/boss/.test(n)) return 'boss';
+  if (/cultist/.test(n)) return 'cultist';
+  if (/sniper/.test(n)) return 'sniper';
+  if (/rogue|raider|black division|ruaf/.test(n)) return 'raider';
+  if (/locked/.test(n)) return 'locked';
+  if (/keycard/.test(n)) return 'keycard';
+  if (/key|gas torch|explosive/.test(n)) return 'key';
+  if (/cache/.test(n)) return 'cache';
+  if (/loose loot/.test(n)) return 'loot';
+  if (/lever|button|switch/.test(n)) return 'switch';
+  if (/gun emplacement|stationary/.test(n)) return 'gun';
+  if (/^(pmc|scav)$/.test(n) || /extract|spawn/.test(i)) {
+    const scav = n === 'scav' || /scav/.test(i);
+    if (/spawn/.test(i)) return scav ? 'scavSpawn' : 'pmcSpawn';
+    return scav ? 'scavExit' : 'exit';
+  }
+  return 'container';
+}
+
+type Json = Record<string, unknown>;
+const isJson = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
+const str = (value: unknown) => (typeof value === 'string' ? value : '');
 
 export function parseInteractiveMap(text: string): WikiInteractiveMap | null {
   let json: unknown;
@@ -381,15 +455,44 @@ export function parseInteractiveMap(text: string): WikiInteractiveMap | null {
   } catch {
     return null;
   }
-  if (typeof json !== 'object' || json === null) return null;
-  const map = json as { mapImage?: unknown; categories?: unknown; markers?: unknown };
-  const categories = Array.isArray(map.categories) ? (map.categories as { id?: unknown; name?: unknown }[]) : [];
-  const names = new Map(categories.map((c) => [String(c.id), typeof c.name === 'string' ? c.name : '']));
+  if (!isJson(json)) return null;
+  const categories = (Array.isArray(json.categories) ? json.categories : []).filter(isJson);
+  const kinds = new Map(categories.map((c) => [String(c.id), { name: str(c.name), kind: markerKind(str(c.name), str(c.icon)) }]));
+  // mapBounds [[0, 0], [width, height]]; positions count from the bottom left corner unless the map says otherwise.
+  const bounds = Array.isArray(json.mapBounds) ? json.mapBounds.map((b) => (Array.isArray(b) ? b.map(Number) : [])) : [];
+  const yx = str(json.coordinateOrder).toLowerCase() === 'yx';
+  const far = bounds[1] ?? [];
+  const width = Number((yx ? far[1] : far[0]) ?? 0);
+  const height = Number((yx ? far[0] : far[1]) ?? 0);
+  const fromBottom = !/^top/i.test(str(json.origin) || 'bottom-left');
+
   const counts: Record<string, number> = {};
-  for (const marker of Array.isArray(map.markers) ? (map.markers as { categoryId?: unknown }[]) : []) {
-    const name = names.get(String(marker.categoryId));
-    if (name) counts[name] = (counts[name] ?? 0) + 1;
+  const markers: WikiMarker[] = [];
+  for (const marker of (Array.isArray(json.markers) ? json.markers : []).filter(isJson)) {
+    const category = kinds.get(String(marker.categoryId));
+    if (!category?.name) continue;
+    counts[category.name] = (counts[category.name] ?? 0) + 1;
+    const position = Array.isArray(marker.position) ? marker.position.map(Number) : [];
+    const [x, y] = yx ? [position[1], position[0]] : [position[0], position[1]];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const popup = isJson(marker.popup) ? marker.popup : {};
+    const description = str(popup.description).replace(/<\/?br\s*\/?>/gi, '\n');
+    const lines = description
+      .split('\n')
+      .map((line) => plainText(line))
+      .filter(Boolean);
+    const image = fileName(description) ?? fileName(str(popup.image));
+    markers.push({
+      kind: category.kind,
+      category: category.name,
+      x: Math.round(x * 10) / 10,
+      y: Math.round((fromBottom ? height - y : y) * 10) / 10,
+      title: plainText(str(popup.title)) || category.name,
+      ...(lines.length ? { text: lines.join('\n') } : {}),
+      links: wikiLinks(description),
+      ...(image ? { image } : {}),
+    });
   }
-  const image = typeof map.mapImage === 'string' ? fileName(map.mapImage) : undefined;
-  return { ...(image ? { image } : {}), counts };
+  const image = typeof json.mapImage === 'string' ? fileName(json.mapImage) : undefined;
+  return { ...(image ? { image } : {}), width, height, counts, markers };
 }

@@ -228,6 +228,93 @@ export interface GameEvent {
   changes?: string[];
 }
 
+/** What a marker of the wiki's interactive maps shows. */
+export type MarkerKind =
+  | 'exit'
+  | 'scavExit'
+  | 'sharedExit'
+  | 'transit'
+  | 'pmcSpawn'
+  | 'scavSpawn'
+  | 'sniper'
+  | 'boss'
+  | 'cultist'
+  | 'raider'
+  | 'locked'
+  | 'key'
+  | 'keycard'
+  | 'cache'
+  | 'loot'
+  | 'quest'
+  | 'switch'
+  | 'gun'
+  | 'container';
+
+/**
+ * A marker of the wiki's interactive map. `x` and `y` count from the top left corner of the map's
+ * picture, in the map's units (MapPlan width and height). Texts are the wiki's (English).
+ */
+export interface MapMarker {
+  kind: MarkerKind;
+  x: number;
+  y: number;
+  title: string;
+  text?: string;
+  /** A picture of the place. */
+  image?: string;
+}
+
+/** The wiki's interactive map of a location: its picture and what it marks. */
+export interface MapPlan {
+  mapId: string;
+  /** The map's picture, full size. */
+  image: string;
+  width: number;
+  height: number;
+  /** The wiki's interactive map page. */
+  wiki: string;
+  markers: MapMarker[];
+}
+
+/** A picture from a quest page's guide; captions are the wiki's (English). */
+export interface QuestPicture {
+  url: string;
+  caption?: string;
+  /** The guide's subsection it is in ("First spawn", "Customs"). */
+  section?: string;
+  /** The map the subsection names. */
+  mapId?: string;
+}
+
+/**
+ * Where a quest takes you on a map, found through the wiki's markers: the door its key opens, where
+ * its key lies, the boss it asks for, the extract it names, the switch or item it names.
+ */
+export interface QuestPin {
+  mapId: string;
+  x: number;
+  y: number;
+  reason: 'door' | 'key' | 'boss' | 'extract' | 'item' | 'switch';
+  /** The marker's title ("Dorm room 314", "ZB-1011"). */
+  title: string;
+  /** Index of the objective in the task's list; missing for a key the quest needs as a whole. */
+  objective?: number;
+  text?: string;
+  image?: string;
+}
+
+/**
+ * public/data/maps.json: the interactive maps, and the quests' pictures and places, by task id. The
+ * same file serves every mode; the app loads it when the map opens.
+ */
+export interface MapData {
+  fetchedAt: string;
+  source: 'wiki' | 'fixtures';
+  plans: MapPlan[];
+  pictures: Record<string, QuestPicture[]>;
+  pins: Record<string, QuestPin[]>;
+}
+
 export interface GameData {
   meta: DataMeta;
   tasks: Task[];

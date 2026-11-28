@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, parseEvents, parseQuest, parseSeason, questInfobox, seasonRuns } from './wiki-pages.ts';
+import { daysBetween, guidePictures, parseEvents, parseQuest, parseSeason, questInfobox, seasonRuns } from './wiki-pages.ts';
 
 const page = (title: string, text: string, categories = ['Quests']) => ({ title, text, categories });
 
@@ -107,6 +107,7 @@ describe('parseQuest', () => {
         { title: 'Gas analyzer', icon: 'Gas analyzer icon.png', count: 2, requirement: 'Handover item', foundInRaid: true },
       ],
       rewards: ['+11,700 [[EXP]]', '1× [[HK 416A5 5.56x45 assault rifle]]'],
+      pictures: [],
     });
   });
 
@@ -296,5 +297,44 @@ Crafting skill starts at level 51
     expect(seasonRuns(season, '2026-12-08')).toBe(false);
     expect(seasonRuns({ ...season, end: undefined }, '2027-06-01')).toBe(true);
     expect(seasonRuns({ ...season, start: undefined }, '2026-09-01')).toBe(false);
+  });
+});
+
+describe('guidePictures', () => {
+  it('reads the gallery and large pictures of the guide, with captions and subsections, but no icons', () => {
+    const text = `==Objectives==
+* Find the [[Bronze pocket watch]]
+[[File:Not in the guide.png|thumb|Elsewhere]]
+
+==Guide==
+{|class="wikitable"
+! colspan="6" |Related Quest Items
+|-
+|[[File:Bronze pocket watch icon.png|link=Bronze pocket watch]]
+|[[Bronze pocket watch]]
+|}
+The watch is in the truck. [[File:Roubles.png|20px]]
+<li style="display: inline-block;"><gallery widths="300" heights="169" mode="packed">
+File:Checking Map.png|Truck location marked on map
+Bronze_pocket_watch_location.png|alt=The watch|The watch in the [[Machinery key|locked]] truck
+File:Checking Map.png|Again
+</gallery></li>
+[[File:Truck from the road.jpg|thumb|300px|The truck seen from the road]]
+===Second spawn===
+<gallery>
+File:Second spawn.png
+</gallery>
+[[File:Big but plain.png|400px]]
+
+==Rewards==
+[[File:Reward.png|thumb|A reward]]`;
+    expect(guidePictures(text)).toEqual([
+      { file: 'Checking Map.png', caption: 'Truck location marked on map' },
+      { file: 'Bronze pocket watch location.png', caption: 'The watch in the locked truck' },
+      { file: 'Truck from the road.jpg', caption: 'The truck seen from the road' },
+      { file: 'Second spawn.png', section: 'Second spawn' },
+      { file: 'Big but plain.png', section: 'Second spawn' },
+    ]);
+    expect(guidePictures('==Objectives==\n* Survive')).toEqual([]);
   });
 });

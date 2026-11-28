@@ -24,6 +24,7 @@ import type {
   TraderRequirement,
   WikiNote,
 } from '../../src/data/types.ts';
+import { wikiThumb } from '../../src/data/pictures.ts';
 import { seasonRuns, type WikiObjective, type WikiQuest } from './wiki-pages.ts';
 import { sameName, type WikiExit, type WikiLocation } from './wiki-places.ts';
 import { WIKI_BASE, fileKey, resolveTitle, type WikiBundle } from './wiki.ts';
@@ -32,9 +33,7 @@ import { looseKey, pageUrl, plainText, titleKey } from './wikitext.ts';
 export const slug = (value: string) => looseKey(value).replace(/ /g, '-');
 
 /** A smaller copy of a wiki picture; the wiki's image server scales on request. */
-export function thumb(url: string, width: number): string {
-  return url.replace(/\/revision\/latest(?=\?|\/?$)/, `/revision/latest/scale-to-width-down/${width}`);
-}
+export const thumb = wikiThumb;
 
 /** The game's order of traders; others follow by name. */
 const TRADER_ORDER = [
@@ -57,7 +56,23 @@ const TRADER_ORDER = [
 ];
 
 /** "Immunity (quest)" is the quest "Immunity". */
-const questName = (title: string) => title.replace(/\s*\(quest\)\s*$/i, '');
+export const questName = (title: string) => title.replace(/\s*\(quest\)\s*$/i, '');
+
+/** The maps: every location page with raids (not the hideout), and their ids by the names quests use. */
+export function mapLookup(wiki: WikiBundle): { locations: WikiLocation[]; mapIdOf: (name: string) => string | undefined } {
+  const locations = wiki.locations.filter((l) => l.extracts.length > 0 || l.duration !== undefined);
+  const mapIds = new Map(locations.map((l) => [looseKey(l.title), slug(l.title)]));
+  // Quests also name "Night Factory" and "Ground Zero 21+", which share a page with the day map.
+  const mapIdOf = (name: string) =>
+    mapIds.get(looseKey(name)) ?? mapIds.get(looseKey(name.replace(/^night\s+/i, '').replace(/\s*\(?21\+\)?\s*$/, '')));
+  return { locations, mapIdOf };
+}
+
+/** Whether a page is a key or a keycard: by the item page's categories, or by the name when there is no page. */
+export function isKeyItem(wiki: WikiBundle, name: string): boolean {
+  const page = wiki.items.get(resolveTitle(wiki.aliases, name));
+  return page ? page.categories.some((c) => /^(keys|keycards)$/i.test(c)) || /\bkey(?:card)?\b/i.test(page.title) : /\bkey(?:card)?\b/i.test(name);
+}
 
 const OBJECTIVE_TYPES: [RegExp, string][] = [
   [/^(?:find and )?(?:hand ?over|turn in)\b/i, 'giveItem'],
@@ -105,10 +120,7 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
   };
   // Quest items are found during the quest itself and stay in the quest inventory.
   const isQuestItem = (name: string) => !!wiki.items.get(title(name))?.categories.some((c) => /^quest items$/i.test(c));
-  const isKey = (name: string) => {
-    const page = wiki.items.get(title(name));
-    return page ? page.categories.some((c) => /^(keys|keycards)$/i.test(c)) || /\bkey(?:card)?\b/i.test(page.title) : /\bkey(?:card)?\b/i.test(name);
-  };
+  const isKey = (name: string) => isKeyItem(wiki, name);
 
   // Traders: those with a page, and any other quest giver.
   const traderPages = new Map(wiki.traders.map((t) => [looseKey(t.title), t]));
@@ -128,12 +140,7 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
   };
   const isTrader = (name: string) => traderPages.has(looseKey(name)) || traderByKey.has(looseKey(name));
 
-  // Maps: every location page with raids (not the hideout).
-  const locations = wiki.locations.filter((l) => l.extracts.length > 0 || l.duration !== undefined);
-  const mapIds = new Map(locations.map((l) => [looseKey(l.title), slug(l.title)]));
-  // Quests also name "Night Factory" and "Ground Zero 21+", which share a page with the day map.
-  const mapIdOf = (name: string) =>
-    mapIds.get(looseKey(name)) ?? mapIds.get(looseKey(name.replace(/^night\s+/i, '').replace(/\s*\(?21\+\)?\s*$/, '')));
+  const { locations, mapIdOf } = mapLookup(wiki);
 
   // 1. Quests.
   const questTitles = new Set<string>();
@@ -188,6 +195,8 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
         const marker = linked.find((l) => /marker/i.test(l)) ?? (/ms2000/i.test(o.text) ? 'MS2000 Marker' : undefined);
         if (marker) objective.markerItem = item(marker, icon(marker));
       } else if (linked.length && QUEST_ITEM_TYPES[type]) {
+        // "Stash X at [[Dorm room 303 key|Dorm room 303]]": the key to the place is no item to stash.
+        if (type === 'plantItem' && linked.some((l) => !isKey(l))) linked = linked.filter((l) => !isKey(l));
         const goods = linked.filter((l) => !isQuestItem(l));
         if (!goods.length) {
           objective.type = QUEST_ITEM_TYPES[type];

@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App from './App.tsx';
-import type { Faction, GameData, GameMode } from './data/types.ts';
+import type { Faction, GameData, GameMode, MapData } from './data/types.ts';
 import { hideoutNeeds, questNeeds } from './domain/items.ts';
 import { computeTaskStates } from './domain/quests.ts';
 import { setupI18n } from './i18n/index.ts';
@@ -21,6 +21,7 @@ const snapshots: Partial<Record<GameMode, GameData>> = Object.fromEntries(
   MODES.map((mode) => [mode, files[`../public/data/${mode}.json`]]).filter(([, data]) => data),
 );
 const present = MODES.filter((mode) => snapshots[mode]);
+const maps = files['../public/data/maps.json'] as unknown as MapData | undefined;
 
 const availableAtStart = (data: GameData, faction: Faction) =>
   [...computeTaskStates(data.tasks, { faction, level: 1, tasks: {} }).values()].filter((s) => s.status === 'available').length;
@@ -30,7 +31,13 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
     setupI18n('en');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => new Response(JSON.stringify(snapshots[MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp']))),
+      vi.fn(async (url: string) =>
+        url.includes('/maps.json')
+          ? maps
+            ? new Response(JSON.stringify(maps))
+            : new Response('', { status: 404 })
+          : new Response(JSON.stringify(snapshots[MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp'])),
+      ),
     );
   });
 
@@ -99,6 +106,37 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
     expect(data.maps.some((m) => m.extracts.length > 0)).toBe(true);
     expect((data.events ?? []).flatMap((e) => e.taskIds).filter((id) => !taskIds.has(id))).toEqual([]);
     if (mode !== 'seasonal') expect(data.events?.some((e) => e.seasonalOnly) ?? false).toBe(false);
+  });
+
+  it.skipIf(!maps)('maps.json: plans, pictures and pins belong to known maps and quests', () => {
+    const data = maps as MapData;
+    const mapIds = new Set(present.flatMap((mode) => snapshots[mode]!.maps.map((m) => m.id)));
+    const taskIds = new Set(present.flatMap((mode) => snapshots[mode]!.tasks.map((t) => t.id)));
+    const markers = data.plans.flatMap((p) => p.markers.map((m) => ({ ...m, plan: p })));
+    const inside = markers.filter((m) => m.x >= 0 && m.y >= 0 && m.x <= m.plan.width && m.y <= m.plan.height);
+    const kinds: Record<string, number> = {};
+    for (const m of markers) kinds[m.kind] = (kinds[m.kind] ?? 0) + 1;
+    const pinned = Object.keys(data.pins);
+    const pictured = Object.keys(data.pictures);
+    console.log(
+      `maps.json (${data.source}): ${JSON.stringify({
+        plans: data.plans.map((p) => `${p.mapId} ${p.width}x${p.height} (${p.markers.length})`),
+        kinds,
+        markersInside: `${inside.length} of ${markers.length}`,
+        withPicture: markers.filter((m) => m.image).length,
+        questsWithPictures: pictured.length,
+        pictures: Object.values(data.pictures).reduce((n, list) => n + list.length, 0),
+        questsWithPins: pinned.length,
+        pins: Object.values(data.pins).reduce((n, list) => n + list.length, 0),
+      })}`,
+    );
+
+    expect(data.plans.length).toBeGreaterThan(0);
+    expect(data.plans.map((p) => p.mapId).filter((id) => !mapIds.has(id))).toEqual([]);
+    expect(inside.length).toBeGreaterThanOrEqual(markers.length * 0.95);
+    expect(Object.values(data.pins).flat().filter((p) => !mapIds.has(p.mapId))).toEqual([]);
+    expect(pinned.filter((id) => !taskIds.has(id)).length).toBeLessThanOrEqual(pinned.length * 0.05);
+    expect(pictured.filter((id) => !taskIds.has(id)).length).toBeLessThanOrEqual(pictured.length * 0.05);
   });
 
   it.each(present)('%s: every page renders', async (mode) => {

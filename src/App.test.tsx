@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fixtureSnapshot } from '../scripts/data/fixtures.ts';
-import type { GameData, GameMode } from './data/types.ts';
+import { fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
+import type { GameData, GameMode, MapData } from './data/types.ts';
 import App from './App.tsx';
 import { setupI18n } from './i18n/index.ts';
 import { MODES } from './state/profile.ts';
@@ -18,9 +18,14 @@ beforeAll(() => {
   useStore.getState().setLang('sv');
   // The snapshots the sample wiki pages give, built once per mode.
   const built = new Map<GameMode, Promise<GameData>>();
+  let maps: Promise<MapData> | undefined;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
+      if (url.includes('/maps.json')) {
+        maps ??= fixtureMapData(TODAY);
+        return new Response(JSON.stringify(await maps));
+      }
       const mode = MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp';
       if (!built.has(mode)) built.set(mode, fixtureSnapshot(mode, TODAY));
       return new Response(JSON.stringify(await built.get(mode)));
@@ -194,10 +199,12 @@ describe('App', () => {
     expect(await screen.findByText('Säsongsläget: inga föremål till hideouten behöver vara hittade i raid.')).toBeTruthy();
   });
 
-  it('shows each map as the wiki describes it', async () => {
+  it('shows the chosen map and what the wiki says about it', async () => {
     window.location.hash = '#/map';
     render(<App />);
     await screen.findByRole('heading', { name: 'Kartor', level: 2 });
+    // The first map until another is chosen.
+    expect(screen.getByRole('link', { name: /^Customs/ }).getAttribute('aria-current')).toBe('page');
     const customs = cardOf('Customs');
     expect(within(customs).getByText(/^An industrial area next to the factory/)).toBeTruthy();
     expect(within(customs).getByText('PMC 3 · Scav 1 · Delade 2')).toBeTruthy();
@@ -217,7 +224,56 @@ describe('App', () => {
     expect(within(dorms).getByText('5000 Roubles per player; Maximum of 4 players')).toBeTruthy();
     fireEvent.click(within(customs).getByText('Alla nycklar (2)'));
     expect(within(customs).getByText('Machinery key').closest('li')?.textContent).toBe('Machinery keyquest');
+
+    act(() => {
+      window.location.hash = '#/map/woods';
+    });
+    expect(await screen.findByRole('heading', { name: 'Om Woods' })).toBeTruthy();
     expect(within(cardOf('Woods')).queryByRole('img')).toBeNull();
+    expect(screen.getByText('Wikin har ingen interaktiv karta över Woods.')).toBeTruthy();
+  });
+
+  it('shows the active quests on a map with their places and the pictures of their guides', async () => {
+    act(() => {
+      useStore.getState().setLevel(2);
+      useStore.getState().markTasks({ debut: 'done' });
+    });
+    window.location.hash = '#/map/customs';
+    render(<App />);
+    const list = (await screen.findByRole('heading', { name: '1 aktiv quest här' })).closest('section') as HTMLElement;
+    expect(screen.getByText(/^Inför raid på Customs:/).closest('p')?.textContent).toBe('Inför raid på Customs: 1 aktiv quest · ta med Machinery key');
+    // The wiki's markers and the quest's pin on the map, by layer.
+    await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Checking: Tanker Truck"]')).toBeTruthy());
+    expect(document.querySelector('.leaflet-marker-icon[title="ZB-1011"]')).toBeTruthy();
+    expect(document.querySelector('.leaflet-marker-icon[title="Dorm Room 114"]')).toBeNull();
+    const layers = screen.getByRole('heading', { name: 'Lager' }).closest('section') as HTMLElement;
+    expect(within(layers).getByRole('checkbox', { name: /Questplatser/ })).toHaveProperty('checked', true);
+    fireEvent.click(within(layers).getByRole('checkbox', { name: /Låsta dörrar/ }));
+    expect(document.querySelector('.leaflet-marker-icon[title="Dorm Room 114"]')).toBeTruthy();
+
+    fireEvent.click(within(list).getByRole('button', { name: /^Checking/ }));
+    const detail = screen.getByRole('region', { name: 'Checking' });
+    expect(within(detail).getByText('Quest · Prapor · level 2')).toBeTruthy();
+    expect(within(detail).getByRole('button', { name: 'Tanker Truck' }).closest('li')?.textContent).toBe('Tanker Truckdörr som nyckeln öppnar');
+    expect(within(detail).getByText('Ta med:').textContent).toBe('Ta med: Machinery key');
+    expect(within(detail).getByRole('heading', { name: 'Bilder från wikin (2)' })).toBeTruthy();
+    expect(within(detail).getByText('Truck location marked on map')).toBeTruthy();
+    expect(within(detail).getByText('The watch in the locked truck')).toBeTruthy();
+
+    // A picture opens large, Escape closes it.
+    fireEvent.click(within(detail).getByRole('button', { name: 'Truck location marked on map' }));
+    const dialog = screen.getByRole('dialog', { name: 'Truck location marked on map' });
+    expect(within(dialog).getByRole('img').getAttribute('src')).toMatch(/Checking_Map\.png\/revision\/latest\/scale-to-width-down\/1600$/);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // A marker of the wiki tells what it is.
+    fireEvent.click(document.querySelector('.leaflet-marker-icon[title="ZB-1011"]') as HTMLElement);
+    const exit = screen.getByRole('region', { name: 'ZB-1011' });
+    expect(within(exit).getByText('Uttag för PMC')).toBeTruthy();
+    expect(within(exit).getByRole('img', { name: 'ZB-1011' })).toBeTruthy();
+    fireEvent.click(within(exit).getByRole('button', { name: 'Stäng' }));
+    expect(screen.queryByRole('region', { name: 'ZB-1011' })).toBeNull();
   });
 
   it('names the wiki as the source of the data', async () => {

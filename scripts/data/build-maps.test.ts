@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { buildMapData, mentions, questPins } from './build-maps.ts';
+import { fixtureBundle } from './fixtures.ts';
+import { parseQuest } from './wiki-pages.ts';
+
+const TODAY = '2026-11-28';
+
+describe('buildMapData', () => {
+  it('builds the interactive maps, the guide pictures and the pins of the sample pages', async () => {
+    const data = buildMapData(await fixtureBundle(TODAY, '2026-11-28T04:17:00Z'), 'fixtures');
+    expect(data).toMatchObject({ fetchedAt: '2026-11-28T04:17:00Z', source: 'fixtures' });
+
+    // Only Customs has an interactive map among the sample pages.
+    expect(data.plans.map((p) => [p.mapId, p.width, p.height, p.wiki])).toEqual([
+      ['customs', 4097, 2142, 'https://escapefromtarkov.fandom.com/wiki/Map:Customs'],
+    ]);
+    const [customs] = data.plans;
+    expect(customs.image).toMatch(/\/Customs_Interactive_Map_Base\.png\/revision\/latest$/);
+    // Crossroads has a PMC and a Scav marker side by side; the location page says both can use it.
+    expect(customs.markers.map((m) => `${m.kind} ${m.title}`)).toEqual([
+      'exit ZB-1011',
+      'sharedExit Crossroads',
+      'scavExit Railroad to Tarkov',
+      'transit Transit to Factory',
+      'pmcSpawn PMC Spawn',
+      'boss Reshala Boss Spawn',
+      'locked Tanker Truck',
+      'locked Dorm Room 114',
+      'key Machinery Key',
+      'cache Ground Cache',
+      'container Sports Bag',
+    ]);
+    expect(customs.markers[3]).toEqual({
+      kind: 'transit',
+      x: 1306,
+      y: 1803,
+      title: 'Transit to Factory',
+      text: 'Only available 1 min after raid start',
+      image: expect.stringMatching(/\/CustomsTransitToFactory\.png\/revision\/latest$/),
+    });
+
+    expect(data.pictures).toEqual({
+      checking: [
+        { url: expect.stringMatching(/\/Checking_Map\.png\/revision\/latest$/), caption: 'Truck location marked on map' },
+        { url: expect.stringMatching(/\/Bronze_pocket_watch_location\.png\/revision\/latest$/), caption: 'The watch in the locked truck' },
+      ],
+    });
+    // Checking needs the Machinery key, which opens the tanker truck.
+    expect(data.pins).toEqual({
+      checking: [{ mapId: 'customs', x: 2296, y: 1083, reason: 'door', title: 'Tanker Truck', text: 'Requires: Machinery key' }],
+    });
+  });
+});
+
+describe('questPins', () => {
+  // Marker links are title keys, as `title` makes them.
+  const marker = (kind: string, title: string, links: string[] = [], mapId = 'customs', x = 10, y = 20) =>
+    ({ mapId, kind, x, y, title, links: links.map((l) => l.toLowerCase()) }) as Parameters<typeof questPins>[1][number];
+  const markers = [
+    marker('locked', 'Dorm Room 314', ['Dorm room 314 marked key'], 'customs', 1, 1),
+    marker('key', 'Dorm Room 314 Marked Key', ['Dorm room 314 marked key'], 'customs', 2, 2),
+    marker('boss', 'Reshala Boss Spawn', ['Reshala'], 'customs', 3, 3),
+    marker('exit', 'ZB-1011', [], 'customs', 4, 4),
+    marker('switch', 'ZB-013 power lever', [], 'customs', 5, 5),
+    marker('loot', 'Secure Folder 0031', [], 'customs', 6, 6),
+    marker('locked', 'Dorm Room 314', ['Dorm room 314 marked key'], 'woods', 7, 7),
+    marker('exit', 'Outskirts', [], 'woods', 8, 8),
+  ];
+  const mapIdOf = (name: string) => ({ customs: 'customs', woods: 'woods' })[name.toLowerCase()];
+  const isKey = (name: string) => /\bkey\b/i.test(name);
+  const pins = (objectives: string, items = '') =>
+    questPins(
+      parseQuest({
+        title: 'Sample',
+        categories: ['Quests'],
+        text: `{{Infobox quest\n|given by=[[Prapor]]\n|location=[[Customs]]\n}}\n==Objectives==\n${objectives}\n${items}`,
+      }),
+      markers,
+      (name) => name.toLowerCase(),
+      mapIdOf,
+      isKey,
+    ).map((p) => `${p.objective ?? '-'} ${p.reason} ${p.mapId} ${p.title}`);
+
+  it('places the doors keys open, where keys lie, bosses, extracts, switches and items the objectives name', () => {
+    expect(pins('* Gain access to [[Dorm room 314 marked key|the room]]\n* Locate and obtain the [[Dorm room 314 marked key]]')).toEqual([
+      '0 door customs Dorm Room 314',
+      '1 key customs Dorm Room 314 Marked Key',
+    ]);
+    // A key to hand over is where it lies too, not at its door.
+    expect(pins('* Hand over the [[Dorm room 314 marked key|item]] to [[Prapor]]')).toEqual(['0 key customs Dorm Room 314 Marked Key']);
+    expect(pins('* Locate and neutralize [[Reshala]]\n* Eliminate [[Scavs]]')).toEqual(['0 boss customs Reshala Boss Spawn']);
+    expect(pins('* Survive and extract from [[Customs]] through ZB-1011\n* Turn on the ZB-013 power lever\n* Obtain [[Secure Folder 0031]]')).toEqual([
+      '0 extract customs ZB-1011',
+      '1 switch customs ZB-013 power lever',
+      '2 item customs Secure Folder 0031',
+    ]);
+    // An objective that names another map is on that map.
+    expect(pins('* Survive and extract from [[Woods]] through Outskirts\n* Survive and extract through Outskirts')).toEqual(['0 extract woods Outskirts']);
+  });
+
+  it('places the doors of the keys the quest needs, once', () => {
+    const table = `==Guide==\n{|class="wikitable"\n! colspan="6" |Related Quest Items\n|-\n!Icon\n!Item name\n!Amount\n!Requirement\n|-\n|[[File:Key.png]]\n|[[Dorm room 314 marked key]]\n|1\n|Required\n|}`;
+    expect(pins('* Find the stash', table)).toEqual(['- door customs Dorm Room 314']);
+    expect(pins('* Gain access to [[Dorm room 314 marked key|the room]]', table)).toEqual(['0 door customs Dorm Room 314']);
+  });
+
+  it('matches names as whole words', () => {
+    expect(mentions('Survive and extract through ZB-1011', 'ZB-1011')).toBe(true);
+    expect(mentions('Survive and extract through ZB-10112', 'ZB-1011')).toBe(false);
+    expect(mentions('Go to the old gas station', 'Old Gas Station')).toBe(true);
+    expect(mentions('Anything', 'X')).toBe(false);
+  });
+});

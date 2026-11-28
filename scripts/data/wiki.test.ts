@@ -168,7 +168,7 @@ describe('fetchWiki', () => {
     expect(wiki.seasons.map((s) => s.title)).toEqual(['Season 1']);
     // Locations with raids today: not the hideout, nor those of the past or still to come.
     expect(wiki.locations.map((l) => l.title)).toEqual(['Customs']);
-    expect(wiki.interactiveMaps.get('customs')).toEqual({ counts: { Locked: 2 } });
+    expect(wiki.interactiveMaps.get('customs')).toMatchObject({ width: 0, height: 0, counts: { Locked: 2 }, markers: [] });
     expect(wiki.hideout?.stations.map((s) => s.name)).toEqual(['Generator']);
     // "Trading" is in the category, but is no trader.
     expect(wiki.traders.map((t) => t.title)).toEqual(['Prapor', 'Lightkeeper']);

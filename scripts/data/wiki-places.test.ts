@@ -5,6 +5,7 @@ import {
   headedRows,
   parseDuration,
   parseHideout,
+  markerKind,
   parseInteractiveMap,
   parseItem,
   parseLocation,
@@ -367,14 +368,99 @@ describe('parseInteractiveMap', () => {
   it('counts the markers of each kind', () => {
     const map = JSON.stringify({
       mapImage: 'Customs Interactive Map Base.png',
+      mapBounds: [
+        [0, 0],
+        [400, 200],
+      ],
       categories: [
         { id: '1', name: 'Locked' },
         { id: '2', name: 'Cache' },
         { id: '3', name: 'Locked' },
       ],
-      markers: [{ categoryId: '1' }, { categoryId: '1' }, { categoryId: '3' }, { categoryId: '2' }, { categoryId: '9' }],
+      markers: [
+        { categoryId: '1', position: [1, 1] },
+        { categoryId: '1', position: [2, 2] },
+        { categoryId: '3', position: [3, 3] },
+        { categoryId: '2', position: [4, 4] },
+        { categoryId: '9', position: [5, 5] },
+      ],
     });
-    expect(parseInteractiveMap(map)).toEqual({ image: 'Customs Interactive Map Base.png', counts: { Locked: 3, Cache: 1 } });
+    const parsed = parseInteractiveMap(map);
+    expect(parsed).toMatchObject({ image: 'Customs Interactive Map Base.png', width: 400, height: 200, counts: { Locked: 3, Cache: 1 } });
+    expect(parsed?.markers.map((m) => m.kind)).toEqual(['locked', 'locked', 'locked', 'cache']);
     expect(parseInteractiveMap('{{Not JSON}}')).toBeNull();
   });
+
+  it('reads where each marker is, from the top left corner, and what its popup says', () => {
+    const map = JSON.stringify({
+      mapImage: 'Customs Interactive Map Base.png',
+      coordinateOrder: 'xy',
+      mapBounds: [
+        [0, 0],
+        [4097, 2142],
+      ],
+      origin: 'bottom-left',
+      categories: [
+        { id: '1', name: 'PMC', icon: 'File:Interactive map extract icon.png' },
+        { id: '4', name: 'PMC', icon: 'File:Interactive map PMC Spawn icon.png' },
+        { id: '11', name: 'Locked', icon: 'File:Interactive map locked door icon.png' },
+        { id: '12', name: 'Key Spawn', icon: 'File:Interactive map key icon.png' },
+      ],
+      markers: [
+        { categoryId: '1', position: [185, 1588], popup: { title: 'ZB-1011', description: '[[File:ZB-1011.png|center|265px]]' } },
+        { categoryId: '4', position: [2713, 586.54], popup: { title: 'PMC Spawn', description: '' } },
+        { categoryId: '11', position: [2296, 1059], popup: { title: 'Tanker Truck', description: 'Requires: [[Machinery key]]' } },
+        { categoryId: '12', position: [3529, 425], popup: { title: 'Machinery Key', description: '[[Machinery key]]</br>Inside the Yellow Jacket' } },
+        { categoryId: '12', position: ['x'], popup: { title: 'Nowhere' } },
+      ],
+    });
+    expect(parseInteractiveMap(map)?.markers).toEqual([
+      { kind: 'exit', category: 'PMC', x: 185, y: 554, title: 'ZB-1011', links: [], image: 'ZB-1011.png' },
+      { kind: 'pmcSpawn', category: 'PMC', x: 2713, y: 1555.5, title: 'PMC Spawn', links: [] },
+      { kind: 'locked', category: 'Locked', x: 2296, y: 1083, title: 'Tanker Truck', text: 'Requires: Machinery key', links: ['Machinery key'] },
+      {
+        kind: 'key',
+        category: 'Key Spawn',
+        x: 3529,
+        y: 1717,
+        title: 'Machinery Key',
+        text: 'Machinery key\nInside the Yellow Jacket',
+        links: ['Machinery key'],
+      },
+    ]);
+    // Positions from the top, and y before x, when the map says so.
+    const yx = JSON.stringify({
+      coordinateOrder: 'yx',
+      origin: 'top-left',
+      mapBounds: [
+        [0, 0],
+        [200, 400],
+      ],
+      categories: [{ id: '1', name: 'Cache' }],
+      markers: [{ categoryId: '1', position: [20, 300] }],
+    });
+    expect(parseInteractiveMap(yx)).toMatchObject({ width: 400, height: 200, markers: [{ x: 300, y: 20, title: 'Cache' }] });
+  });
+
+  it('tells the kinds of markers apart by category name and icon', () => {
+    const kind = (name: string, icon = '') => markerKind(name, `File:Interactive map ${icon}.png`);
+    expect(kind('PMC', 'extract icon')).toBe('exit');
+    expect(kind('Scav', 'scav extract')).toBe('scavExit');
+    expect(kind('Transit', 'pmc extract')).toBe('transit');
+    expect(kind('PMC', 'PMC Spawn icon')).toBe('pmcSpawn');
+    expect(kind('Scav', 'scav spawn')).toBe('scavSpawn');
+    expect(kind('Sniper Scav', 'sniper scav icon')).toBe('sniper');
+    expect(kind('Boss', 'boss spawn')).toBe('boss');
+    expect(kind('Black Division/Rogue', 'rogue raider icon')).toBe('raider');
+    expect(kind('Locked/Item Required', 'locked door icon')).toBe('locked');
+    expect(kind('Keycard Spawn', 'keycard icon')).toBe('keycard');
+    expect(kind('Key/Gas Torch/Valve Handwheel Spawn', 'key icon')).toBe('key');
+    expect(kind('Cache', 'stash icon')).toBe('cache');
+    expect(kind('Electrical Panel', 'quest item icon')).toBe('quest');
+    expect(kind('Lever/Button', 'lever icon')).toBe('switch');
+    expect(kind('Gun Emplacement', 'stationarygun icon')).toBe('gun');
+    expect(kind('Dead Scav', 'dead scav icon')).toBe('container');
+    expect(kind('Weapon Box', 'weapon box icon')).toBe('container');
+  });
 });
+

@@ -44,6 +44,7 @@ const pages = parseStoreText(`
 * Find 3 [[Gas analyzer]]s [[Found in raid|<font color="red">in raid</font>]]
 * Hand over the items to [[Prapor]]
 * Mark the fuel tanks on [[Customs]] with an [[MS2000 Marker]]
+* Stash a [[Gas analyzer]] in the [[Machinery key|tanker truck]] on [[Customs]]
 ==Guide==
 {|class="wikitable"
 ! colspan="6" |Related Quest Items
@@ -496,11 +497,13 @@ describe('buildSnapshot', () => {
     ]);
     const checking = task(pvp, 'checking').objectives;
     // Quest items are no items to collect.
-    expect(checking.map((o) => o.type)).toEqual(['findQuestItem', 'giveQuestItem', 'findItem', 'giveItem', 'mark']);
+    expect(checking.map((o) => o.type)).toEqual(['findQuestItem', 'giveQuestItem', 'findItem', 'giveItem', 'mark', 'plantItem']);
     expect(checking[1].questItem).toEqual({ id: 'bronze-pocket-watch', name: 'Bronze pocket watch', icon: icon('Watch icon.png') });
     // "Hand over the items to [[Prapor]]" hands over what the find line before it names.
     expect(checking[3]).toMatchObject({ items: [{ id: 'gas-analyzer', name: 'Gas analyzer' }], count: 3, foundInRaid: true });
     expect(checking[4].markerItem).toMatchObject({ id: 'ms2000-marker', name: 'MS2000 Marker' });
+    // The key to the place is no item to stash there.
+    expect(checking[5].items).toMatchObject([{ id: 'gas-analyzer', name: 'Gas analyzer' }]);
     expect(task(pvp, 'checking').keys).toEqual([
       { mapId: 'customs', keys: [{ id: 'machinery-key', name: 'Machinery key', icon: icon('Machinery-key-Icon.png') }] },
     ]);
