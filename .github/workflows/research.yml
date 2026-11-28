@@ -1,0 +1,31 @@
+name: Research recording
+
+# Temporary: records the wiki pages a wiki-only snapshot would read to the research/live-data
+# branch, for offline work. Runs only on research/** branches; removed before merging.
+on:
+  push:
+    branches: ['research/**']
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: node research/record-wiki.ts
+      - name: Push the recording
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan live-data
+          git rm -rq --cached .
+          git add -f research-out
+          git commit -qm "Live data recording"
+          git push -qf origin HEAD:refs/heads/research/live-data
