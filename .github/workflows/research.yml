@@ -1,7 +1,8 @@
-name: Research recording
+name: Research map pictures
 
-# Temporary: records the wiki pages a wiki-only snapshot would read to the research/live-data
-# branch, for offline work. Runs only on research/** branches; removed before merging.
+# Temporary: registers the quest guides' map pictures against the wiki's interactive map pictures
+# and pushes the places found to the research/live-data branch, for offline review. Runs only on
+# research/** branches; never merged.
 on:
   push:
     branches: ['research/**']
@@ -10,22 +11,22 @@ permissions:
   contents: write
 
 jobs:
-  record:
+  register:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-python@v5
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: node research/record-wiki.ts
-      - name: Push the recording
+          python-version: '3.13'
+      - run: pip install opencv-python-headless==5.1.0.95 numpy
+      - run: python research/register.py research/candidates.json research-out
+      - name: Push the results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q --orphan live-data
           git rm -rq --cached .
           git add -f research-out
-          git commit -qm "Live data recording"
+          git commit -qm "Map picture registration"
           git push -qf origin HEAD:refs/heads/research/live-data
