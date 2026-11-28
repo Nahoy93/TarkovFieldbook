@@ -29,6 +29,15 @@ const isObject = (value: unknown): value is Obj => typeof value === 'object' && 
 const str = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value : undefined);
 const list = (value: unknown): Obj[] => (Array.isArray(value) ? value.filter(isObject) : []);
 const idOf = (value: unknown): string | undefined => str(value) ?? (isObject(value) ? str(value.id) : undefined);
+/** An array as is; a single value as a one-entry array. */
+const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
+/** A skill given by name, as an object with a name, or as a plain skill id. */
+const skillName = (r: Obj) => str(r.name) ?? (isObject(r.skill) ? (str(r.skill.name) ?? str(r.skill.id)) : str(r.skill));
+/** Item attributes as a list of { type, name, value }; also accepts an object such as { foundInRaid: true }. */
+const attributes = (value: unknown) =>
+  isObject(value)
+    ? Object.entries(value).map(([key, v]) => ({ type: key, name: key, value: String(v) }))
+    : list(value).map((a) => ({ type: a.type, name: a.name, value: a.value === undefined ? undefined : String(a.value) }));
 
 /** The first id found under any of the keys (string id or object with id). */
 function refId(obj: Obj, ...keys: string[]): string | undefined {
@@ -71,20 +80,33 @@ const named = (r: Obj) => typeof r.name === 'string';
 
 export interface AdaptResult {
   raw: RawData;
+  /** How many tasks the file marks for each game mode, before filtering. */
+  taskModes: Record<string, number>;
   /** Records found per kind, for the log. */
   found: Record<string, number>;
   /** Ids that were referenced but not found, per kind. */
   unresolved: Record<string, number>;
 }
 
-export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResult {
+/**
+ * Rebuilds the nested shape from the documents. With `mode`, tasks marked for the other mode only
+ * (gameMode "pve" in a PvP snapshot, "regular" in a PvE one) are left out.
+ */
+export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>, mode?: GameMode): AdaptResult {
   const traders = collection(docs.traders, ['traders', 'Trader'], (r) => named(r) && (Array.isArray(r.levels) || 'normalizedName' in r));
   const items = collection(docs.items, ['items', 'Item'], named);
   const maps = collection(docs.maps, ['maps', 'Map'], (r) => named(r) && (Array.isArray(r.extracts) || 'normalizedName' in r));
   const mobs = collection(docs.maps, ['mobs', 'MobInfo'], named);
   const containers = collection(docs.maps, ['lootContainers', 'LootContainer'], named);
   const stations = collection(docs.hideout, ['hideoutStations', 'stations', 'hideout', 'HideoutStation'], (r) => named(r) && Array.isArray(r.levels));
-  const tasks = collection(docs.tasks, ['tasks', 'Task'], (r) => named(r) && (r.trader !== undefined || r.objectives !== undefined));
+  const allTasks = collection(docs.tasks, ['tasks', 'Task'], (r) => named(r) && (r.trader !== undefined || r.objectives !== undefined));
+  const otherMode = mode === 'pve' ? 'regular' : mode === 'pvp' ? 'pve' : undefined;
+  const tasks = allTasks.filter((t) => !otherMode || t.gameMode !== otherMode);
+  const taskModes: Record<string, number> = {};
+  for (const t of allTasks) {
+    const key = typeof t.gameMode === 'string' ? t.gameMode : 'unset';
+    taskModes[key] = (taskModes[key] ?? 0) + 1;
+  }
   const questItems = collection(docs.tasks, ['questItems', 'QuestItem'], named);
 
   const byId = (rows: Obj[]) => new Map(rows.map((r) => [String(r.id), r]));
@@ -124,8 +146,8 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResu
   const zone = (z: Obj) => ({
     id: z.id,
     map: { id: refId(z, 'map', 'map_id', 'mapId') },
-    position: z.position,
-    outline: z.outline,
+    position: position(z),
+    outline: list(z.outline),
     top: z.top,
     bottom: z.bottom,
   });
@@ -148,7 +170,7 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResu
       zones: list(o.zones).map(zone),
       possibleLocations: list(o.possibleLocations).map((l) => ({
         map: { id: refId(l, 'map', 'map_id', 'mapId') },
-        positions: l.positions,
+        positions: list(l.positions),
       })),
     };
   };
@@ -166,10 +188,7 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResu
         level: o.level,
         item: itemRef(pick(o, 'item', 'item_id')),
       })),
-      skillLevelReward: list(r.skillLevelReward).map((s) => ({
-        name: str(s.name) ?? (isObject(s.skill) ? str(s.skill.name) : undefined),
-        level: s.level,
-      })),
+      skillLevelReward: list(r.skillLevelReward).map((s) => ({ name: skillName(s), level: s.level })),
       traderUnlock: (Array.isArray(r.traderUnlock) ? r.traderUnlock : [])
         .map((t) => ref('traders', isObject(t) ? (refId(t, 'trader', 'trader_id', 'id') ?? t) : t))
         .filter(Boolean),
@@ -189,7 +208,10 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResu
     factionName: t.factionName,
     wikiLink: t.wikiLink,
     taskImageLink: t.taskImageLink,
-    taskRequirements: list(t.taskRequirements).map((r) => ({ task: { id: refId(r, 'task', 'task_id', 'taskId') }, status: r.status })),
+    taskRequirements: list(t.taskRequirements).map((r) => ({
+      task: { id: refId(r, 'task', 'task_id', 'taskId') },
+      status: asArray(r.status).filter((v) => typeof v === 'string'),
+    })),
     traderRequirements: list(t.traderRequirements).map((r) => ({
       trader: { id: refId(r, 'trader', 'trader_id', 'traderId') },
       requirementType: pick(r, 'requirementType', 'type'),
@@ -228,16 +250,13 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResu
       itemRequirements: list(l.itemRequirements).map((r) => ({
         item: itemRef(pick(r, 'item', 'item_id', 'itemId')),
         count: pick(r, 'count', 'quantity'),
-        attributes: r.attributes,
+        attributes: attributes(r.attributes),
       })),
       stationLevelRequirements: list(l.stationLevelRequirements).map((r) => ({
         station: { id: refId(r, 'station', 'station_id', 'stationId') },
         level: r.level,
       })),
-      skillRequirements: list(l.skillRequirements).map((r) => ({
-        name: str(r.name) ?? (isObject(r.skill) ? str(r.skill.name) : undefined),
-        level: r.level,
-      })),
+      skillRequirements: list(l.skillRequirements).map((r) => ({ name: skillName(r), level: r.level })),
       traderRequirements: list(l.traderRequirements).map((r) => ({
         trader: { id: refId(r, 'trader', 'trader_id', 'traderId') },
         value: pick(r, 'value', 'level'),
@@ -266,7 +285,7 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResu
           normalizedName: str(mob?.normalizedName) ?? str(b.normalizedName),
         },
         spawnChance: b.spawnChance,
-        spawnLocations: b.spawnLocations,
+        spawnLocations: list(b.spawnLocations).map((l) => ({ name: l.name, chance: l.chance })),
       };
     }),
     extracts: list(m.extracts).map((e) => ({ id: e.id, name: e.name, faction: e.faction, position: position(e) })),
@@ -298,6 +317,7 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResu
 
   return {
     raw: { tasks: rawTasks, traders: rawTraders, hideoutStations: rawStations, maps: rawMaps },
+    taskModes,
     found: {
       tasks: tasks.length,
       traders: traders.length,
@@ -313,10 +333,10 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>): AdaptResu
 }
 
 /**
- * Field names used by any of the records, two levels deep: `objectives[id type items zones[...]]`
+ * Field names used by any of the records, three levels deep: `objectives[id type items zones[...]]`
  * for lists of records, `finishRewards{items}` for single records.
  */
-function fields(rows: Obj[], depth = 2): string {
+function fields(rows: Obj[], depth = 3): string {
   const children = new Map<string, { values: unknown[]; listed: boolean }>();
   for (const row of rows) {
     for (const [key, value] of Object.entries(row)) {

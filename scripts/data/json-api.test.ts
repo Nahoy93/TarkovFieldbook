@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adaptJsonApi, collection, datasetUrl, describeLayout } from './json-api.ts';
+import { normalizeGameData } from './normalize.ts';
 
 describe('datasetUrl', () => {
   it('maps the game mode to the folder and adds the language suffix', () => {
@@ -62,8 +63,65 @@ describe('adaptJsonApi', () => {
     expect(found).toMatchObject({ tasks: 1, traders: 1, maps: 1, items: 1, questItems: 1, mobs: 1, stations: 0 });
   });
 
+  it('leaves out tasks marked for the other game mode only', () => {
+    const withModes = {
+      ...docs,
+      tasks: {
+        data: {
+          tasks: [
+            { id: 'a', name: 'A', trader: 'prapor', gameMode: 'regular' },
+            { id: 'b', name: 'B', trader: 'prapor', gameMode: 'pve' },
+            { id: 'c', name: 'C', trader: 'prapor', gameMode: 'both' },
+            { id: 'd', name: 'D', trader: 'prapor' },
+          ],
+        },
+      },
+    };
+    const ids = (mode?: 'pvp' | 'pve') => adaptJsonApi(withModes, mode).raw.tasks.map((t) => (t as { id: string }).id);
+    expect(ids('pvp')).toEqual(['a', 'c', 'd']);
+    expect(ids('pve')).toEqual(['b', 'c', 'd']);
+    expect(ids()).toEqual(['a', 'b', 'c', 'd']);
+    expect(adaptJsonApi(withModes, 'pvp').taskModes).toEqual({ regular: 1, pve: 1, both: 1, unset: 1 });
+  });
+
   it('counts references it could not resolve', () => {
     expect(adaptJsonApi(docs).unresolved).toEqual({ items: 1, traders: 1 });
+  });
+});
+
+describe('adaptJsonApi with the live field shapes', () => {
+  it('reads string statuses, attribute objects, skill ids, mob references and flat coordinates', () => {
+    const { raw } = adaptJsonApi({
+      traders: { data: { prapor: { name: 'Prapor', levels: [{ level: 1 }] } } },
+      maps: {
+        data: {
+          maps: { customs: { name: 'Customs', normalizedName: 'customs', bosses: [{ mob: 'bossBully', spawnChance: 0.3, spawnLocations: [{ name: 'Dorms', chance: 1, spawnKey: 'x' }] }], btrStops: [{ name: 'Stop', x: 1, y: 2, z: 3 }] } },
+          mobs: { bossBully: { name: 'Reshala', normalizedName: 'reshala' } },
+        },
+      },
+      hideout: {
+        data: {
+          gen: {
+            name: 'Generator',
+            levels: [{ level: 1, itemRequirements: [{ item: 'plug', count: 2, attributes: { foundInRaid: true } }], skillRequirements: [{ skill: 'Endurance', level: 2 }] }],
+          },
+        },
+      },
+      tasks: {
+        data: {
+          tasks: {
+            t2: { name: 'Two', trader: 'prapor', taskRequirements: [{ task: 't1', status: 'complete' }], finishRewards: { skillLevelReward: [{ skill: { id: 'Metabolism' }, level: 1 }] } },
+          },
+        },
+      },
+    });
+    const data = normalizeGameData(raw, { mode: 'pvp', source: 'tarkov.dev', lang: 'en', fetchedAt: '', parts: {} });
+    expect(data.tasks[0].requires).toEqual([{ taskId: 't1', status: ['complete'] }]);
+    expect(data.tasks[0].rewards.skills).toEqual([{ name: 'Metabolism', level: 1 }]);
+    expect(data.hideout[0].levels[0].items).toEqual([{ item: expect.objectContaining({ id: 'plug' }), count: 2, foundInRaid: true }]);
+    expect(data.hideout[0].levels[0].skills).toEqual([{ name: 'Endurance', level: 2 }]);
+    expect(data.maps[0].bosses).toEqual([{ name: 'Reshala', slug: 'reshala', chance: 0.3, locations: [{ name: 'Dorms', chance: 1 }] }]);
+    expect(data.maps[0].btrStops).toEqual([{ name: 'Stop', position: { x: 1, y: 2, z: 3 } }]);
   });
 });
 
@@ -81,7 +139,7 @@ describe('describeLayout', () => {
       translations: [],
     };
     expect(describeLayout(doc)).toBe(
-      'top: data, translations; data.tasks: 2 listed (id name objectives[id items[id] zones[map outline]] rewards{xp}); data.questItems: object (); data.count: number',
+      'top: data, translations; data.tasks: 2 listed (id name objectives[id items[id] zones[map outline[x]]] rewards{xp}); data.questItems: object (); data.count: number',
     );
   });
 

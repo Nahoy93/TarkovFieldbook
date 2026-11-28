@@ -16,6 +16,14 @@ describe('parsePath', () => {
       { kind: 'index', index: 0 },
     ]);
     expect(parsePath('$..description')).toEqual([{ kind: 'deep', key: 'description' }]);
+    expect(parsePath("$.data.tasks.*['startRewards','finishRewards'][*].name")).toEqual([
+      { kind: 'key', key: 'data' },
+      { kind: 'key', key: 'tasks' },
+      { kind: 'all' },
+      { kind: 'keys', keys: ['startRewards', 'finishRewards'] },
+      { kind: 'all' },
+      { kind: 'key', key: 'name' },
+    ]);
     expect(parsePath('$.data.tasks[?(@.id)].name')).toBeNull();
   });
 });

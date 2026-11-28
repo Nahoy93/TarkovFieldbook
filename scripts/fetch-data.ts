@@ -118,7 +118,7 @@ export async function fetchLive(mode: GameMode, options: FetchOptions = {}): Pro
     if (layout) log(`    layout: ${describeLayout(doc)}`);
   }
 
-  const { raw, found, unresolved } = adaptJsonApi(docs);
+  const { raw, found, unresolved, taskModes } = adaptJsonApi(docs, mode);
   const data = normalizeGameData(raw, {
     mode,
     source: 'tarkov.dev',
@@ -144,7 +144,7 @@ export async function fetchLive(mode: GameMode, options: FetchOptions = {}): Pro
   const untranslated = untranslatedTexts(data);
   parts.references = missing ? `ok, unresolved ids: ${summary(unresolved)}` : 'ok';
   parts.texts = untranslated ? `ok, ${untranslated} untranslated` : 'ok';
-  log(`  records: ${summary(found)}`);
+  log(`  records: ${summary(found)}; tasks per game mode in the file: ${summary(taskModes)}`);
   if (missing) log(`  ! unresolved ids: ${summary(unresolved)}`);
   if (untranslated) log(`  ! ${untranslated} texts still look like translation keys`);
   return data;
@@ -187,10 +187,12 @@ async function main() {
       }
     }
 
-    writeFileSync(out, JSON.stringify(data));
+    const json = JSON.stringify(data);
+    writeFileSync(out, json);
     const { counts } = data.meta;
+    const size = (Buffer.byteLength(json) / 1e6).toFixed(1);
     console.log(
-      `${shown}: ${counts.tasks} tasks, ${counts.traders} traders, ${counts.stations} stations, ${counts.maps} maps (${data.meta.source})`,
+      `${shown}: ${counts.tasks} tasks, ${counts.traders} traders, ${counts.stations} stations, ${counts.maps} maps, ${size} MB (${data.meta.source})`,
     );
   }
 }

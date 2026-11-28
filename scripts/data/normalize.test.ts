@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureData } from './fixtures.ts';
-import { normalizeMap, normalizeStation, normalizeTask } from './normalize.ts';
+import { normalizeGameData, normalizeMap, normalizeStation, normalizeTask } from './normalize.ts';
 
 describe('normalizeTask', () => {
   it('maps tarkov.dev fields to the app shape', () => {
@@ -122,5 +122,22 @@ describe('fixtures', () => {
       }
     }
     expect(data.tasks.filter((t) => t.faction !== 'any').map((t) => t.faction).sort()).toEqual(['bear', 'usec']);
+  });
+});
+
+describe('normalizeGameData', () => {
+  const meta = { mode: 'pvp' as const, source: 'tarkov.dev' as const, lang: 'en', fetchedAt: '', parts: {} };
+
+  it('treats fields that are not lists as empty', () => {
+    const data = normalizeGameData(
+      { tasks: [{ id: 't', name: 'T', trader: { id: 'p' }, objectives: { a: 1 }, taskRequirements: 'complete' }], traders: [], hideoutStations: [], maps: [] },
+      meta,
+    );
+    expect(data.tasks[0]).toMatchObject({ objectives: [], requires: [] });
+  });
+
+  it('names the record when one cannot be read', () => {
+    const tasks = [{ id: 'broken', name: 'T', trader: { id: 'p' }, taskRequirements: [{ task: { id: 'x' }, status: [1] }] }];
+    expect(() => normalizeGameData({ tasks, traders: [], hideoutStations: [], maps: [] }, meta)).toThrow(/^task broken: /);
   });
 });

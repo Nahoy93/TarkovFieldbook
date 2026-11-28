@@ -21,9 +21,14 @@ export function dictionaryOf(doc: unknown): Map<string, string> {
   return dict;
 }
 
-type Token = { kind: 'key'; key: string } | { kind: 'all' } | { kind: 'index'; index: number } | { kind: 'deep'; key: string };
+type Token =
+  | { kind: 'key'; key: string }
+  | { kind: 'keys'; keys: string[] }
+  | { kind: 'all' }
+  | { kind: 'index'; index: number }
+  | { kind: 'deep'; key: string };
 
-/** Parses the JSONPath subset used for translations: $.a.b, .*, [*], [0], ['a'], ..a. Filters are not supported. */
+/** Parses the JSONPath subset used for translations: $.a.b, .*, [*], [0], ['a'], ['a','b'], ..a. Filters are not supported. */
 export function parsePath(path: string): Token[] | null {
   if (!path.startsWith('$')) return null;
   const tokens: Token[] = [];
@@ -41,6 +46,9 @@ export function parsePath(path: string): Token[] | null {
       tokens.push({ kind: 'index', index: Number(m[1]) });
     } else if ((m = rest.match(/^\[\s*'([^']*)'\s*\]/)) || (m = rest.match(/^\[\s*"([^"]*)"\s*\]/))) {
       tokens.push({ kind: 'key', key: m[1] });
+    } else if ((m = rest.match(/^\[\s*(?:'[^']*'|"[^"]*")(?:\s*,\s*(?:'[^']*'|"[^"]*"))+\s*\]/))) {
+      const keys = [...m[0].matchAll(/'([^']*)'|"([^"]*)"/g)].map((k) => k[1] ?? k[2]);
+      tokens.push({ kind: 'keys', keys });
     } else {
       return null;
     }
@@ -59,6 +67,8 @@ function locate(value: unknown, tokens: Token[], visit: (container: Obj | unknow
   };
   if (token.kind === 'key') {
     if (isObject(value) && token.key in value) step(value, token.key);
+  } else if (token.kind === 'keys') {
+    if (isObject(value)) for (const key of token.keys) if (key in value) step(value, key);
   } else if (token.kind === 'index') {
     if (Array.isArray(value) && token.index < value.length) step(value, token.index);
   } else if (token.kind === 'all') {

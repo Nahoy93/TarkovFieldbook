@@ -151,7 +151,9 @@ export interface RawData {
   maps: unknown[];
 }
 
-const list = <T>(value: List<T>): T[] => (value ?? []).filter((v): v is T => v !== null && v !== undefined);
+/** A list of the non-empty entries. Anything that is not an array counts as empty. */
+const list = <T>(value: List<T>): T[] =>
+  Array.isArray(value) ? value.filter((v): v is T => v !== null && v !== undefined) : [];
 const num = (value: Maybe<number>): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const str = (value: Maybe<string>): string | undefined =>
@@ -472,15 +474,26 @@ function uniqueById<T extends { id: string }>(values: (T | undefined)[]): T[] {
   return [...seen.values()];
 }
 
+/** Normalizes each record; an error names the record, so a changed source field is easy to find. */
+function each<R, T>(kind: string, rows: unknown[], normalize: (row: R) => T | undefined): (T | undefined)[] {
+  return rows.map((row, index) => {
+    if (!row) return undefined;
+    try {
+      return normalize(row as R);
+    } catch (error) {
+      const id = (row as { id?: unknown }).id ?? `#${index}`;
+      throw new Error(`${kind} ${String(id)}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
+  });
+}
+
 export function normalizeGameData(raw: RawData, meta: Omit<DataMeta, 'counts'>): GameData {
-  const tasks = uniqueById((raw.tasks as RawTask[]).map((t) => (t ? normalizeTask(t) : undefined)));
-  const traders = uniqueById((raw.traders as RawTrader[]).map((t) => (t ? normalizeTrader(t) : undefined)));
-  const hideout = uniqueById(
-    (raw.hideoutStations as RawStation[]).map((s) => (s ? normalizeStation(s) : undefined)),
-  ).sort((a, b) => a.name.localeCompare(b.name, 'en'));
-  const maps = uniqueById((raw.maps as RawMap[]).map((m) => (m ? normalizeMap(m) : undefined))).sort((a, b) =>
+  const tasks = uniqueById(each('task', raw.tasks, normalizeTask));
+  const traders = uniqueById(each('trader', raw.traders, normalizeTrader));
+  const hideout = uniqueById(each('station', raw.hideoutStations, normalizeStation)).sort((a, b) =>
     a.name.localeCompare(b.name, 'en'),
   );
+  const maps = uniqueById(each('map', raw.maps, normalizeMap)).sort((a, b) => a.name.localeCompare(b.name, 'en'));
   return {
     meta: {
       ...meta,
