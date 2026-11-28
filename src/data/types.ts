@@ -1,6 +1,6 @@
 /**
- * Normalized game data, as written by `scripts/fetch-data.ts` to `public/data/<mode>.json`.
- * The app only depends on these shapes, never on the raw tarkov.dev API response.
+ * Game data, as `scripts/fetch-data.ts` writes it to `public/data/<mode>.json` from the Escape from
+ * Tarkov Wiki. Ids are made from the wiki's page titles; texts are the wiki's (English).
  */
 
 /** 'seasonal' is the seasonal PvP mode: the PvP data plus the season's own quests and events from the wiki. */
@@ -32,7 +32,7 @@ export interface Zone {
   bottom?: number;
 }
 
-/** Status values from tarkov.dev: 'complete', 'active' or 'failed'. */
+/** The status of the other quest that unlocks a quest: 'complete', 'active' (accepted) or 'failed'. */
 export type RequirementStatus = string;
 
 export interface TaskRequirement {
@@ -110,18 +110,6 @@ export interface WikiNote {
   taskIds?: string[];
 }
 
-/**
- * A field where the wiki and tarkov.dev disagree; values are short display texts. Quest fields:
- * trader, level, previous, loyalty, counter, maps, faction, kappa. Map fields: duration, players,
- * extractsPmc, extractsScav, bosses, transits (values: what only that source lists). Hideout
- * fields: items, time, stations, traders, skills (values: what only that source lists).
- */
-export interface WikiDiff {
-  field: string;
-  wiki: string;
-  tarkovDev: string;
-}
-
 export interface Task {
   id: string;
   name: string;
@@ -142,11 +130,7 @@ export interface Task {
   rewards: Rewards;
   /** Loyalty tier on the wiki ("LL requirement"); completed quests of a tier count toward its counter. */
   tier?: number;
-  /** 'wiki' for event and season quests that tarkov.dev does not have; their texts are the wiki's (English). */
-  source?: 'wiki';
   notes?: WikiNote[];
-  /** Where the wiki says something else than tarkov.dev. */
-  diffs?: WikiDiff[];
 }
 
 export interface TraderLevel {
@@ -183,37 +167,36 @@ export interface HideoutStation extends Ref {
   levels: HideoutLevel[];
 }
 
-export interface MapPoint {
-  id?: string;
+/** An extract or a transit, as the map's wiki page describes it. Texts are the wiki's (English). */
+export interface MapExit {
   name: string;
-  position?: Position;
+  /** What it takes to use it; missing when nothing. */
+  requirement?: string;
+  /** Where it is, and other notes. */
+  note?: string;
+  /** False when it is not always open (for some faction). */
+  always?: false;
+  singleUse?: true;
+  /** A picture of the place. */
+  image?: string;
 }
 
 export interface GameMap extends Ref {
-  slug?: string;
   description?: string;
   wiki?: string;
   raidDuration?: number;
+  /** As the wiki writes it ("10-12", "Level <21: 9-10 Level 21+: 9-12"). */
   players?: string;
-  minLevel?: number;
-  maxLevel?: number;
-  accessKeys: ItemRef[];
-  bosses: {
-    name: string;
-    slug?: string;
-    chance: number;
-    locations: { name: string; chance: number }[];
-    /** Followers that spawn with the boss (the Goons, guards). */
-    escorts?: string[];
-  }[];
-  extracts: (MapPoint & { faction: string })[];
-  transits: (MapPoint & { toMapId: string | null; conditions?: string })[];
-  locks: (MapPoint & { lockType?: string; key?: ItemRef; needsPower?: boolean })[];
-  switches: (MapPoint & { switchType?: string })[];
-  hazards: (MapPoint & { hazardType?: string })[];
-  btrStops: MapPoint[];
-  /** Hidden stashes such as buried barrel caches and ground caches. */
-  stashes: MapPoint[];
+  /** The wiki gives no spawn chances, so `chance` (0–1) is usually missing. */
+  bosses: { name: string; chance?: number; followers?: string; location?: string }[];
+  extracts: (MapExit & { faction: 'pmc' | 'scav' | 'shared' })[];
+  transits: (MapExit & { toMapId: string | null })[];
+  /** Keys that open something on the map; `quest` when a quest needs the key. */
+  keys: (ItemRef & { quest?: true })[];
+  /** Pictures of the map from the wiki (3D maps, the in-game map): `thumb` is a smaller copy. */
+  pictures: { title: string; url: string; thumb: string }[];
+  /** The wiki's interactive map, and how many locked doors and hidden caches it marks. */
+  interactive?: { url: string; locked: number; caches: number };
   /** Seasonal mode: how the map differs there, per the wiki (English). */
   notes?: WikiNote[];
 }
@@ -221,7 +204,8 @@ export interface GameMap extends Ref {
 export interface DataMeta {
   mode: GameMode;
   fetchedAt: string;
-  source: 'tarkov.dev' | 'fixtures';
+  /** 'fixtures': the sample pages in fixtures/, not real game data. */
+  source: 'wiki' | 'fixtures';
   lang: string;
   counts: { tasks: number; traders: number; stations: number; maps: number };
   /** Optional parts of the snapshot: 'ok', or the error that made it fall back. */
@@ -244,22 +228,6 @@ export interface GameEvent {
   changes?: string[];
 }
 
-/** What the wiki added to the snapshot, for the data check in the app. */
-export interface WikiSummary {
-  fetchedAt: string;
-  /** tarkov.dev quests matched to a wiki quest page. */
-  matched: number;
-  /** tarkov.dev quests without a wiki quest page. */
-  unmatched: string[];
-  /** tarkov.dev quests the wiki marks as removed from the game; they are left out of the snapshot. */
-  removed: string[];
-  /** Seasonal mode: quests that cannot be obtained there, per the wiki; also left out. */
-  notInSeason?: string[];
-  /** Map and hideout differences; quest differences are on the tasks (Task.diffs). */
-  maps: { mapId: string; diffs: WikiDiff[] }[];
-  hideout: { stationId: string; level: number; diffs: WikiDiff[] }[];
-}
-
 export interface GameData {
   meta: DataMeta;
   tasks: Task[];
@@ -268,5 +236,4 @@ export interface GameData {
   maps: GameMap[];
   /** Running events and the current season (seasonal mode), from the wiki. */
   events?: GameEvent[];
-  wiki?: WikiSummary;
 }

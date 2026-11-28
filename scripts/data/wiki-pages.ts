@@ -1,4 +1,5 @@
 import type { WikiNote } from '../../src/data/types.ts';
+import { fileName, headedRows } from './wiki-places.ts';
 import { bullets, parseDate, plainText, sectionBody, sections, tables, templateCalls, templateParams, titleKey, wikiLinks } from './wikitext.ts';
 
 /** A wiki page as the API returns it. */
@@ -15,6 +16,8 @@ export interface WikiQuest {
   removed: boolean;
   /** "Event content". */
   event: boolean;
+  /** A quest of Escape from Tarkov Arena, the separate game ("is a Quest in ''[[Escape from Tarkov Arena]]''"). */
+  arena: boolean;
   /** Only in the seasonal PvP mode ("Must be playing in the Seasonal mode"). */
   seasonal: boolean;
   trader?: string;
@@ -25,13 +28,20 @@ export interface WikiQuest {
   tierQuests?: number;
   /** PMC level, from the infobox or a "Must be level N" requirement. */
   level?: number;
+  /** PMC level in PvE, where the infobox gives one per mode ("PvP: 30<br/>PvE: 20"); otherwise `level`. */
+  levelPve?: number;
   /** "Reach Loyalty Level N with [[Trader]]" requirements. */
   loyalty: { trader: string; level: number }[];
-  /** "Reach 0.2 reputation with [[Trader]]" requirements. */
-  reputation: { trader: string; value: number }[];
+  /** "Reach 0.2 reputation with [[Trader]]" requirements; Scav karma is Fence's reputation. */
+  reputation: { trader: string; value: number; compare?: string }[];
   /** Quests the seasonal mode skips ("follows directly after X without completing [[Y]]"). */
   seasonalSkips: string[];
   previous: string[];
+  /**
+   * "Accept [[X]]" or "Fail [[X]]" in the infobox: the status of X that unlocks the quest, by title
+   * key. Other previous quests must be completed.
+   */
+  previousStatus: Record<string, 'active' | 'failed'>;
   /** The previous quests are alternatives ("A or B or C"): one of them unlocks the quest, usually through a counter. */
   previousAny: boolean;
   /** "{{Seasonal change|this quest cannot be obtained.}}" */
@@ -43,9 +53,72 @@ export interface WikiQuest {
   /** Requirements the data cannot check, and how the quest differs in the seasonal mode. */
   notes: WikiNote[];
   /** `sub` marks a "**" line under the objective before it. */
-  objectives: { text: string; optional: boolean; sub?: boolean }[];
+  objectives: WikiObjective[];
+  /** The "Related Quest Items" table of the guide. */
+  items: WikiQuestItem[];
   /** Top-level reward lines (raw wikitext). */
   rewards: string[];
+}
+
+/** An objective line. Texts are the wiki's (English). */
+export interface WikiObjective {
+  text: string;
+  optional: boolean;
+  sub?: boolean;
+  /** Pages the line links to, in order (items, maps, enemies); without "Found in raid". */
+  links: string[];
+  /** The line asks for something found in raid. ("In one raid" is no such mark.) */
+  foundInRaid: boolean;
+  /** The number before the first link ("Hand over 5 [[Salewa first aid kit]]s"). */
+  count?: number;
+}
+
+/** A row of a quest's "Related Quest Items" table. */
+export interface WikiQuestItem {
+  /** The item's page. */
+  title: string;
+  icon?: string;
+  count?: number;
+  /** "Handover item", "Required", "Item to stash", ... */
+  requirement: string;
+  foundInRaid?: boolean;
+}
+
+const FOUND_IN_RAID = /^found in raid$/i;
+
+/** The last number before the first link that is no "Found in raid" link. */
+function countBeforeLink(text: string): { count?: number } {
+  const at = text.search(/\[\[(?!\s*found in raid\b)/i);
+  const numbers = [...plainText(at >= 0 ? text.slice(0, at) : '').matchAll(/\d[\d,]*/g)];
+  const last = numbers.at(-1);
+  return last ? { count: Number(last[0].replace(/,/g, '')) } : {};
+}
+
+/** Whether an objective or table cell marks an item as found in raid. */
+export const foundInRaid = (text: string) =>
+  wikiLinks(text).some((l) => FOUND_IN_RAID.test(l)) || /\bfound\b[^.;:]*\bin raid\b/i.test(plainText(text));
+
+/** The "Related Quest Items" tables of a quest page. */
+export function questItems(text: string): WikiQuestItem[] {
+  const out: WikiQuestItem[] = [];
+  for (const table of tables(text)) {
+    if (!table.some((row) => row.some((cell) => /related quest items/i.test(plainText(cell))))) continue;
+    for (const row of headedRows(table, /^item name$/i)) {
+      const cell = row['item name'] ?? '';
+      const title = wikiLinks(cell)[0] ?? plainText(cell);
+      if (!title) continue;
+      const amount = /\d[\d,]*/.exec(plainText(row.amount ?? ''));
+      const fir = row['find in raid'];
+      out.push({
+        title,
+        icon: fileName(row.icon),
+        count: amount ? Number(amount[0].replace(/,/g, '')) : undefined,
+        requirement: plainText(row.requirement ?? ''),
+        foundInRaid: fir === undefined ? undefined : /yes|✔/i.test(fir),
+      });
+    }
+  }
+  return out;
 }
 
 const number = (value?: string) => {
@@ -53,8 +126,27 @@ const number = (value?: string) => {
   return match ? Number(match[0]) : undefined;
 };
 
+/** "PvP: 30<br/>PvE: 20": the number for one game mode; a value without modes is the same for both. */
+const modeNumber = (value: string | undefined, mode: 'pvp' | 'pve') => {
+  const own = new RegExp(`\\b${mode}\\s*:\\s*(\\d+)`, 'i').exec(plainText(value ?? ''));
+  return own ? Number(own[1]) : number(value);
+};
+
+/** The status of X that "Accept [[X]]" or "Fail [[X]]" lines of the infobox's previous quests ask for. */
+function previousStatus(value = ''): Record<string, 'active' | 'failed'> {
+  const status: Record<string, 'active' | 'failed'> = {};
+  for (const line of value.split(/<br\s*\/?>|\n/i)) {
+    const word = /^(accept|fail)\b/i.exec(plainText(line))?.[1].toLowerCase();
+    if (word) for (const title of wikiLinks(line)) status[titleKey(title)] = word === 'accept' ? 'active' : 'failed';
+  }
+  return status;
+}
+
 /** The parameters of the quest infobox, or null for a page that is no quest page. */
 export const questInfobox = (text: string) => templateParams(text, 'Infobox quest');
+
+const ARENA_GAME = /is an?\s+\[\[[^\]]*\]\]\s+(?:in|for)\s+''\s*\[\[\s*Escape from Tarkov:?\s+Arena\s*(?:\||\]\])/i;
+const KARMA_COMPARE: Record<string, string> = { 'at least': '>=', 'at most': '<=', below: '<', 'less than': '<', above: '>', 'more than': '>' };
 
 export function parseQuest(page: WikiPage): WikiQuest {
   const box = questInfobox(page.text) ?? {};
@@ -66,21 +158,25 @@ export function parseQuest(page: WikiPage): WikiQuest {
     title: page.title,
     removed: page.categories.includes('Historical content'),
     event: page.categories.includes('Event content'),
+    arena: ARENA_GAME.test(page.text),
     seasonal: false,
     trader: wikiLinks(box['given by'])[0] ?? (plainText(box['given by']) || undefined),
     locations: wikiLinks(box.location),
     tier: number(box['ll requirement']),
     tierQuests: number(box['ll quests']),
-    level: number(box['pmc level']),
+    level: modeNumber(box['pmc level'], 'pvp'),
+    levelPve: modeNumber(box['pmc level'], 'pve'),
     loyalty: [],
     reputation: [],
     seasonalSkips: [],
     previous: wikiLinks(box.previous).filter((title) => !self(title)),
+    previousStatus: previousStatus(box.previous),
     previousAny: /(?:^|>|\s)or(?:\s|<|$)/i.test(box.previous ?? ''),
     seasonalUnavailable: false,
     kappa: box.reqkappa === undefined || plainText(box.reqkappa) === '' ? undefined : /^yes/i.test(plainText(box.reqkappa)),
     notes: [],
     objectives: [],
+    items: questItems(page.text),
     rewards: [],
   };
 
@@ -106,11 +202,21 @@ export function parseQuest(page: WikiPage): WikiQuest {
     const level = /must be (?:at least )?level (\d+)/i.exec(plain);
     const loyalty = /reach loyalty level (\d+) with/i.exec(plain);
     const reputation = /reach (-?\d+(?:\.\d+)?) (?:reputation|standing) with/i.exec(plain);
+    // "Scav karma of at least +3"; "Scav karma of -1" means -1 or lower.
+    const karma = /^scav karma of (at least|at most|below|above|less than|more than)?\s*([+-]?\d+(?:\.\d+)?)/i.exec(plain);
     const edition = /only available (?:to buyers of|in) the "?([^"]+?)"? edition/i.exec(plain);
-    if (level) quest.level ??= Number(level[1]);
+    if (level) {
+      quest.level ??= Number(level[1]);
+      quest.levelPve ??= Number(level[1]);
+    }
     else if (loyalty) for (const trader of wikiLinks(text)) quest.loyalty.push({ trader, level: Number(loyalty[1]) });
     else if (reputation && wikiLinks(text).length) {
       for (const trader of wikiLinks(text)) quest.reputation.push({ trader, value: Number(reputation[1]) });
+    } else if (karma) {
+      const value = Number(karma[2]);
+      const word = (karma[1] ?? '').toLowerCase();
+      const compare = KARMA_COMPARE[word] ?? (value < 0 ? '<=' : '>=');
+      quest.reputation.push({ trader: 'Fence', value, compare });
     }
     else if (/must be playing in the .*seasonal/i.test(plain)) quest.seasonal = true;
     else if (faction) quest.faction = faction[1].toLowerCase() as 'usec' | 'bear';
@@ -128,7 +234,15 @@ export function parseQuest(page: WikiPage): WikiQuest {
   for (const { depth, text } of bullets(sectionBody(page.text, /^objectives$/i))) {
     const optional = /^\(\s*'*\s*optional\s*'*\s*\)/i.test(text);
     const plain = plainText(text).replace(/^\(\s*optional\s*\)\s*/i, '');
-    if (plain) quest.objectives.push({ text: plain, optional, ...(depth > 1 ? { sub: true } : {}) });
+    if (!plain) continue;
+    quest.objectives.push({
+      text: plain,
+      optional,
+      ...(depth > 1 ? { sub: true } : {}),
+      links: wikiLinks(text).filter((l) => !FOUND_IN_RAID.test(l)),
+      foundInRaid: foundInRaid(text),
+      ...countBeforeLink(text),
+    });
   }
   quest.rewards = bullets(sectionBody(page.text, /^rewards$/i))
     .filter((b) => b.depth === 1)

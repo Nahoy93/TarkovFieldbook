@@ -1,6 +1,7 @@
 import type { Faction, GameMode } from '../data/types.ts';
 import type { TaskMark } from '../domain/quests.ts';
 import { DEFAULT_THEME, isTheme, type ThemeId } from '../theme/themes.ts';
+import { migrateState } from './legacy.ts';
 
 export type Lang = 'sv' | 'en';
 export const LANGS: Lang[] = ['sv', 'en'];
@@ -34,7 +35,8 @@ export interface SavedState {
 }
 
 export const EXPORT_APP = 'tarkovfieldbook';
-export const EXPORT_VERSION = 1;
+/** Version 1 used tarkov.dev's ids, version 2 the wiki's (see legacy.ts). Saved state has the same versions. */
+export const EXPORT_VERSION = 2;
 
 export const emptyProfile = (): Profile => ({ faction: null, level: 1, tasks: {}, hideout: {}, traders: {}, items: {} });
 
@@ -111,7 +113,7 @@ export function exportState(state: SavedState, now = new Date()): string {
 
 export type ImportResult = { ok: true; state: SavedState } | { ok: false; error: 'json' | 'format' };
 
-export function parseImport(text: string, fallback: Settings): ImportResult {
+export async function parseImport(text: string, fallback: Settings): Promise<ImportResult> {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -119,5 +121,7 @@ export function parseImport(text: string, fallback: Settings): ImportResult {
     return { ok: false, error: 'json' };
   }
   if (!isObject(value) || value.app !== EXPORT_APP || !isObject(value.profiles)) return { ok: false, error: 'format' };
-  return { ok: true, state: sanitizeState(value, fallback) };
+  const state = sanitizeState(value, fallback);
+  const version = typeof value.version === 'number' ? value.version : 1;
+  return { ok: true, state: version < 2 ? await migrateState(state) : state };
 }

@@ -3,9 +3,11 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Faction, GameMode } from '../data/types.ts';
 import type { TaskMark } from '../domain/quests.ts';
 import type { ThemeId } from '../theme/themes.ts';
+import { migrateState } from './legacy.ts';
 import {
   clampLevel,
   defaultSettings,
+  EXPORT_VERSION,
   emptyProfile,
   sanitizeState,
   type Lang,
@@ -76,9 +78,11 @@ export const useStore = create<Store>()(
     },
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: EXPORT_VERSION,
       storage: createJSONStorage(() => localStorage),
       partialize: (s): SavedState => ({ settings: s.settings, profiles: s.profiles }),
+      // Progress from before version 2 gets the wiki's ids.
+      migrate: (saved, version) => (version < 2 ? migrateState(sanitizeState(saved)) : (saved as SavedState)),
       // Saved data is checked like an imported file, so a damaged value cannot break the app.
       merge: (saved, current) => ({ ...current, ...sanitizeState(saved, current.settings) }),
     },

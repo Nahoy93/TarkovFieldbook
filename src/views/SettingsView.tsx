@@ -2,60 +2,12 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Seg } from '../components/controls.tsx';
 import type { GameData } from '../data/types.ts';
-import { useFormat, type Format } from '../format.ts';
+import { useFormat } from '../format.ts';
 import { LANGS, MODES, exportState, parseImport } from '../state/profile.ts';
 import { useSettings, useStore } from '../state/store.ts';
 import { THEMES } from '../theme/themes.ts';
 
 const LANG_NAMES = { sv: 'Svenska', en: 'English' } as const;
-
-/** A count with the names behind it folded away. */
-function Names({ label, names }: { label: string; names: string[] }) {
-  if (!names.length) return null;
-  return (
-    <details className="nm">
-      <summary>{label}</summary>
-      <ul lang="en">
-        {names.map((name) => (
-          <li key={name}>{name}</li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-/** What the wiki step found when the snapshot was made. */
-function WikiCheck({ data, format }: { data: GameData; format: Format }) {
-  const { t } = useTranslation();
-  const status = data.meta.parts.wiki;
-  const wiki = data.wiki;
-  if (!wiki) {
-    return status && !status.startsWith('ok') ? (
-      <p className="note warn">{t('settings.wikiFailed', { error: status.replace(/^failed: /, '') })}</p>
-    ) : null;
-  }
-  const added = data.tasks.filter((task) => task.source === 'wiki').length;
-  return (
-    <div className="wcheck">
-      <h4>{t('settings.wikiTitle')}</h4>
-      <p className="note">{t('settings.wikiChecked', { date: format.date(wiki.fetchedAt) })}</p>
-      <ul className="note">
-        <li>{t('settings.wikiMatched', { count: wiki.matched })}</li>
-        {added > 0 && <li>{t('settings.wikiAdded', { count: added })}</li>}
-      </ul>
-      <Names label={t('settings.wikiRemoved', { count: wiki.removed.length })} names={wiki.removed} />
-      <Names label={t('settings.wikiNotInSeason', { count: wiki.notInSeason?.length ?? 0 })} names={wiki.notInSeason ?? []} />
-      <Names label={t('settings.wikiUnmatched', { count: wiki.unmatched.length })} names={wiki.unmatched} />
-      <p className="note">
-        {t('settings.wikiDiffs', {
-          quests: data.tasks.filter((task) => task.diffs?.length).length,
-          maps: wiki.maps.length,
-          hideout: wiki.hideout.length,
-        })}
-      </p>
-    </div>
-  );
-}
 
 export function SettingsView({ data }: { data: GameData | null }) {
   const { t } = useTranslation();
@@ -79,7 +31,7 @@ export function SettingsView({ data }: { data: GameData | null }) {
   };
 
   const importFile = async (file: File) => {
-    const result = parseImport(await file.text(), settings);
+    const result = await parseImport(await file.text(), settings);
     if (result.ok) {
       replaceState(result.state);
       setMessage({ ok: true, text: t('settings.importOk') });
@@ -88,13 +40,12 @@ export function SettingsView({ data }: { data: GameData | null }) {
     }
   };
 
-  // The wiki has its own line below: without it the data still works.
   const failedParts = data
     ? Object.entries(data.meta.parts)
-        .filter(([name, status]) => name !== 'wiki' && !status.startsWith('ok'))
+        .filter(([, status]) => !status.startsWith('ok'))
         .map(([name]) => name)
     : [];
-  const source = data?.meta.source === 'fixtures' ? t('settings.sample') : data?.wiki ? t('settings.sourceWiki') : 'tarkov.dev';
+  const source = data?.meta.source === 'fixtures' ? t('settings.sample') : t('settings.sourceWiki');
 
   return (
     <div className="sv">
@@ -189,7 +140,6 @@ export function SettingsView({ data }: { data: GameData | null }) {
           </p>
           <p className="note">{t('settings.counts', data.meta.counts)}</p>
           {failedParts.length > 0 && <p className="note warn">{t('settings.partsFailed', { parts: failedParts.join(', ') })}</p>}
-          <WikiCheck data={data} format={format} />
         </section>
       )}
     </div>

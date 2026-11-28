@@ -11,7 +11,7 @@ import { useStore } from './state/store.ts';
 
 /**
  * Checks the snapshots in public/data, whatever built them: live data in the deploy workflow (so a
- * change at tarkov.dev that breaks the site stops the deploy), sample data in CI. Skipped when no
+ * change on the wiki that breaks the site stops the deploy), sample data in CI. Skipped when no
  * snapshot exists yet.
  */
 
@@ -60,8 +60,8 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
         availableAtLevel1: { usec: availableAtStart(data, 'usec'), bear: availableAtStart(data, 'bear') },
         withKeys: data.tasks.filter((t) => t.keys.length).length,
         objectives: objectives.length,
-        withZones: objectives.filter((o) => o.zones?.length).length,
-        withLocations: objectives.filter((o) => o.locations?.length).length,
+        withItems: objectives.filter((o) => o.items?.length).length,
+        questItems: objectives.filter((o) => o.questItem).length,
         unknownRequirements: `${unknownRequirements.length} of ${requirements.length}`,
         withTaskPrerequisites: data.tasks.filter((t) => t.requires.length).length,
         withTraderLevel: data.tasks.filter((t) => t.traderRequirements.some((r) => r.type === 'level' && r.value > 1)).length,
@@ -75,22 +75,20 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
         ).length,
         hideoutLevels: data.hideout.reduce((n, s) => n + s.levels.length, 0),
         hideoutItems: hideoutNeeds(data.hideout, {}, 'all').length,
-        questItems: questNeeds(data.tasks, states, 'remaining').length,
+        itemsToCollect: questNeeds(data.tasks, states, 'remaining').length,
         maps: data.maps.length,
         extracts: data.maps.reduce((n, m) => n + m.extracts.length, 0),
+        transits: data.maps.reduce((n, m) => n + m.transits.length, 0),
         bosses: data.maps.reduce((n, m) => n + m.bosses.length, 0),
-        stashes: data.maps.reduce((n, m) => n + m.stashes.length, 0),
-        wiki: data.meta.parts.wiki,
+        mapKeys: data.maps.reduce((n, m) => n + m.keys.length, 0),
+        mapPictures: data.maps.reduce((n, m) => n + m.pictures.length, 0),
+        items: data.meta.parts.items,
         events: data.events?.map((e) => `${e.name} (${e.taskIds.length})`),
         withTier: data.tasks.filter((t) => t.tier !== undefined).length,
         countersExplained: `${data.tasks.filter((t) => t.progress.some((p) => p.tier)).length} of ${data.tasks.filter((t) => t.progress.some((p) => p.type === 'globalVariable')).length}`,
-        questDiffs: data.tasks.filter((t) => t.diffs?.length).length,
-        mapDiffs: data.wiki?.maps.length,
-        hideoutDiffs: data.wiki?.hideout.length,
+        maybeAtStart: [...computeTaskStates(data.tasks, { faction: 'usec', level: 1, tasks: {} }).values()].filter((s) => s.status === 'maybe').length,
       })}`,
     );
-    // The wiki is a second source: without it the snapshot still works, so it only shows in the log.
-    if (!data.meta.parts.wiki?.startsWith('ok')) console.warn(`${mode}: no wiki part (${data.meta.parts.wiki ?? 'not read'})`);
 
     expect(data.tasks.filter((t) => !traderIds.has(t.traderId)).map((t) => t.id)).toEqual([]);
     expect(data.hideout.flatMap((s) => s.levels.flatMap((l) => l.stations)).filter((r) => !stationIds.has(r.stationId))).toEqual([]);

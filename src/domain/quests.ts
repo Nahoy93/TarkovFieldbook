@@ -3,8 +3,8 @@ import type { Faction, ProgressRequirement, Task, TraderRequirement, Trader, Wik
 export type TaskMark = 'done' | 'failed';
 /**
  * 'maybe': everything the data can check is met, but the quest also waits for something it cannot
- * check: a trader dialogue, an unlock counter the wiki does not explain, or a previous quest that
- * is only named on the wiki.
+ * check: a trader dialogue, an unlock counter the wiki does not explain, a previous quest that is
+ * only named on the wiki, or a condition the wiki words as text (a story chapter, Scav karma).
  */
 export type TaskStatus = 'done' | 'failed' | 'available' | 'maybe' | 'locked';
 
@@ -25,7 +25,7 @@ export type LockReason =
   /** One of these quests must be done first (from the wiki). */
   | { kind: 'anyTask'; taskIds: string[] }
   | { kind: 'progress'; type: string }
-  /** A previous quest the wiki names that the data does not have, so it cannot be checked. */
+  /** A previous quest the wiki names that the data does not have, or another condition the wiki words as text. */
   | { kind: 'note'; text: string };
 
 export interface TaskState {
@@ -67,8 +67,7 @@ export const checkable = (req: ProgressRequirement): req is ProgressRequirement 
 
 /**
  * A wiki note on previous quests: 'met', 'unmet', or 'unknown' when it names quests the data does
- * not have and none of the known ones is done. Other notes are conditions the player can see for
- * themselves (game edition, karma) and do not change the status.
+ * not have and none of the known ones is done. Other notes are no previous quests (undefined).
  */
 export function previousNote(note: WikiNote, marks: Record<string, TaskMark>): 'met' | 'unmet' | 'unknown' | undefined {
   if (note.kind === 'previous') return 'unknown';
@@ -139,10 +138,11 @@ export function computeTaskStates(tasks: Task[], progress: QuestProgress): Map<s
       if (!compare(done, req.compare ?? '>=', req.value)) reasons.push({ kind: 'tier', ...req.tier, needed: req.value, done });
     }
     const unchecked: LockReason[] = (task.progress ?? []).filter((p) => !checkable(p)).map((p) => ({ kind: 'progress', type: p.type }));
+    // A game edition is no reason for 'maybe': players know theirs.
     for (const note of task.notes ?? []) {
       const result = previousNote(note, progress.tasks);
       if (result === 'unmet') reasons.push({ kind: 'anyTask', taskIds: note.taskIds ?? [] });
-      if (result === 'unknown') unchecked.push({ kind: 'note', text: note.text });
+      if (result === 'unknown' || note.kind === 'text') unchecked.push({ kind: 'note', text: note.text });
     }
 
     visiting.delete(task.id);

@@ -118,9 +118,8 @@ export default function App() {
       <footer className="afoot">
         <span>
           <Trans
-            i18nKey={gameData?.wiki ? 'app.dataCreditWiki' : 'app.dataCredit'}
+            i18nKey="app.dataCredit"
             components={{
-              tarkovdev: <a href="https://tarkov.dev" target="_blank" rel="noreferrer" />,
               wiki: <a href="https://escapefromtarkov.fandom.com/" target="_blank" rel="noreferrer" />,
               license: <a href="https://www.fandom.com/licensing" target="_blank" rel="noreferrer" />,
             }}

@@ -213,8 +213,7 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
           />
         </div>
 
-        {/* Events come from the wiki: without it nothing is known about them. */}
-        {data.wiki && (
+        {data.events && (
           <div>
             <h4 id="event-filter">{t('quests.events')}</h4>
             {events.length ? (
@@ -260,7 +259,7 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
             {traders.map((tr) => (
               <button key={tr.id} type="button" aria-pressed={traderId === tr.id} onClick={() => resetPaging(setTraderId)(tr.id)}>
                 <span className="av" aria-hidden="true">
-                  {tr.name.slice(0, 2)}
+                  {tr.image ? <img src={tr.image} alt="" loading="lazy" /> : tr.name.slice(0, 2)}
                 </span>
                 {tr.name}
                 <span className="n">{traderCounts.get(tr.id) ?? 0}</span>

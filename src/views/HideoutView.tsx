@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Stepper } from '../components/controls.tsx';
-import { WikiDiffs } from '../components/wiki.tsx';
 import type { GameData } from '../data/types.ts';
 import type { Lookups } from '../data/useGameData.ts';
 import { stationState } from '../domain/hideout.ts';
@@ -20,8 +19,6 @@ export function HideoutView({ data, lookups }: { data: GameData; lookups: Lookup
   const next = useMemo(() => hideoutNeeds(data.hideout, profile.hideout, 'next'), [data.hideout, profile.hideout]);
   const all = useMemo(() => hideoutNeeds(data.hideout, profile.hideout, 'all'), [data.hideout, profile.hideout]);
   const totals = { next: needTotals(next, profile.items), all: needTotals(all, profile.items) };
-  const diffsOf = (stationId: string, level: number) =>
-    data.wiki?.hideout.find((h) => h.stationId === stationId && h.level === level)?.diffs;
   // The seasonal snapshot drops found-in-raid from the hideout when the wiki says so.
   const noFir =
     data.meta.mode === 'seasonal' && !data.hideout.some((s) => s.levels.some((l) => l.items.some((i) => i.foundInRaid)));
@@ -41,7 +38,10 @@ export function HideoutView({ data, lookups }: { data: GameData; lookups: Lookup
             return (
               <article key={station.id} className={level && s.missing.length === 0 ? 'st can' : 'st'}>
                 <header>
-                  <h3>{station.name}</h3>
+                  <h3>
+                    {station.image && <img className="sti" src={station.image} alt="" width={28} height={28} loading="lazy" />}
+                    {station.name}
+                  </h3>
                   <Stepper
                     small
                     value={s.current}
@@ -119,7 +119,6 @@ export function HideoutView({ data, lookups }: { data: GameData; lookups: Lookup
                         {t('hideout.build', { level: level.level })}
                       </button>
                     </div>
-                    <WikiDiffs diffs={diffsOf(station.id, level.level)} partLists />
                   </>
                 )}
               </article>

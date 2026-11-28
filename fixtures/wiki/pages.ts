@@ -1,6 +1,8 @@
 /**
  * Sample pages of the Escape from Tarkov Wiki for tests and `npm run data:fixtures`, written like the
- * real pages (not their real text). Format: see parseStoreText in scripts/data/wiki-store.ts.
+ * real pages (not their real text): quests, events and a season, the hideout, locations with an
+ * interactive map, traders and item pages. File names are those of real pictures, so the sample
+ * snapshot shows them when there is network. Format: see parseStoreText in scripts/data/wiki-store.ts.
  * No backticks or dollar-brace pairs in here: this is a template literal.
  */
 export default String.raw`
@@ -49,6 +51,32 @@ export default String.raw`
 ==Rewards==
 * +2,100 [[EXP]]
 * [[Prapor]] Rep <font color="green">'''+0.03'''</font>
+
+==Guide==
+{|class="wikitable"
+! colspan="6" |Related Quest Items
+|-
+!Icon
+!Item name
+!Amount
+!Requirement
+!'''[[Found in raid|Find in raid]]'''
+!Notes
+|-
+![[File:Machinery-key-Icon.png|link=Machinery key]]
+|[[Machinery key]]
+|1
+|Required
+!N/A
+|Opens the truck with the watch.
+|-
+|[[File:Bronze pocket watch icon.png|link=Bronze pocket watch]]
+|[[Bronze pocket watch]]
+|1
+|Handover item
+!N/A
+|''This [[Quests#Quest items|quest item]] can only be found if the quest is active.''
+|}
 
 @page Shootout Picnic
 @categories Quests
@@ -123,7 +151,7 @@ export default String.raw`
 }}
 
 ==Objectives==
-* Find 3 [[Salewa first aid kit]]s in raid
+* Find 3 [[Salewa first aid kit]]s [[Found in raid|<font color="red">in raid</font>]]
 * Hand over the first aid kits
 
 ==Rewards==
@@ -144,7 +172,7 @@ export default String.raw`
 * Must be level 3 to start this quest.
 
 ==Objectives==
-* Hand over 1 [[Gas analyzer]] found in raid
+* Hand over 1 [[Gas analyzer]] found [[Found in raid|<font color="red">in raid</font>]]
 
 ==Rewards==
 * +2,900 [[EXP]]
@@ -187,13 +215,11 @@ export default String.raw`
 {{Infobox quest
 |given by        =[[Skier]]
 |location        =Any
+|PMC level       =PvP: 10<br/>PvE: 8
 |LL requirement  =1
 |LL quests       =
 |previous        =[[Shootout Picnic]]
 }}
-
-==Requirements==
-* Must be level 10 to start this quest.
 
 ==Objectives==
 * Eliminate 7 [[USEC]] PMC operatives
@@ -470,6 +496,13 @@ The '''Hideout''' is the player's personal base.
 
 ==Modules==
 {{Seasonal change|no items required for module upgrades need to be found in raid.}}
+<div class="wds-tabber"><div class="wds-tabs__wrapper"><ul class="wds-tabs">
+<li class="wds-tabs__tab wds-is-current"><div class="wds-tabs__tab-label">[[File:Generator Portrait.png|47x45px|link=]] Generator</div></li>
+<li class="wds-tabs__tab"><div class="wds-tabs__tab-label">[[File:Lavatory Portrait.png|41x53px|link=]] Lavatory</div></li>
+<li class="wds-tabs__tab"><div class="wds-tabs__tab-label">[[File:Medstation Portrait.png|38x40px|link=]] Medstation</div></li>
+<li class="wds-tabs__tab"><div class="wds-tabs__tab-label">[[File:Workbench Portrait.png|44x44px|link=]] Workbench</div></li>
+<li class="wds-tabs__tab"><div class="wds-tabs__tab-label">[[File:Christmas Tree Portrait.png|34x46px|link=]] Christmas Tree</div></li>
+</ul></div>
 <div class="wds-tab__content wds-is-current">
 {| class="wikitable"
 ! colspan=4 | Generator<br/><font color="red">Note:</font> This module needs fuel in order to run.
@@ -560,7 +593,7 @@ The '''Hideout''' is the player's personal base.
 |-
 !1
 |
-* 1 [[Salewa first aid kit]] found [[Found in raid|<font color="red">in raid</font>]]
+* 1 [[Salewa]] found [[Found in raid|<font color="red">in raid</font>]]
 * 30,000 [[Roubles]]
 |
 * Health regeneration <font color="green">+10%</font>
@@ -627,7 +660,25 @@ The '''Hideout''' is the player's personal base.
 | 12 hours
 |-
 |}
-</div>
+</div><div class="wds-tab__content">
+{| class="wikitable"
+! colspan=4 | Christmas Tree<br/><font color="red">Note:</font> This module only appears in the Hideout for a limited time during Christmas.
+|-
+!Level
+!Requirements
+!Function
+!Construction Time
+|-
+!1
+|
+* 1 [[Christmas tree ornament (Red)]] found [[Found in raid|<font color="red">in raid</font>]]
+* Level 1 [[Hideout#Modules|Generator]]
+|
+* Adds the Christmas lights
+|
+* Instant
+|}
+</div></div>
 
 @page Customs
 @categories Locations
@@ -635,39 +686,27 @@ The '''Hideout''' is the player's personal base.
 |image              =Customs Banner.png
 |enemies            =[[Scavs]], [[Reshala]], [[Cultists]]
 |players            =10-12
-|duration           =40 minutes
+|duration           =35 minutes
 }}
-==Extractions==
-{| class="wikitable sortable stickyheader" style="text-align: center;"
-!Extraction
-!Name
-!Faction
-!Always available
+
+'''{{PAGENAME}}''' is a [[Map of Tarkov|location]] in ''[[Escape from Tarkov]]''. (Sample page for development, not the real wiki text.)
+
+==Description==
+An industrial area next to the factory, with a customs terminal, fuel storage, offices and dorms.
+
+==Usable Keys==
+{| class="wikitable sortable"
+!Icon
+!Key Name
+!Used in Quest
 |-
-![[File:ZB-1011.png|240px]]
-! style="text-align: left;" |ZB-1011
-|PMC
-|<font color="green">✔</font>
+![[File:Machinery-key-Icon.png|link=Machinery key]]
+|[[Machinery key]]
+! style="color: green" |✔
 |-
-![[File:Crossroads.png|240px]]
-! style="text-align: left;" |Crossroads
-|PMC
-|<font color="green">✔</font>
-|-
-![[File:Old Gas Station Extraction.png|240px]]
-! style="text-align: left;" |Old Gas Station
-|PMC
-|<font color="green">✔</font>
-|-
-![[File:Shack.png|240px]]
-! style="text-align: left;" |Shack
-|Scav
-|<font color="green">✔</font>
-|-
-![[File:Smuggler's Boat.png|240px]]
-! style="text-align: left;" |Smugglers' Boat
-|All
-|<font color="green">✔</font>
+![[File:Key-114-Icon.png|link=Dorm room 114 key]]
+|[[Dorm room 114 key]]
+!
 |}
 
 ==Bosses==
@@ -680,25 +719,115 @@ The '''Hideout''' is the player's personal base.
 |-
 |[[Reshala]]
 ![[File:Dealmaker Portrait.png|frameless|140px|link=Reshala]]
-|At the dorms area
+|At the dorms area<br/>At the new gas station
 |[[Tokarev TT-33 7.62x25 TT pistol (Golden)]]
-|2-4 guards
+|2-4 heavily armed guards
+|-
+|[[Partisan]]
+![[File:Partisan Portrait.png|frameless|140px|link=Partisan]]
+|Has to be expected everywhere
+|[[Partisan's bag]]
+|None
+|}
+
+==Extractions==
+To locate the extractions use the [[Customs#Maps|maps]] below the table.
+{| class="wikitable sortable stickyheader" style="text-align: center;"
+!Extraction
+!Name
+!Faction
+!Always available
+!Single-Use
+!Requirements
+!Notes
+|-
+![[File:ZB-1011.png|240px]]
+! style="text-align: left;" |ZB-1011
+|PMC
+|<font color="green">✔</font>
+|<font color="red">✘</font>
+| -
+|
+|-
+![[File:Crossroads.png|240px]]
+! style="text-align: left;" |Crossroads
+|All
+|<font color="green">✔</font>
+|<font color="red">✘</font>
+| -
+|
+|-
+![[File:Old Gas Station Extraction.png|240px]]
+! style="text-align: left;" |Old Gas Station
+|PMC
+|<font color="green">✔</font>
+|<font color="red">✘</font>
+| -
+|Behind the old gas station.
+|-
+![[File:Dorms V-Ex.png|240px]]
+! style="text-align: left;" |Dorms V-Ex
+|PMC
+|<font color="red">✘</font>
+|<font color="green">✔</font>
+|[[File:5000 Roubles.png|link=Roubles]] per player
+'''Maximum of 4 players'''
+|The fee amount is influenced by your [[Scavs#Scav karma|Scav karma]].
+|-
+![[File:Shack.png|240px]]
+! style="text-align: left;" |Shack
+|Scav
+|<font color="green">✔</font>
+|<font color="red">✘</font>
+| -
+|
+|-
+![[File:Smuggler's Boat.png|240px]]
+! style="text-align: left;" |Smugglers' Boat
+|All
+|<font color="red">✘</font>
+|<font color="red">✘</font>
+| -
+|The boat is not there in every raid.
 |}
 
 ==Transits==
-{| class="wikitable"
+{| class="wikitable sortable stickyheader" style="text-align: center;"
 !Transit
 !Name
-!Destination
+!Faction
+!Always available
+!Single-Use
+!Requirements
+!Notes
 |-
-![[File:Customs transit factory.png|240px]]
+![[File:CustomsTransitToFactory.png|240px]]
 ! style="text-align: left;" |Transit to Factory
-|[[Factory]]
+|All
+|<font color="green">✔</font>
+|<font color="red">✘</font>
+|Only available 1 min after raid start
+|Next to the Old Gas Station extraction
 |-
-![[File:Customs transit interchange.png|240px]]
+![[File:CustomsTransitToInterchange.png|240px]]
 ! style="text-align: left;" |Transit to Interchange
-|[[Interchange]]
+|All
+|<font color="green">✔</font>
+|<font color="red">✘</font>
+|Only available 1 min after raid start
+|Inside the bus at the trailer park
 |}
+
+==Maps==
+===Interactive Map===
+Click [[File:FS.png|link=]] for fullscreen. Separate map page [[Map:Customs|here]].
+<interactive-map name="Customs" width="800px"/>
+
+===3D Map===
+[[File:re3mrCustoms2.jpg|800px|link={{filepath:re3mrCustoms2.jpg}}]]
+
+===Isometric Map Dorms===
+[[File:CustomsDormsByre3mr.jpg|800px|link={{filepath:CustomsDormsByre3mr.jpg}}]]
 
 @page Woods
 @categories Locations
@@ -788,5 +917,320 @@ The '''Hideout''' is the player's personal base.
 |[[Tagilla]]
 ![[File:Tagilla Portrait.png|frameless|140px|link=Tagilla]]
 |Anywhere
+|}
+
+@page Collector
+@categories Quests
+{{Infobox quest
+|given by        =[[Fence]]
+|location        =
+|PMC level       =40
+|LL requirement  =
+|LL quests       =
+|previous        =[[Collector#Requirements|See requirements]]
+}}
+
+==Requirements==
+* Reach Loyalty Level 4 with [[Prapor]].
+* [[Scavs#Scav karma|Scav karma]] of at least +3
+* Complete the quests:
+** [[BP Depot]]
+** [[Shortage]]
+
+==Objectives==
+* Hand over the found <font color="red">in raid</font> item: [[Bronze lion figurine]]
+
+==Rewards==
+* [[Secure container Kappa]]
+
+@page First Introduction
+@categories Quests
+{{Infobox quest
+|given by        =[[Ref]]
+|location        =[[Arena]]
+|previous        =
+}}
+
+'''{{PAGENAME}}''' is a [[Quests|Quest]] in ''[[Escape from Tarkov Arena]]''.
+
+==Objectives==
+* Play a match in Last Hero or CheckPoint mode
+
+@page Prapor
+@categories Traders
+{{Infobox character
+|image      =PraporFullRes.jpg
+|full name  =Pavel Yegorovich Romanenko
+}}
+
+'''{{PAGENAME}}''' is a [[Trading#Traders|trader]] in ''[[Escape from Tarkov]]''. (Sample page.)
+
+==Loyalty Level Requirements==
+{|class="wikitable"
+!Loyalty Lvl
+!Required Lvl
+!Required Rep
+|-
+|Lvl 2
+|6
+|0.70
+|-
+|Lvl 3
+|21
+|2.70
+|-
+|Lvl 4
+|36
+|7.90
+|}
+
+@page Therapist
+@categories Traders
+{{Infobox character
+|image      =TherapistFullRes.jpg
+}}
+
+==Loyalty Level Requirements==
+{|class="wikitable"
+!Loyalty Lvl
+!Required Lvl
+!Required Rep
+|-
+|Lvl 2
+|5
+|0.60
+|-
+|Lvl 3
+|18
+|2.10
+|-
+|Lvl 4
+|37
+|5.80
+|}
+
+@page Skier
+@categories Traders
+{{Infobox character
+|image      =SkierFullRes.jpg
+}}
+
+==Loyalty Level Requirements==
+{|class="wikitable"
+!Loyalty Lvl
+!Required Lvl
+!Required Rep
+|-
+|Lvl 2
+|7
+|0.60
+|-
+|Lvl 3
+|22
+|2.10
+|-
+|Lvl 4
+|38
+|5.80
+|}
+
+@page Mechanic
+@categories Traders
+{{Infobox character
+|image      =Sergey Arsenyevich Samoylov.jpg
+}}
+
+==Loyalty Level Requirements==
+{|class="wikitable"
+!Loyalty Lvl
+!Required Lvl
+!Required Rep
+|-
+|Lvl 2
+|12
+|0.60
+|-
+|Lvl 3
+|26
+|2.30
+|-
+|Lvl 4
+|40
+|7.60
+|}
+
+@page Ragman
+@categories Traders
+{{Infobox character
+|image      =Ragpickerbanner.jpg
+}}
+
+==Loyalty Level Requirements==
+{|class="wikitable"
+!Loyalty Lvl
+!Required Lvl
+!Required Rep
+|-
+|Lvl 2
+|12
+|0.50
+|-
+|Lvl 3
+|27
+|2.00
+|-
+|Lvl 4
+|42
+|6.50
+|}
+
+@page Jaeger
+@categories Traders
+{{Infobox character
+|image      =Jaeger.jpg
+}}
+
+==Loyalty Level Requirements==
+{|class="wikitable"
+!Loyalty Lvl
+!Required Lvl
+!Required Rep
+|-
+|Lvl 2
+|9
+|0.60
+|-
+|Lvl 3
+|17
+|2.10
+|-
+|Lvl 4
+|33
+|7.30
+|}
+
+@page Fence
+@categories Traders
+{{Infobox character
+|image      =FenceFullRes.png
+}}
+
+==Loyalty Level Requirements==
+{| class="wikitable"
+!Loyalty Lvl
+!Required Lvl
+!Required Rep
+|-
+|Lvl 4
+|1
+|6.00
+|}
+
+@page BTR Driver
+@categories Traders
+{{Infobox character
+|image      =BTR Driver Portrait.png
+}}
+
+'''{{PAGENAME}}''' drives the BTR on [[Streets of Tarkov]] and [[Woods]]. (Sample page.)
+
+@page Trading
+@categories Traders
+'''Trading''' is how players buy and sell items. (Sample page; not a trader.)
+
+@page MP-133 12ga pump-action shotgun
+@categories Shotguns, Weapons
+{{Infobox weapon
+|image              =MP-133 12ga pump-action shotgun.png
+|icon               =MP-133 icon.png
+|type               =Shotgun
+}}
+
+@page Bronze pocket watch
+@categories Quest Items
+{{Infobox item
+|image              =Bronze pocket watch.png
+|icon               =Bronze pocket watch icon.png
+|type               =Quest item
+}}
+
+@page Machinery key
+@categories Keys
+{{Infobox key
+|image              =Key-Type5.png
+|icon               =Machinery-key-Icon.png
+|type               =[[Keys & Intel|Key]]
+}}
+
+@page Secure Folder 0013
+@categories Quest Items
+{{Infobox item
+|icon               =Secure Folder 0013 icon.png
+|type               =Quest item
+}}
+
+@page MS2000 Marker
+@categories Special equipment
+{{Infobox item
+|image              =MS2000 Marker.png
+|icon               =MS2000 Marker icon.png
+|type               =Special item
+}}
+
+@page Salewa first aid kit
+@categories Medkits
+{{Infobox item
+|image              =EFT Salewa-First-Aid-Kit.png
+|icon               =EFT Salewa-First-Aid-Kit Icon 2.png
+|type               =Medkit
+}}
+
+@page Salewa
+@redirect Salewa first aid kit
+
+@page Gas analyzer
+@categories Electronics
+{{Infobox item
+|icon               =Gas analyzer icon.png
+|type               =Electronics
+}}
+
+@page Aramid fiber fabric
+@categories Building materials
+{{Infobox item
+|icon               =Aramid fiber fabric icon.png
+|type               =Building material
+}}
+
+@page Medical records
+@categories Quest Items
+{{Infobox item
+|icon               =Medical records icon.png
+|type               =Quest item
+}}
+
+@page Map:Customs
+{"mapImage":"Customs Interactive Map Base.png","coordinateOrder":"xy","mapBounds":[[0,0],[4097,2142]],"origin":"bottom-left","categories":[{"id":"1","name":"PMC"},{"id":"11","name":"Locked"},{"id":"12","name":"Key Spawn"},{"id":"15","name":"Cache"}],"markers":[{"categoryId":"1","position":[2713,586.5],"popup":{"title":"PMC Spawn"}},{"categoryId":"11","position":[1902,1187],"popup":{"title":"Machinery key","description":"Truck at the construction site"}},{"categoryId":"11","position":[2240,1460],"popup":{"title":"Dorm room 114 key"}},{"categoryId":"12","position":[2100,1300],"popup":{"title":"Key spawn"}},{"categoryId":"15","position":[1500,900],"popup":{"title":"Hidden cache"}}]}
+
+@page Infected Factory
+@categories Event content, Historical content, Locations
+{{Historical content}}
+{{Infobox location
+|enemies            =Infected
+|players            =4-6
+|duration           =15 minutes
+}}
+
+'''{{PAGENAME}}''' was a [[Map of Tarkov|location]] in ''[[Escape from Tarkov]]''.
+
+==Extractions==
+{| class="wikitable sortable stickyheader" style="text-align: center;"
+!Extraction
+!Name
+!Faction
+|-
+![[File:Infected Factory Gate 0.png|240px]]
+! style="text-align: left;" |Gate 0
+|All
 |}
 `;

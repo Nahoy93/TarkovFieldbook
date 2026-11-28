@@ -33,22 +33,30 @@ describe('export and import', () => {
     profiles: {
       pvp: { ...emptyProfile(), level: 42, tasks: { debut: 'done' }, traders: { prapor: 2 } },
       pve: emptyProfile(),
-      seasonal: { ...emptyProfile(), level: 7, tasks: { 'wiki-keep-them-in-line': 'done' } },
+      seasonal: { ...emptyProfile(), level: 7, tasks: { 'keep-them-in-line': 'done' } },
     },
   };
 
-  it('round-trips progress for every mode', () => {
-    const result = parseImport(exportState(state), settings);
-    expect(result).toEqual({ ok: true, state });
+  it('round-trips progress for every mode', async () => {
+    expect(JSON.parse(exportState(state)).version).toBe(2);
+    expect(await parseImport(exportState(state), settings)).toEqual({ ok: true, state });
   });
 
-  it('rejects files that are not TarkovFieldbook exports', () => {
-    expect(parseImport('not json', settings)).toEqual({ ok: false, error: 'json' });
-    expect(parseImport('{"profiles":{}}', settings)).toEqual({ ok: false, error: 'format' });
+  it('moves files exported with tarkov.dev ids (version 1) to the wiki ids', async () => {
+    const old = { ...JSON.parse(exportState(state)), version: 1 };
+    old.profiles.pvp.tasks = { '5936d90786f7742b1420ba5b': 'done' };
+    old.profiles.pvp.traders = { '54cb50c76803fa8b248b4571': 2 };
+    const result = await parseImport(JSON.stringify(old), settings);
+    expect(result.ok && result.state.profiles.pvp).toMatchObject({ level: 42, tasks: { debut: 'done' }, traders: { prapor: 2 } });
   });
 
-  it('falls back to current settings for invalid ones', () => {
-    const result = parseImport(
+  it('rejects files that are not TarkovFieldbook exports', async () => {
+    expect(await parseImport('not json', settings)).toEqual({ ok: false, error: 'json' });
+    expect(await parseImport('{"profiles":{}}', settings)).toEqual({ ok: false, error: 'format' });
+  });
+
+  it('falls back to current settings for invalid ones', async () => {
+    const result = await parseImport(
       JSON.stringify({ app: 'tarkovfieldbook', settings: { lang: 'de', theme: 'pink', mode: 'arena' }, profiles: {} }),
       settings,
     );

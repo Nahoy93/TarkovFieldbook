@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { KeyIcon } from '../components/controls.tsx';
-import { SeasonalNotes, WikiDiffs } from '../components/wiki.tsx';
+import { SeasonalNotes } from '../components/wiki.tsx';
 import type { Lookups } from '../data/useGameData.ts';
 import type { GameEvent, ProgressRequirement, Task, TaskRequirement, TraderRequirement, WikiNote } from '../data/types.ts';
 import { checkable, previousNote, traderRequirementMet, type TaskMark, type TaskState } from '../domain/quests.ts';
@@ -107,7 +107,6 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
     task.keys.length ||
     conditions.length;
   const mapName = lookups.mapName(task.mapId);
-  const fromWiki = task.source === 'wiki';
 
   return (
     <article className={`q is-${state.status}`} aria-labelledby={`q-${task.id}`}>
@@ -127,15 +126,10 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
               {event.name}
             </span>
           ))}
-          {fromWiki && (
-            <span className="tg wk" title={t('quests.fromWikiTitle')}>
-              {t('quests.fromWiki')}
-            </span>
-          )}
         </div>
 
         {task.objectives.length > 0 && (
-          <ul className="qo" aria-label={t('quests.objectives')} lang={fromWiki ? 'en' : undefined}>
+          <ul className="qo" aria-label={t('quests.objectives')} lang="en">
             {task.objectives.map((o) => (
               <li key={o.id}>
                 {o.description}
@@ -244,7 +238,6 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
             </div>
           </section>
         </div>
-        <WikiDiffs diffs={task.diffs} />
       </div>
 
       <div className="qs">

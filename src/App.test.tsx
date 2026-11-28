@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fixtureData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
+import { fixtureSnapshot } from '../scripts/data/fixtures.ts';
+import type { GameData, GameMode } from './data/types.ts';
 import App from './App.tsx';
 import { setupI18n } from './i18n/index.ts';
 import { MODES } from './state/profile.ts';
@@ -15,13 +16,14 @@ beforeAll(() => {
   vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
   setupI18n('sv');
   useStore.getState().setLang('sv');
-  // PvP and Season come with the sample wiki applied, PvE without it, as when the wiki cannot be read.
+  // The snapshots the sample wiki pages give, built once per mode.
+  const built = new Map<GameMode, Promise<GameData>>();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       const mode = MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp';
-      const data = mode === 'pve' ? fixtureData(mode) : await fixtureSnapshot(mode, TODAY);
-      return new Response(JSON.stringify(data));
+      if (!built.has(mode)) built.set(mode, fixtureSnapshot(mode, TODAY));
+      return new Response(JSON.stringify(await built.get(mode)));
     }),
   );
 });
@@ -43,7 +45,6 @@ afterEach(() => {
 const card = (name: string) => screen.getByRole('article', { name });
 /** A hideout station or map card, found by its heading. */
 const cardOf = (heading: string) => screen.getByRole('heading', { name: heading, level: 3 }).closest('article') as HTMLElement;
-const cells = (scope: HTMLElement) => within(scope).getAllByRole('cell').map((cell) => cell.textContent);
 
 describe('App', () => {
   it('shows available quests and unlocks the next one when a quest is marked done', async () => {
@@ -60,13 +61,20 @@ describe('App', () => {
     expect(useStore.getState().profiles.pve.tasks).toEqual({});
   });
 
-  it('shows keys and rewards on the quest card', async () => {
+  it('shows keys, quest items and rewards on the quest card', async () => {
     act(() => useStore.getState().markTasks({ debut: 'done' }));
     act(() => useStore.getState().setLevel(5));
     render(<App />);
     const checking = await screen.findByRole('article', { name: 'Checking' });
     expect(within(checking).getByText('Machinery key')).toBeTruthy();
     expect(within(checking).getByText(/2\s100 XP/)).toBeTruthy();
+    expect(within(checking).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
+    // A quest item is handed over, not collected: it stays off the item list.
+    cleanup();
+    window.location.hash = '#/items';
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Föremål att samla', level: 2 });
+    expect(screen.queryByText('Bronze pocket watch')).toBeNull();
   });
 
   it('switches language and counts hideout items', async () => {
@@ -98,37 +106,42 @@ describe('App', () => {
     let aquarius = await screen.findByRole('article', { name: 'Operation Aquarius - Part 1' });
     expect(within(aquarius).getByText('Klarade LL1-quests hos Therapist: 1 av 2').className).toBe('chip no');
 
-    act(() => useStore.getState().markTasks({ 'sanitary-standards-1': 'done' }));
+    act(() => useStore.getState().markTasks({ 'sanitary-standards-part-1': 'done' }));
     fireEvent.click(screen.getByRole('button', { name: /^Tillgängliga/ }));
     aquarius = await screen.findByRole('article', { name: 'Operation Aquarius - Part 1' });
     expect(within(aquarius).getByText('Klarade LL1-quests hos Therapist: 2 av 2').className).toBe('chip ok');
   });
 
-  it('lists quests that wait for something it cannot check as maybe (PvE without the wiki)', async () => {
+  it('uses what the wiki says for PvE, with progress of its own', async () => {
+    const pickMode = (name: string) => fireEvent.click(within(screen.getByRole('group', { name: 'Spelläge' })).getByRole('button', { name }));
     act(() => {
       useStore.getState().setMode('pve');
-      useStore.getState().setFaction('usec');
-      useStore.getState().setLevel(12);
-      useStore.getState().markTasks({ shortage: 'done' });
+      useStore.getState().setLevel(8);
+      useStore.getState().markTasks({ debut: 'done', 'shootout-picnic': 'done' });
     });
     render(<App />);
-    expect(await screen.findByRole('article', { name: 'Sanitary Standards - Part 1' })).toBeTruthy();
-    expect(screen.queryByRole('article', { name: 'Operation Aquarius - Part 1' })).toBeNull();
+    // Friend from the West needs level 8 in PvE and level 10 in PvP.
+    const friend = await screen.findByRole('article', { name: 'Friend from the West - Part 1' });
+    expect(within(friend).getAllByText('Nivå 8').length).toBeGreaterThan(0);
+    expect(screen.getByText('Inga event pågår i PvE just nu, enligt wikin.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Escape from Tarkov Wiki' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Visa dem' }));
-    const aquarius = await screen.findByRole('article', { name: 'Operation Aquarius - Part 1' });
-    expect(within(aquarius).getByText('Kanske tillgänglig')).toBeTruthy();
-    expect(within(aquarius).getByText('Fler klarade uppdrag hos Therapist')).toBeTruthy();
-    // Events come from the wiki, so without it there is no event filter, and only tarkov.dev is credited.
-    expect(screen.queryByRole('heading', { name: 'Event' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Escape from Tarkov Wiki' })).toBeNull();
+    pickMode('PvP');
+    expect(await screen.findByRole('article', { name: 'Debut' })).toBeTruthy();
+    act(() => {
+      useStore.getState().setLevel(8);
+      useStore.getState().markTasks({ debut: 'done', 'shootout-picnic': 'done' });
+    });
+    expect(screen.queryByRole('article', { name: 'Friend from the West - Part 1' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Låsta/ }));
+    expect(within(card('Friend from the West - Part 1')).getAllByText('Nivå 10').length).toBeGreaterThan(0);
+    expect(useStore.getState().profiles.pve.level).toBe(8);
   });
 
   it('has a seasonal mode with its own progress, the running events and the season’s quests from the wiki', async () => {
     act(() => useStore.getState().setFaction('usec'));
     render(<App />);
     expect(await screen.findByText('Inga event pågår i PvP just nu, enligt wikin.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Escape from Tarkov Wiki' })).toBeTruthy();
 
     fireEvent.click(within(screen.getByRole('group', { name: 'Spelläge' })).getByRole('button', { name: 'Säsong' }));
     const events = await screen.findByRole('group', { name: 'Event' });
@@ -147,11 +160,12 @@ describe('App', () => {
     expect(within(season).getByText('No Insurance')).toBeTruthy();
     expect(within(season).getByText('3 quests · 2 dolda av filtren')).toBeTruthy();
     const guests = within(season).getByRole('article', { name: 'Uninvited Guests - Part 1' });
-    expect(within(guests).getByText('Från wikin')).toBeTruthy();
+    // Reputation is not tracked, so it does not lock the quest.
+    expect(within(guests).getByText('Prapor rykte >= 0,2').className).toBe('chip un');
     expect(screen.queryByRole('article', { name: 'Debut' })).toBeNull();
 
     fireEvent.click(within(guests).getByRole('button', { name: 'Markera klar' }));
-    expect(useStore.getState().profiles.seasonal.tasks).toEqual({ 'wiki-uninvited-guests-part-1': 'done' });
+    expect(useStore.getState().profiles.seasonal.tasks).toEqual({ 'uninvited-guests-part-1': 'done' });
     expect(useStore.getState().profiles.pvp.tasks).toEqual({});
   });
 
@@ -161,12 +175,12 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Alla event/ }));
     expect(screen.getByRole('region', { name: 'Season 1: KORD BREACH' })).toBeTruthy();
 
-    // Keep Them in Line needs a quest that is only named on the wiki, so it may or may not be open.
+    // Keep Them in Line needs a quest of an event that is not running, so it may or may not be open.
     fireEvent.click(screen.getByRole('button', { name: /^Kanske/ }));
     const goons = screen.getByRole('region', { name: 'The Goons and Black Division Conflict' });
     const keep = within(goons).getByRole('article', { name: 'Keep Them in Line' });
     expect(within(keep).getByText('Saving the Mole (klar)').className).toBe('chip un');
-    expect(within(keep).getByText('Unlocks purchase of Ophthalmoscope at Mechanic LL2')).toBeTruthy();
+    expect(within(keep).getByText('Låser upp köp: Ophthalmoscope (Mechanic LL2)')).toBeTruthy();
     expect(within(goons).getByText(/Knight, Big Pipe, and Birdeye/)).toBeTruthy();
 
     // The seasonal mode changes quests and the hideout.
@@ -180,38 +194,38 @@ describe('App', () => {
     expect(await screen.findByText('Säsongsläget: inga föremål till hideouten behöver vara hittade i raid.')).toBeTruthy();
   });
 
-  it('shows where the wiki says otherwise, and what it left out', async () => {
-    render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Alla \d+$/ }));
-    const depot = card('BP Depot');
-    expect(within(depot).getByText('Wikin säger annat (1)')).toBeTruthy();
-    expect(within(depot).getByRole('rowheader').textContent).toBe('Nivå');
-    expect(cells(depot)).toEqual(['7', '6']);
-    cleanup();
-
-    act(() => useStore.getState().setStationLevel('workbench', 1));
-    window.location.hash = '#/hideout';
-    render(<App />);
-    await screen.findByRole('heading', { name: 'Hideout', level: 2 });
-    expect(within(cardOf('Workbench')).getByRole('rowheader').textContent).toBe('Byggtid');
-    expect(cells(cardOf('Workbench'))).toEqual(['6 h', '5 h']);
-    expect(within(cardOf('Workbench')).queryByText('Listorna visar bara det som skiljer.')).toBeNull();
-    cleanup();
-
+  it('shows each map as the wiki describes it', async () => {
     window.location.hash = '#/map';
     render(<App />);
     await screen.findByRole('heading', { name: 'Kartor', level: 2 });
-    expect(within(cardOf('Woods')).getByRole('rowheader').textContent).toBe('PMC-uttag');
-    expect(cells(cardOf('Woods'))).toEqual(['Bridge V-Ex', '–']);
-    expect(within(cardOf('Woods')).getByText('Listorna visar bara det som skiljer.')).toBeTruthy();
-    expect(within(cardOf('Customs')).queryByText(/Wikin säger annat/)).toBeNull();
-    cleanup();
+    const customs = cardOf('Customs');
+    expect(within(customs).getByText(/^An industrial area next to the factory/)).toBeTruthy();
+    expect(within(customs).getByText('PMC 3 · Scav 1 · Delade 2')).toBeTruthy();
+    expect(within(customs).getByText('Factory, Interchange')).toBeTruthy();
+    expect(within(customs).getByText('Reshala, Partisan')).toBeTruthy();
+    expect(within(customs).getByText('2 nycklar, 1 används i quests')).toBeTruthy();
+    expect(within(customs).getByText('2 låsta dörrar · 1 gömmor')).toBeTruthy();
+    expect(within(customs).getByRole('img', { name: '3D Map över Customs' })).toBeTruthy();
+    expect(within(customs).getByRole('link', { name: 'Interaktiv karta (wikin)' }).getAttribute('href')).toBe(
+      'https://escapefromtarkov.fandom.com/wiki/Map:Customs',
+    );
 
+    // The full list says which extracts are not always open, what they cost and which work once.
+    fireEvent.click(within(customs).getByText('Alla uttag och transiter (8)'));
+    const dorms = within(customs).getByRole('link', { name: 'Dorms V-Ex' }).closest('li') as HTMLElement;
+    expect(within(dorms).getByText('inte alltid öppet · kan användas en gång')).toBeTruthy();
+    expect(within(dorms).getByText('5000 Roubles per player; Maximum of 4 players')).toBeTruthy();
+    fireEvent.click(within(customs).getByText('Alla nycklar (2)'));
+    expect(within(customs).getByText('Machinery key').closest('li')?.textContent).toBe('Machinery keyquest');
+    expect(within(cardOf('Woods')).queryByRole('img')).toBeNull();
+  });
+
+  it('names the wiki as the source of the data', async () => {
     window.location.hash = '#/settings';
     render(<App />);
-    expect(await screen.findByText('14 quests finns på wikin')).toBeTruthy();
-    expect(screen.getByText('1 quest är borttaget ur spelet och visas inte')).toBeTruthy();
-    expect(screen.getByText('Sanitary Standards - Part 2')).toBeTruthy();
-    expect(screen.getByText(/quests 1, kartor 1, hideout-nivåer 2/)).toBeTruthy();
+    expect(await screen.findByText(/^Källa: Exempeldata \(inte riktig speldata\)/)).toBeTruthy();
+    expect(screen.getByText('14 quests, 7 handlare, 4 hideout-stationer, 3 kartor')).toBeTruthy();
+    expect(screen.queryByText(/tarkov\.dev/)).toBeNull();
+    expect(screen.getByText('Exempeldata: den riktiga speldatan hämtas från Escape from Tarkov Wiki när sidan byggs.')).toBeTruthy();
   });
 });

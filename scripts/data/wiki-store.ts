@@ -2,6 +2,7 @@
  * A set of wiki pages that answers the API requests `fetchWiki` makes, without network: the sample
  * pages in fixtures/wiki (for tests and `npm run data:fixtures`) or a recording of the real wiki.
  */
+import { md5 } from './md5.ts';
 import type { Get } from './wiki.ts';
 import type { WikiPage } from './wiki-pages.ts';
 import { titleKey } from './wikitext.ts';
@@ -40,7 +41,22 @@ export function parseStoreText(source: string): WikiStore {
   return store;
 }
 
-/** Answers "list=categorymembers" and "prop=revisions|categories" queries the way the MediaWiki API does (formatversion 2). */
+/**
+ * Where the wiki's image server keeps a file: MediaWiki's upload path, two folders named after the
+ * MD5 of the file name. The API gives the same address (plus a version stamp) for files that exist.
+ */
+export function fileUrl(name: string): string {
+  const file = name.replace(/^(?:file|image)\s*:/i, '').trim().replace(/ /g, '_');
+  const title = file.charAt(0).toUpperCase() + file.slice(1);
+  const hash = md5(title);
+  const path = encodeURIComponent(title).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/${hash[0]}/${hash.slice(0, 2)}/${path}/revision/latest`;
+}
+
+/**
+ * Answers "list=categorymembers", "prop=revisions|categories" and "prop=imageinfo" queries the way
+ * the MediaWiki API does (formatversion 2). Every picture exists, at its upload path.
+ */
 export function storeGet(store: WikiStore): Get & { seen: string[] } {
   const byKey = new Map(store.pages.map((p) => [titleKey(p.title), p]));
   const redirects = new Map((store.redirects ?? []).map((r) => [titleKey(r.from), r]));
@@ -68,6 +84,16 @@ export function storeGet(store: WikiStore): Get & { seen: string[] } {
       });
       const redirected = followed.filter((f) => f.redirect).map((f) => ({ from: f.title, to: f.redirect?.to }));
       return { batchcomplete: true, query: { ...(redirected.length ? { redirects: redirected } : {}), pages } };
+    }
+    if (params.get('prop') === 'imageinfo') {
+      const titles = (params.get('titles') ?? '').split('|').filter(Boolean);
+      const own = (title: string) => {
+        const file = title.replace(/^(?:file|image)\s*:/i, '').replace(/_/g, ' ').trim();
+        return `File:${file.charAt(0).toUpperCase()}${file.slice(1)}`;
+      };
+      const normalized = titles.filter((t) => own(t) !== t).map((t) => ({ from: t, to: own(t) }));
+      const pages = [...new Set(titles.map(own))].map((title) => ({ ns: 6, title, imageinfo: [{ url: fileUrl(title) }] }));
+      return { batchcomplete: true, query: { ...(normalized.length ? { normalized } : {}), pages } };
     }
     throw new Error(`unexpected wiki request: ${url}`);
   };

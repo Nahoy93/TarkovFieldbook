@@ -150,6 +150,7 @@ describe('trader levels and progress since patch 1.1', () => {
   });
 
   it('checks previous quests that only the wiki names where it can', () => {
+    const story = 'Tell Mechanic about the icebreaker in the Boreas story chapter.';
     const tasks = [
       makeTask('a'),
       makeTask('b'),
@@ -157,12 +158,17 @@ describe('trader levels and progress since patch 1.1', () => {
       makeTask('either-unknown', { notes: [{ kind: 'previousAny', text: 'A, Gone', quests: ['A', 'Gone'], taskIds: ['a'] }] }),
       makeTask('after-unknown', { notes: [{ kind: 'previous', text: 'Gone' }] }),
       makeTask('edition', { notes: [{ kind: 'edition', text: 'Edge of Darkness' }] }),
+      makeTask('story', { notes: [{ kind: 'text', text: story }] }),
+      makeTask('story-locked', { minLevel: 20, notes: [{ kind: 'text', text: story }] }),
     ];
     let states = computeTaskStates(tasks, progress());
     expect(states.get('either')).toEqual({ status: 'locked', reasons: [{ kind: 'anyTask', taskIds: ['a', 'b'] }] });
     expect(states.get('either-unknown')).toEqual({ status: 'maybe', reasons: [{ kind: 'note', text: 'A, Gone' }] });
     expect(states.get('after-unknown')).toEqual({ status: 'maybe', reasons: [{ kind: 'note', text: 'Gone' }] });
+    // Players know their edition; a condition the wiki words as text cannot be checked.
     expect(states.get('edition')?.status).toBe('available');
+    expect(states.get('story')).toEqual({ status: 'maybe', reasons: [{ kind: 'note', text: story }] });
+    expect(states.get('story-locked')).toEqual({ status: 'locked', reasons: [{ kind: 'level', level: 20 }] });
 
     states = computeTaskStates(tasks, progress({ tasks: { b: 'done' } }));
     expect(states.get('either')?.status).toBe('available');
