@@ -195,6 +195,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Hideout', level: 2 });
     expect(within(cardOf('Workbench')).getByRole('rowheader').textContent).toBe('Byggtid');
     expect(cells(cardOf('Workbench'))).toEqual(['6 h', '5 h']);
+    expect(within(cardOf('Workbench')).queryByText('Listorna visar bara det som skiljer.')).toBeNull();
     cleanup();
 
     window.location.hash = '#/map';
@@ -202,6 +203,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Kartor', level: 2 });
     expect(within(cardOf('Woods')).getByRole('rowheader').textContent).toBe('PMC-uttag');
     expect(cells(cardOf('Woods'))).toEqual(['Bridge V-Ex', '–']);
+    expect(within(cardOf('Woods')).getByText('Listorna visar bara det som skiljer.')).toBeTruthy();
     expect(within(cardOf('Customs')).queryByText(/Wikin säger annat/)).toBeNull();
     cleanup();
 

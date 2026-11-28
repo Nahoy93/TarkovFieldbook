@@ -119,7 +119,7 @@ export function HideoutView({ data, lookups }: { data: GameData; lookups: Lookup
                         {t('hideout.build', { level: level.level })}
                       </button>
                     </div>
-                    <WikiDiffs diffs={diffsOf(station.id, level.level)} hint={t('wiki.listHint')} />
+                    <WikiDiffs diffs={diffsOf(station.id, level.level)} partLists />
                   </>
                 )}
               </article>

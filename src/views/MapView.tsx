@@ -60,7 +60,7 @@ export function MapView({ data }: { data: GameData }) {
               </dl>
               <SeasonalNotes notes={map.notes} />
               <p className="mute">{t('map.quests', { count: quests })}</p>
-              <WikiDiffs diffs={data.wiki?.maps.find((m) => m.mapId === map.id)?.diffs} hint={t('wiki.listHint')} />
+              <WikiDiffs diffs={data.wiki?.maps.find((m) => m.mapId === map.id)?.diffs} partLists />
             </article>
           );
         })}

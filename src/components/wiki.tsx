@@ -24,9 +24,14 @@ const FIELDS = [
 ] as const;
 type Field = (typeof FIELDS)[number];
 const isField = (field: string): field is Field => (FIELDS as readonly string[]).includes(field);
+/** Map and hideout fields whose values are what only one source lists. */
+const ONLY_LISTS = new Set(['extractsPmc', 'extractsScav', 'bosses', 'transits', 'items', 'stations', 'traders', 'skills']);
 
-/** Where the wiki and tarkov.dev disagree, folded away under one line. */
-export function WikiDiffs({ diffs, hint }: { diffs: WikiDiff[] | undefined; hint?: string }) {
+/**
+ * Where the wiki and tarkov.dev disagree, folded away under one line. `partLists`: the map and hideout
+ * comparisons, whose lists show only what differs.
+ */
+export function WikiDiffs({ diffs, partLists }: { diffs: WikiDiff[] | undefined; partLists?: boolean }) {
   const { t } = useTranslation();
   if (!diffs?.length) return null;
   const value = (diff: WikiDiff, text: string) => {
@@ -56,7 +61,7 @@ export function WikiDiffs({ diffs, hint }: { diffs: WikiDiff[] | undefined; hint
           ))}
         </tbody>
       </table>
-      {hint && <p className="mute">{hint}</p>}
+      {partLists && diffs.some((diff) => ONLY_LISTS.has(diff.field)) && <p className="mute">{t('wiki.listHint')}</p>}
     </details>
   );
 }
