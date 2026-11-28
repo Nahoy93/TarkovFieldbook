@@ -39,9 +39,9 @@ npm run dev
 
 ## Game data
 
-`scripts/fetch-data.ts` queries the [tarkov.dev](https://tarkov.dev) GraphQL API and writes normalized snapshots to `public/data/pvp.json` and `public/data/pve.json`. The app only reads these files, never the API directly, so it loads fast and works the same for everyone.
+`scripts/fetch-data.ts` reads the static JSON files that [tarkov.dev](https://tarkov.dev) publishes at `json.tarkov.dev` (`regular/` for PvP, `pve/` for PvE) and writes normalized snapshots to `public/data/pvp.json` and `public/data/pve.json`. The app only reads these files, never tarkov.dev directly, so it loads fast and works the same for everyone. (tarkov.dev's GraphQL API has been unavailable since mid-2026; its own site uses the JSON files too.)
 
-Each list (tasks, traders, hideout stations, maps) is fetched in parts: one required part with fields that must exist, and optional parts for the rest (rewards, keys, objective zones, extracts and so on). If the API schema changes and an optional part stops working, the snapshot is still written and the failure is recorded in `meta.parts`, which the Settings page shows. `TARKOV_API_URL` can point the script at another endpoint.
+Each dataset (tasks, traders, hideout, maps, items) is a document whose records point to each other by id and hold translation keys instead of texts, plus an English language file. The script applies the texts (`scripts/data/translate.ts`), resolves the ids (`scripts/data/json-api.ts`) and normalizes the result (`scripts/data/normalize.ts`). Items are optional: without them the snapshot is still written, with item ids as names. What happened to each dataset, and any ids or texts that could not be resolved, is recorded in `meta.parts`, which the Settings page shows. If the file layout changes so that records are no longer found, the script fails with a summary of the field names it saw. `TARKOV_JSON_URL` can point the script at a mirror.
 
 tarkov.dev has no Swedish game texts, so quest names, item names and objectives are in English. Everything in the interface is translated.
 
@@ -58,7 +58,7 @@ All progress is stored in the browser's `localStorage`, separately for PvP and P
 ## Project layout
 
 ```
-scripts/            data snapshot script (tarkov.dev queries, normalization) and its tests
+scripts/            data snapshot script (json.tarkov.dev reading, translation, normalization) and its tests
 fixtures/raw/       sample data in the raw tarkov.dev format
 src/data/           data types and loading
 src/domain/         quest, hideout and item logic, with tests

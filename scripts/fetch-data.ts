@@ -12,11 +12,20 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { GameData, GameMode } from '../src/data/types.ts';
-import { QueryError, request } from './data/graphql.ts';
 import { fixtureData } from './data/fixtures.ts';
-import { mergeEntities } from './data/merge.ts';
-import { normalizeGameData, type RawData } from './data/normalize.ts';
-import { DATA_LANG, PARTS, buildQuery, type Root } from './data/queries.ts';
+import { HttpError, getJson } from './data/http.ts';
+import {
+  DATASETS,
+  DATA_LANG,
+  JSON_BASE,
+  REQUIRED,
+  adaptJsonApi,
+  datasetUrl,
+  describeLayout,
+  type Dataset,
+} from './data/json-api.ts';
+import { normalizeGameData } from './data/normalize.ts';
+import { dictionaryOf, translateDocument } from './data/translate.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'public', 'data');
@@ -24,49 +33,120 @@ const MODES: GameMode[] = ['pvp', 'pve'];
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-type Send = (query: string) => Promise<{ data: Record<string, unknown>; warnings: string[] }>;
+export type Get = (url: string) => Promise<unknown>;
 
-/** TARKOV_API_URL can point the script at another GraphQL endpoint, for example a mirror. */
-const send: Send = (query) => request<Record<string, unknown>>(query, { endpoint: process.env.TARKOV_API_URL || undefined });
+export interface FetchOptions {
+  get?: Get;
+  /** json.tarkov.dev, or a mirror (TARKOV_JSON_URL). */
+  base?: string;
+  log?: (line: string) => void;
+  /** Also log the field layout of each file (on by default in CI), to check the adapter against live data. */
+  layout?: boolean;
+}
 
-export async function fetchLive(mode: GameMode, query: Send = send): Promise<GameData> {
-  const raw: Record<Root, unknown[]> = { tasks: [], traders: [], hideoutStations: [], maps: [] };
-  const parts: Record<string, string> = {};
+const jsonBase = () => (process.env.TARKOV_JSON_URL || JSON_BASE).replace(/\/+$/, '');
 
-  for (const part of PARTS) {
-    let failure = '';
-    let ok = false;
-    for (const fields of part.fields) {
-      try {
-        const { data, warnings } = await query(buildQuery(part, fields, mode));
-        const rows = data[part.root];
-        if (!Array.isArray(rows)) throw new QueryError(`"${part.root}" missing in response`);
-        raw[part.root] = part.optional ? mergeEntities(raw[part.root], rows) : rows;
-        parts[part.name] = warnings.length ? `ok, with API warnings: ${warnings.slice(0, 3).join('; ')}` : 'ok';
-        ok = true;
-        break;
-      } catch (error) {
-        failure = errorText(error);
-        // Only a rejected query is worth retrying with the alternative field set.
-        if (!(error instanceof QueryError)) break;
-      }
-    }
-    if (!ok) {
-      if (!part.optional) throw new Error(`required query "${part.name}" failed: ${failure}`);
-      parts[part.name] = `failed: ${failure}`;
-      console.warn(`  ! ${mode}: optional part "${part.name}" skipped (${failure})`);
+/** Returns the first address that exists. Static hosts differ on extensions, so each is also tried with .json. */
+async function getFirst(get: Get, urls: string[]): Promise<unknown> {
+  let notFound: unknown;
+  for (const url of urls.flatMap((u) => [u, `${u}.json`])) {
+    try {
+      return await get(url);
+    } catch (error) {
+      if (!(error instanceof HttpError && error.status === 404)) throw error;
+      notFound ??= error;
     }
   }
+  throw notFound;
+}
 
-  const data = normalizeGameData(raw as RawData, {
+/** A translation key left in a text field ("<id>" or "<id> Name"), i.e. a text that was not translated. */
+const KEY_LIKE = /^[0-9a-f]{24}(?:\s+\w+)?$/i;
+const TEXT_FIELDS = new Set(['name', 'shortName', 'description']);
+
+export function untranslatedTexts(value: unknown): number {
+  let count = 0;
+  const walk = (node: unknown) => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (typeof node === 'object' && node !== null) {
+      for (const [key, child] of Object.entries(node)) {
+        if (typeof child === 'string') {
+          if (TEXT_FIELDS.has(key) && KEY_LIKE.test(child)) count += 1;
+        } else walk(child);
+      }
+    }
+  };
+  walk(value);
+  return count;
+}
+
+const summary = (counts: Record<string, number>) =>
+  Object.entries(counts)
+    .map(([kind, n]) => `${kind} ${n}`)
+    .join(', ');
+
+export async function fetchLive(mode: GameMode, options: FetchOptions = {}): Promise<GameData> {
+  const { get = getJson, base = jsonBase(), log = console.log, layout = Boolean(process.env.CI) } = options;
+  const docs: Partial<Record<Dataset, unknown>> = {};
+  const parts: Record<string, string> = {};
+
+  for (const dataset of DATASETS) {
+    let doc: unknown;
+    try {
+      doc = await getFirst(get, [datasetUrl(base, mode, dataset)]);
+    } catch (error) {
+      if (REQUIRED.includes(dataset)) throw new Error(`could not read "${dataset}": ${errorText(error)}`);
+      parts[dataset] = `failed: ${errorText(error)}`;
+      log(`  ! ${dataset}: skipped (${errorText(error)}); item names will be missing`);
+      continue;
+    }
+    // Texts may also be part of the document itself, so a missing language file is not an error here;
+    // the checks below catch texts that stay untranslated.
+    let status: string;
+    try {
+      const lang = await getFirst(get, [datasetUrl(base, mode, dataset, DATA_LANG), `${base}/${dataset}_${DATA_LANG}`]);
+      const { applied, unsupported } = translateDocument(doc, dictionaryOf(lang));
+      status = unsupported.length
+        ? `ok, ${applied} texts; unread translation paths: ${unsupported.slice(0, 3).join(' ')}`
+        : `ok, ${applied} texts`;
+    } catch (error) {
+      status = `ok, no language file (${errorText(error)})`;
+    }
+    docs[dataset] = doc;
+    parts[dataset] = status;
+    log(`  ${dataset}: ${status}`);
+    if (layout) log(`    layout: ${describeLayout(doc)}`);
+  }
+
+  const { raw, found, unresolved } = adaptJsonApi(docs);
+  const data = normalizeGameData(raw, {
     mode,
     source: 'tarkov.dev',
     lang: DATA_LANG,
     fetchedAt: new Date().toISOString(),
     parts,
   });
+
+  const layouts = () =>
+    Object.entries(docs)
+      .map(([name, doc]) => `\n  ${name}: ${describeLayout(doc)}`)
+      .join('');
   const empty = Object.entries(data.meta.counts).filter(([, count]) => count === 0);
-  if (empty.length) throw new Error(`tarkov.dev returned no ${empty.map(([name]) => name).join(', ')}`);
+  if (empty.length) {
+    throw new Error(`no ${empty.map(([name]) => name).join(', ')} found (records: ${summary(found)}). Layout:${layouts()}`);
+  }
+  const keyNames = data.tasks.filter((t) => KEY_LIKE.test(t.name)).length;
+  if (keyNames > data.tasks.length / 2) {
+    throw new Error(`task names were not translated (${keyNames} of ${data.tasks.length}). Layout:${layouts()}`);
+  }
+
+  const missing = Object.values(unresolved).reduce((sum, n) => sum + n, 0);
+  const untranslated = untranslatedTexts(data);
+  parts.references = missing ? `ok, unresolved ids: ${summary(unresolved)}` : 'ok';
+  parts.texts = untranslated ? `ok, ${untranslated} untranslated` : 'ok';
+  log(`  records: ${summary(found)}`);
+  if (missing) log(`  ! unresolved ids: ${summary(unresolved)}`);
+  if (untranslated) log(`  ! ${untranslated} texts still look like translation keys`);
   return data;
 }
 
@@ -98,7 +178,7 @@ async function main() {
       data = fixtureData(mode);
     } else {
       try {
-        console.log(`Fetching ${mode} data from tarkov.dev…`);
+        console.log(`Fetching ${mode} data from ${jsonBase()}…`);
         data = await fetchLive(mode);
       } catch (error) {
         if (!values['fallback-fixtures']) throw error;

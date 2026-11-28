@@ -1,0 +1,59 @@
+/** The server answered with an error status that retrying will not fix (for example 404). */
+export class HttpError extends Error {
+  readonly name = 'HttpError';
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export interface GetOptions {
+  retries?: number;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Shortened text for error messages, so a failing run shows what the server answered. */
+export const snippet = (text: string, max = 200) => {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+};
+
+/**
+ * Fetches and parses a JSON document. Network errors, 429, 5xx and cut-off bodies are retried
+ * (3 s, 9 s, 27 s apart); other error statuses fail at once with HttpError.
+ */
+export async function getJson(url: string, options: GetOptions = {}): Promise<unknown> {
+  const { retries = 3, timeoutMs = 120_000, fetchImpl = fetch, sleep = wait } = options;
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (attempt > 0) await sleep(1000 * 3 ** attempt);
+    let response: Response;
+    let text: string;
+    try {
+      response = await fetchImpl(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+      text = await response.text();
+    } catch (error) {
+      lastError = new Error(`${url}: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+
+    if (response.status === 429 || response.status >= 500) {
+      lastError = new Error(`HTTP ${response.status} for ${url}: ${snippet(text)}`);
+      continue;
+    }
+    if (!response.ok) throw new HttpError(response.status, `HTTP ${response.status} for ${url}: ${snippet(text)}`);
+
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      lastError = new Error(`${url} did not return JSON (${text.length} bytes): ${snippet(text)}`);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}

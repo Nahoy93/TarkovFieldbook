@@ -20,23 +20,23 @@ import type {
  * Everything from the API is treated as possibly missing or null.
  */
 
-type Maybe<T> = T | null | undefined;
+export type Maybe<T> = T | null | undefined;
 type List<T> = Maybe<Maybe<T>[]>;
 
-interface RawRef {
+export interface RawRef {
   id?: Maybe<string>;
   name?: Maybe<string>;
 }
-interface RawItem extends RawRef {
+export interface RawItem extends RawRef {
   shortName?: Maybe<string>;
   iconLink?: Maybe<string>;
 }
-interface RawPos {
+export interface RawPos {
   x?: Maybe<number>;
   y?: Maybe<number>;
   z?: Maybe<number>;
 }
-interface RawZone {
+export interface RawZone {
   id?: Maybe<string>;
   map?: Maybe<RawRef>;
   position?: Maybe<RawPos>;
@@ -44,7 +44,7 @@ interface RawZone {
   top?: Maybe<number>;
   bottom?: Maybe<number>;
 }
-interface RawObjective {
+export interface RawObjective {
   id?: Maybe<string>;
   type?: Maybe<string>;
   description?: Maybe<string>;
@@ -59,7 +59,7 @@ interface RawObjective {
   zones?: List<RawZone>;
   possibleLocations?: List<{ map?: Maybe<RawRef>; positions?: List<RawPos> }>;
 }
-interface RawTask {
+export interface RawTask {
   id?: Maybe<string>;
   name?: Maybe<string>;
   normalizedName?: Maybe<string>;
@@ -89,7 +89,7 @@ interface RawTask {
     traderUnlock?: List<RawRef>;
   }>;
 }
-interface RawTrader extends RawRef {
+export interface RawTrader extends RawRef {
   normalizedName?: Maybe<string>;
   imageLink?: Maybe<string>;
   levels?: List<{
@@ -99,7 +99,7 @@ interface RawTrader extends RawRef {
     requiredCommerce?: Maybe<number>;
   }>;
 }
-interface RawStation extends RawRef {
+export interface RawStation extends RawRef {
   normalizedName?: Maybe<string>;
   imageLink?: Maybe<string>;
   levels?: List<{
@@ -115,7 +115,7 @@ interface RawStation extends RawRef {
     traderRequirements?: List<{ trader?: Maybe<RawRef>; value?: Maybe<number>; level?: Maybe<number> }>;
   }>;
 }
-interface RawMap extends RawRef {
+export interface RawMap extends RawRef {
   normalizedName?: Maybe<string>;
   description?: Maybe<string>;
   wiki?: Maybe<string>;

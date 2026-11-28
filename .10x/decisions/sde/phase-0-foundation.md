@@ -2,7 +2,7 @@
 
 ## What was built
 
-- **Data snapshot** (`scripts/fetch-data.ts`, `scripts/data/*`): tarkov.dev GraphQL fetched per root in parts (`queries.ts`). Required parts must succeed; optional parts may fail and are recorded in `meta.parts`. A part can list alternative field sets (e.g. `items` vs legacy `item`). Parts are deep-merged by `id`, hideout `level`, or `item.id` (`merge.ts`) and normalized to `src/data/types.ts` (`normalize.ts`). Flags: `--fixtures`, `--if-missing`, `--fallback-fixtures`, `--mode`. `TARKOV_API_URL` overrides the endpoint.
+- **Data snapshot** (`scripts/fetch-data.ts`, `scripts/data/*`): reads the static files at `json.tarkov.dev/{regular|pve}/{traders,items,maps,hideout,tasks}` plus each `_en` language file (`http.ts`: GET with retries on network errors, 429, 5xx and cut-off bodies; a 404 is retried once with `.json`). `translate.ts` applies the document's JSONPath `translations` list and then translates any remaining "<id> Field" key it finds. `json-api.ts` finds the records (lists or objects keyed by id, under `data.<name>` or `data` itself), resolves id references under alternative key names (`trader`/`trader_id`, `map`/`location_id`, `keys`/`key_ids`, ...) and rebuilds the nested shape `normalize.ts` reads. Items are optional; the four other datasets are required. `meta.parts` records each dataset, unresolved ids (`references`) and texts that still look like keys (`texts`). The run fails if a collection comes out empty (with the field names it saw) or most task names are untranslated. Flags: `--fixtures`, `--if-missing`, `--fallback-fixtures`, `--mode`. `TARKOV_JSON_URL` overrides the host.
 - **Fixtures** (`fixtures/raw/*.json`): 14 sample tasks (chains, level locks, faction variants, keys, zones, marker items, trader unlock), 7 traders, 4 stations, 3 maps. Sample data only; the UI shows a banner when `meta.source === 'fixtures'`.
 - **Quest logic** (`src/domain/quests.ts`): status per task (done, failed, available, locked) with lock reasons. Requirement statuses: complete, failed, active (active = prerequisite available or done, since starting a quest is not tracked). Unknown prerequisites are ignored; cycles are guarded. `marksWithPrerequisites` marks a quest and its whole chain.
 - **Hideout and items** (`hideout.ts`, `items.ts`): next-level and all-remaining needs, found-in-raid kept as separate rows (`<id>:fir`), "any of" objectives grouped (`any:<ids>`), quest hand-overs counted once (giveItem/plantItem/mark, not findItem), currency excluded from totals.
@@ -18,6 +18,7 @@
 
 ## Tech debt and risks
 
-- Optional query fields are educated guesses against the tarkov.dev schema; the first live run (deploy workflow) will show which parts fail in `meta.parts`.
+- The json.tarkov.dev layout is not formally documented and cannot be reached from the development sandbox; the adapter reads field names defensively and is tested against the sample data rewritten into that layout (`json-api.testing.ts`). The deploy log and `meta.parts` show what the live files gave.
+- The GraphQL path (`queries.ts`, `graphql.ts`, `merge.ts`) was removed when tarkov.dev's API went down in mid-2026.
 - The snapshot is one JSON per mode; if it grows large, split tasks and maps.
 - Item icons load from tarkov.dev's image host at runtime.
