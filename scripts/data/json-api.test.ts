@@ -126,7 +126,7 @@ describe('adaptJsonApi with the live field shapes', () => {
 });
 
 describe('describeLayout', () => {
-  it('lists field names per section, two levels deep', () => {
+  it('lists field names per section, with how many records set each', () => {
     const doc = {
       data: {
         tasks: [
@@ -139,13 +139,13 @@ describe('describeLayout', () => {
       translations: [],
     };
     expect(describeLayout(doc)).toBe(
-      'top: data, translations; data.tasks: 2 listed (id name objectives[id items[id] zones[map outline[x]]] rewards{xp}); data.questItems: object (); data.count: number',
+      'top: data, translations; data.tasks: 2 listed (id name:1 objectives[id:1 items:1[id] zones:1[map outline[x]]] rewards:1{xp}); data.questItems: object (); data.count: number',
     );
   });
 
   it('reads a data section of named records as one keyed collection', () => {
     const data = { a: { name: 'A', levels: [] }, b: { name: 'B', image: 'x' } };
-    expect(describeLayout({ data })).toBe('top: data; data: 2 keyed (name levels image)');
+    expect(describeLayout({ data })).toBe('top: data; data: 2 keyed (name levels:0 image:1)');
     expect(describeLayout([1, 2])).toBe('2 listed');
   });
 });

@@ -332,16 +332,24 @@ export function adaptJsonApi(docs: Partial<Record<Dataset, unknown>>, mode?: Gam
   };
 }
 
+/** Whether a field holds something: not null, false, 0, an empty text, an empty list or an empty object. */
+const isSet = (value: unknown) =>
+  !(value === undefined || value === null || value === false || value === 0 || value === '') &&
+  !(Array.isArray(value) && value.length === 0) &&
+  !(isObject(value) && Object.keys(value).length === 0);
+
 /**
  * Field names used by any of the records, three levels deep: `objectives[id type items zones[...]]`
- * for lists of records, `finishRewards{items}` for single records.
+ * for lists of records, `finishRewards{items}` for single records. A field that only some records
+ * set gets the number of records that do: `kappaRequired:13`.
  */
 function fields(rows: Obj[], depth = 3): string {
-  const children = new Map<string, { values: unknown[]; listed: boolean }>();
+  const children = new Map<string, { values: unknown[]; listed: boolean; set: number }>();
   for (const row of rows) {
     for (const [key, value] of Object.entries(row)) {
       let entry = children.get(key);
-      if (!entry) children.set(key, (entry = { values: [], listed: false }));
+      if (!entry) children.set(key, (entry = { values: [], listed: false, set: 0 }));
+      if (isSet(value)) entry.set += 1;
       if (Array.isArray(value)) {
         entry.listed = true;
         for (const v of value) entry.values.push(v);
@@ -350,11 +358,12 @@ function fields(rows: Obj[], depth = 3): string {
   }
   return [...children]
     .slice(0, 40)
-    .map(([key, { values, listed }]) => {
+    .map(([key, { values, listed, set }]) => {
+      const name = set < rows.length ? `${key}:${set}` : key;
       const objects = values.filter(isObject);
-      if (depth === 0 || objects.length === 0) return key;
+      if (depth === 0 || objects.length === 0) return name;
       const inner = fields(objects, depth - 1);
-      return listed ? `${key}[${inner}]` : `${key}{${inner}}`;
+      return listed ? `${name}[${inner}]` : `${name}{${inner}}`;
     })
     .join(' ');
 }
