@@ -220,7 +220,7 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
       const money = /^([\d,]+)\s+(Roubles|Dollars|Euros)\b/i.exec(plain);
       const skill = /^\+?(\d+)\s+(.+?)\s+skill levels?$/i.exec(plain.replace(/\s+skill(?=\s+skill)/i, ''));
       const offer = /^unlocks? (?:the )?purchase of\s+\[\[([^\]|]+)(?:\|([^\]]*))?\]\].*?\bat\s+\[\[([^\]|#]+)[^\]]*\]\]\s*(?:LL|loyalty level)\s*(\d+)/i.exec(line.trim());
-      const unlockTrader = /^unlocks?\s+(?:the\s+)?(?:trader\s+)?\[\[([^\]|#]+)[^\]]*\]\]\s*$/i.exec(line.trim());
+      const unlockTrader = /^unlocks?\s+(?:the\s+)?(?:trader\s+)?\[\[([^\]|#]+)[^\]]*\]\](?:\s+as\s+(?:an?\s+)?trader)?\s*$/i.exec(line.trim());
       const goods = /^(\d[\d,]*)\s*(?:×|x)?\s*\[\[([^\]|#]+)(?:\|([^\]]*))?\]\]/i.exec(line.trim());
       const rewardTrader = rep ? traderId(rep[1]) : undefined;
       if (xp) out.xp += Number(xp[1].replace(/,/g, ''));
@@ -317,7 +317,8 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
     } else {
       for (const p of page.previous) {
         const prev = known(p);
-        if (prev) requires.push({ taskId: prev, status: [quest.previousStatus[titleKey(p)] ?? 'complete'] });
+        const delay = quest.previousDelay[titleKey(p)];
+        if (prev) requires.push({ taskId: prev, status: [quest.previousStatus[titleKey(p)] ?? 'complete'], ...(delay ? { delay } : {}) });
         else if (!removed(p)) notes.push({ kind: 'previous', text: questName(p) });
       }
     }
@@ -369,6 +370,66 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
   }
   // Every other current quest: not of the past, not of an event.
   for (const quest of wiki.quests.values()) if (!quest.event && !quest.seasonal) addQuest(quest);
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+
+  // Choices: quests whose "{{Multiple choice}}" notes name each other. Doing one fails the others.
+  const choices = new Map([...wiki.quests.values()].map((q) => [title(q.title), new Set(q.choices.map(title))]));
+  for (const [key, others] of choices) {
+    const id = byTitle.get(key);
+    if (!id) continue;
+    const exclusive = [...others].filter((o) => choices.get(o)?.has(key)).map((o) => byTitle.get(o)).filter((o): o is string => !!o && o !== id);
+    if (exclusive.length) (byId.get(id) as Task).exclusive = [...new Set(exclusive)];
+  }
+
+  // Traders that a quest opens ("To get access to Jaeger you need to complete the quest
+  // [[Introduction]]", or a reward "Unlocks [[Jaeger]] as trader"): their quests wait for it.
+  const opens = new Map<string, { taskId: string; status: 'complete' | 'active' }>();
+  for (const page of wiki.traders) {
+    const taskId = page.unlock && byTitle.get(title(page.unlock.quest));
+    // Only traders that give quests; looking a trader up by its page would add it to the list.
+    const trader = traderByKey.get(looseKey(page.title))?.id;
+    if (taskId && trader && page.unlock) opens.set(trader, { taskId, status: page.unlock.status });
+  }
+  for (const task of tasks) for (const tr of task.rewards.traders) if (!opens.has(tr.id)) opens.set(tr.id, { taskId: task.id, status: 'complete' });
+  // What a quest needs first: quests that must be done, and quests that must at least be accepted.
+  // A quest's own requirements are worked out before it, so a trader's later quests get the opening
+  // quest through the earlier ones, and only the first ones name it.
+  type Needed = { done: Set<string>; started: Set<string> };
+  const neededBy = new Map<string, Needed>();
+  const needed = (task: Task): Needed => {
+    const known = neededBy.get(task.id);
+    if (known) return known;
+    const result: Needed = { done: new Set(), started: new Set() };
+    neededBy.set(task.id, result); // a requirement cycle stops here
+    const add = (other: Task, done: boolean) => {
+      const its = needed(other);
+      for (const id of its.done) result.done.add(id);
+      for (const id of its.started) result.started.add(id);
+      result.started.add(other.id);
+      if (done) result.done.add(other.id);
+    };
+    for (const req of task.requires) {
+      const other = byId.get(req.taskId);
+      if (other) add(other, req.status.every((s) => s === 'complete'));
+    }
+    // One of several quests done: what each of them is or needs.
+    const any = task.notes?.find((n) => n.kind === 'previousAny' && n.taskIds?.length && n.taskIds.length === n.quests?.length);
+    const alternatives = (any?.taskIds ?? []).map((id) => byId.get(id)).filter((t): t is Task => !!t);
+    if (alternatives.length && alternatives.length === any?.taskIds?.length) {
+      const each = alternatives.map((alt) => ({ done: new Set([...needed(alt).done, alt.id]), started: new Set([...needed(alt).started, alt.id]) }));
+      for (const id of each[0].done) if (each.every((n) => n.done.has(id))) result.done.add(id);
+      for (const id of each[0].started) if (each.every((n) => n.started.has(id))) result.started.add(id);
+    }
+    const open = opens.get(task.traderId);
+    const opener = open && byId.get(open.taskId);
+    if (!open || !opener || opener === task || needed(opener).started.has(task.id)) return result;
+    if (!(open.status === 'complete' ? result.done : result.started).has(opener.id)) {
+      task.requires.push({ taskId: opener.id, status: [open.status] });
+      add(opener, open.status === 'complete');
+    }
+    return result;
+  };
+  for (const task of tasks) needed(task);
 
   // Kappa: the Collector and every quest it needs first, per the wiki. Of either-or quests none
   // is needed in particular.

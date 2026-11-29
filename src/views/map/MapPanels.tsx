@@ -17,15 +17,17 @@ export function GlyphIcon({ glyph, color, size = 20 }: { glyph: Glyph; color: st
   );
 }
 
-/** The active quests on the map; choosing one shows its pins and pictures. */
+/** The active quests on the map, then those that may be open; choosing one shows its pins and pictures. */
 export function QuestList({
   quests,
+  maybeQuests = [],
   mapName,
   selection,
   onSelect,
   lookups,
 }: {
   quests: QuestOnMap[];
+  maybeQuests?: QuestOnMap[];
   mapName: string;
   selection: MapSelection | null;
   onSelect: (selection: MapSelection) => void;
@@ -33,49 +35,56 @@ export function QuestList({
 }) {
   const { t } = useTranslation();
   const chosen = selection?.type === 'quest' ? selection.taskId : null;
+  const list = (items: QuestOnMap[]) => (
+    <ul>
+      {items.map(({ task, pins, pictures }) => {
+        const trader = lookups.traders.get(task.traderId);
+        return (
+          <li key={task.id}>
+            <button
+              type="button"
+              className={chosen === task.id ? 'mqb on' : 'mqb'}
+              aria-pressed={chosen === task.id}
+              onClick={() => onSelect({ type: 'quest', taskId: task.id, fly: true })}
+            >
+              <span className="av" aria-hidden="true">
+                {trader?.image ? <img src={trader.image} alt="" loading="lazy" /> : (trader?.name ?? '?').slice(0, 2)}
+              </span>
+              <span className="mqn">
+                <b>{task.name}</b>
+                <span className="mute">{t('map.questMeta', { trader: trader?.name ?? task.traderId, level: task.minLevel })}</span>
+              </span>
+              <span className="mqc">
+                {pins.length > 0 && (
+                  <span title={t('map.pinCount', { count: pins.length })}>
+                    <GlyphIcon glyph="quest" color="var(--c-quest)" size={16} />
+                    {pins.length}
+                  </span>
+                )}
+                {pictures.length > 0 && (
+                  <span title={t('map.pictureCount', { count: pictures.length })}>
+                    <CameraIcon />
+                    {pictures.length}
+                  </span>
+                )}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <section className="mql" aria-labelledby="mql-h">
       <h3 id="mql-h">{t('map.activeQuests', { count: quests.length })}</h3>
-      {quests.length === 0 ? (
-        <p className="mute">{t('map.noActive', { map: mapName })}</p>
-      ) : (
-        <ul>
-          {quests.map(({ task, pins, pictures }) => {
-            const trader = lookups.traders.get(task.traderId);
-            return (
-              <li key={task.id}>
-                <button
-                  type="button"
-                  className={chosen === task.id ? 'mqb on' : 'mqb'}
-                  aria-pressed={chosen === task.id}
-                  onClick={() => onSelect({ type: 'quest', taskId: task.id, fly: true })}
-                >
-                  <span className="av" aria-hidden="true">
-                    {trader?.image ? <img src={trader.image} alt="" loading="lazy" /> : (trader?.name ?? '?').slice(0, 2)}
-                  </span>
-                  <span className="mqn">
-                    <b>{task.name}</b>
-                    <span className="mute">{t('map.questMeta', { trader: trader?.name ?? task.traderId, level: task.minLevel })}</span>
-                  </span>
-                  <span className="mqc">
-                    {pins.length > 0 && (
-                      <span title={t('map.pinCount', { count: pins.length })}>
-                        <GlyphIcon glyph="quest" color="var(--c-quest)" size={16} />
-                        {pins.length}
-                      </span>
-                    )}
-                    {pictures.length > 0 && (
-                      <span title={t('map.pictureCount', { count: pictures.length })}>
-                        <CameraIcon />
-                        {pictures.length}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {quests.length === 0 ? <p className="mute">{t('map.noActive', { map: mapName })}</p> : list(quests)}
+      {maybeQuests.length > 0 && (
+        <>
+          <h4 className="mqm" title={t('map.maybeTitle')}>
+            {t('map.maybeQuests', { count: maybeQuests.length })}
+          </h4>
+          {list(maybeQuests)}
+        </>
       )}
     </section>
   );

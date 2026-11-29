@@ -348,6 +348,16 @@ describe('parseTrader', () => {
     // Lightkeeper has no loyalty levels.
     expect(parseTrader(page('Lightkeeper', '{{Infobox character\n|image =LightkeeperInfobox.png\n}}')).levels).toEqual([{ level: 1 }]);
   });
+
+  it('reads the quest that opens a trader, and whether it must be done or only accepted', () => {
+    const jaeger = page('Jaeger', "{{Infobox character\n}}\n'''Note: To get access to Jaeger you need to complete the quest [[Introduction]] from [[Mechanic]].'''");
+    expect(parseTrader(jaeger).unlock).toEqual({ quest: 'Introduction', status: 'complete' });
+    const btr = page('BTR Driver', "{{Infobox character\n}}\n'''Note: To get access to the BTR Driver quests you need to accept the quest [[A Helping Hand]] from [[Mechanic]].'''");
+    expect(parseTrader(btr).unlock).toEqual({ quest: 'A Helping Hand', status: 'active' });
+    // Prapor opens in a story chapter, which is no quest.
+    const prapor = page('Prapor', '{{Infobox character\n}}\n* Prapor is initially locked, and can be unlocked upon progressing through the story chapter [[Tour]].');
+    expect(parseTrader(prapor).unlock).toBeUndefined();
+  });
 });
 
 describe('parseItem', () => {

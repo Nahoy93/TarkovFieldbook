@@ -44,6 +44,13 @@ export interface WikiQuest {
   previousStatus: Record<string, 'active' | 'failed'>;
   /** The previous quests are alternatives ("A or B or C"): one of them unlocks the quest, usually through a counter. */
   previousAny: boolean;
+  /** "[[Key Partner]] (+6hr)": how long after a previous quest the quest comes, in minutes, by title key. */
+  previousDelay: Record<string, Wait>;
+  /**
+   * The other quests a "{{Multiple choice}}" note names ("either spare Sanitar and complete this
+   * quest, or kill him and complete [[X]]"); a choice only where X's note names this quest too.
+   */
+  choices: string[];
   /** "{{Seasonal change|this quest cannot be obtained.}}" */
   seasonalUnavailable: boolean;
   /** Old pages still have "reqkappa"; current pages leave it out. */
@@ -60,6 +67,12 @@ export interface WikiQuest {
   rewards: string[];
   /** The guide's pictures: where to go and what to look for. */
   pictures: WikiPicture[];
+}
+
+/** A wait in minutes: `min`, or between `min` and `max`. */
+export interface Wait {
+  min: number;
+  max?: number;
 }
 
 /** A picture of a quest page's guide. Captions are the wiki's (English, plain text). */
@@ -156,6 +169,19 @@ function previousStatus(value = ''): Record<string, 'active' | 'failed'> {
   return status;
 }
 
+/** "[[X]] (+6hr)", "[[Y]] (+10-15min)": the wait after X or Y that lines of the infobox's previous quests give. */
+function previousDelay(value = ''): Record<string, Wait> {
+  const delay: Record<string, Wait> = {};
+  for (const line of value.split(/<br\s*\/?>|\n/i)) {
+    const wait = /\(\s*\+\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(h|hrs?|hours?|m|mins?|minutes?)\s*\)/i.exec(plainText(line));
+    if (!wait) continue;
+    const unit = /^h/i.test(wait[3]) ? 60 : 1;
+    const value: Wait = { min: Number(wait[1]) * unit, ...(wait[2] ? { max: Number(wait[2]) * unit } : {}) };
+    for (const title of wikiLinks(line)) delay[titleKey(title)] = value;
+  }
+  return delay;
+}
+
 /** The parameters of the quest infobox, or null for a page that is no quest page. */
 export const questInfobox = (text: string) => templateParams(text, 'Infobox quest');
 
@@ -186,6 +212,8 @@ export function parseQuest(page: WikiPage): WikiQuest {
     previous: wikiLinks(box.previous).filter((title) => !self(title)),
     previousStatus: previousStatus(box.previous),
     previousAny: /(?:^|>|\s)or(?:\s|<|$)/i.test(box.previous ?? ''),
+    previousDelay: previousDelay(box.previous),
+    choices: [...new Set(templateCalls(page.text, 'Multiple choice').flatMap((c) => wikiLinks(c['1'] ?? '')))].filter((t) => !self(t)),
     seasonalUnavailable: false,
     kappa: box.reqkappa === undefined || plainText(box.reqkappa) === '' ? undefined : /^yes/i.test(plainText(box.reqkappa)),
     notes: [],

@@ -288,6 +288,17 @@ describe('App', () => {
     expect(screen.queryByRole('region', { name: 'ZB-1011' })).toBeNull();
   });
 
+  it('lists the quests that may be open on a map below the active ones', async () => {
+    act(() => useStore.getState().setMode('seasonal'));
+    window.location.hash = '#/map/woods';
+    render(<App />);
+    // Keep Them in Line waits for a quest the season does not have, so it may be open.
+    const list = (await screen.findByRole('heading', { name: '0 aktiva quests här' })).closest('section') as HTMLElement;
+    expect(within(list).getByText('Inga aktiva quests på Woods just nu.')).toBeTruthy();
+    expect(within(list).getByRole('heading', { name: '1 kanske aktiv' })).toBeTruthy();
+    expect(within(list).getByRole('button', { name: /^Keep Them in Line/ })).toBeTruthy();
+  });
+
   it('names the wiki as the source of the data', async () => {
     window.location.hash = '#/settings';
     render(<App />);

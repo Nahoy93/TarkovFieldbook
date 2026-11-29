@@ -3,7 +3,7 @@ import { KeyIcon } from '../components/controls.tsx';
 import { SeasonalNotes } from '../components/wiki.tsx';
 import type { Lookups } from '../data/useGameData.ts';
 import type { GameEvent, ProgressRequirement, Task, TaskRequirement, TraderRequirement, WikiNote } from '../data/types.ts';
-import { checkable, previousNote, traderRequirementMet, type TaskMark, type TaskState } from '../domain/quests.ts';
+import { checkable, isChosenAway, previousNote, traderRequirementMet, type TaskMark, type TaskState } from '../domain/quests.ts';
 import type { Format } from '../format.ts';
 
 interface Props {
@@ -26,6 +26,13 @@ interface Props {
 const isCondition = (note: WikiNote) => note.kind !== 'seasonalChange';
 
 const STATUS_CLASS = { available: 'p-avail', maybe: 'p-maybe', locked: 'p-locked', done: 'p-done', failed: 'p-failed' } as const;
+
+/** "6 h", "10–15 min": a wait in minutes, in hours when it is whole hours. */
+const waitText = ({ min, max }: { min: number; max?: number }) => {
+  const hours = min % 60 === 0 && (max ?? min) % 60 === 0;
+  const n = (minutes: number) => (hours ? minutes / 60 : minutes);
+  return `${n(min)}${max === undefined ? '' : `–${n(max)}`} ${hours ? 'h' : 'min'}`;
+};
 
 export function QuestCard({ task, state, level, traderLevels, marks, events, tierDone, lookups, format, onMark, onMarkChain }: Props) {
   const { t } = useTranslation();
@@ -97,6 +104,7 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
 
   const r = task.rewards;
   const conditions = (task.notes ?? []).filter(isCondition);
+  const exclusive = task.exclusive ?? [];
   const hasRewards =
     r.xp > 0 || r.standing.length || r.items.length || r.offers.length || r.skills.length || r.traders.length || r.other?.length;
   const hasRequirements =
@@ -105,7 +113,8 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
     task.traderRequirements.length ||
     task.progress.length ||
     task.keys.length ||
-    conditions.length;
+    conditions.length ||
+    exclusive.length;
   const mapName = lookups.mapName(task.mapId);
 
   return (
@@ -160,9 +169,11 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
                 const statuses = req.status
                   .map((s) => (s === 'complete' || s === 'failed' || s === 'active' ? t(`quests.reqStatus.${s}`) : s))
                   .join(t('quests.or'));
+                const wait = req.delay && waitText(req.delay);
                 return (
-                  <span key={req.taskId} className={done ? 'chip ok' : 'chip no'}>
-                    {lookups.taskName(req.taskId)} ({statuses})
+                  <span key={req.taskId} className={done ? 'chip ok' : 'chip no'} title={wait ? t('quests.delayTitle', { time: wait }) : undefined}>
+                    {lookups.taskName(req.taskId)} ({statuses}
+                    {wait && `, +${wait}`})
                   </span>
                 );
               })}
@@ -182,6 +193,11 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
               )}
               {task.progress.map(progressRequirement)}
               {conditions.map(noteChip)}
+              {exclusive.length > 0 && (
+                <span className={!finished && isChosenAway(state) ? 'chip no' : 'chip'} title={t('quests.choiceTitle')}>
+                  {t('quests.choice', { quests: exclusive.map(lookups.taskName).join(t('quests.or')) })}
+                </span>
+              )}
               {task.keys.flatMap((group) =>
                 group.keys.map((key) => {
                   const map = lookups.mapName(group.mapId);

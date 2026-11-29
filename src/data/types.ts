@@ -38,6 +38,8 @@ export type RequirementStatus = string;
 export interface TaskRequirement {
   taskId: string;
   status: RequirementStatus[];
+  /** The quest comes this many minutes after the other one (wiki: "(+6hr)", "(+10-15min)"). Not checked. */
+  delay?: { min: number; max?: number };
 }
 
 export interface TraderRequirement {
@@ -130,6 +132,8 @@ export interface Task {
   rewards: Rewards;
   /** Loyalty tier on the wiki ("LL requirement"); completed quests of a tier count toward its counter. */
   tier?: number;
+  /** A choice in the game: once one of these quests is done, this one can no longer be done. */
+  exclusive?: string[];
   notes?: WikiNote[];
 }
 
