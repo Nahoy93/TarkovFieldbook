@@ -80,6 +80,18 @@ describe('questNeeds', () => {
     expect(questNeeds(tasks, states, 'remaining').find((n) => n.key === 'ms2000')?.count).toBe(2);
   });
 
+  it('leaves out a quest that a choice ruled out', () => {
+    const give = (id: string) => ({ id, type: 'giveItem' as const, description: '', optional: false, mapIds: [], items: [hose], count: 2 });
+    const choice = [
+      makeTask('big-customer', { exclusive: ['out-of-curiosity'], objectives: [give('b')] }),
+      makeTask('out-of-curiosity', { exclusive: ['big-customer'], objectives: [give('o')] }),
+    ];
+    const open = computeTaskStates(choice, { faction: 'usec', level: 1, tasks: {} });
+    expect(questNeeds(choice, open, 'remaining').find((n) => n.key === 'hose')?.count).toBe(4);
+    const chosen = computeTaskStates(choice, { faction: 'usec', level: 1, tasks: { 'big-customer': 'done' } });
+    expect(questNeeds(choice, chosen, 'remaining').find((n) => n.key === 'hose')).toBeUndefined();
+  });
+
   it('combines with hideout needs and totals what is still missing', () => {
     const all = combineNeeds(hideoutNeeds(stations, {}, 'next'), questNeeds(tasks, states, 'available'));
     const salewaNeed = all.find((n) => n.key === 'salewa:fir');

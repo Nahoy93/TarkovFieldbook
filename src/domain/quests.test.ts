@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   completedByTier,
   computeTaskStates,
+  isChosenAway,
   isForFaction,
   kappaProgress,
   marksWithPrerequisites,
@@ -77,6 +78,29 @@ describe('computeTaskStates', () => {
     ];
     expect(computeTaskStates(tasks, progress()).get('second')?.status).toBe('locked');
     expect(computeTaskStates(tasks, progress({ level: 10 })).get('second')?.status).toBe('available');
+  });
+
+  it('locks the other quests of a choice once one of them is done', () => {
+    // Spare Sanitar or kill him: the second quest needs the first accepted.
+    const tasks = [
+      makeTask('sadist', { exclusive: ['difficult-choice'] }),
+      makeTask('difficult-choice', { requires: [{ taskId: 'sadist', status: ['active'] }], exclusive: ['sadist'] }),
+    ];
+    let states = computeTaskStates(tasks, progress());
+    expect(states.get('sadist')?.status).toBe('available');
+    expect(states.get('difficult-choice')?.status).toBe('available');
+    expect(isChosenAway(states.get('sadist'))).toBe(false);
+
+    states = computeTaskStates(tasks, progress({ tasks: { sadist: 'done' } }));
+    expect(states.get('difficult-choice')).toEqual({ status: 'locked', reasons: [{ kind: 'chosen', taskIds: ['sadist'] }] });
+    expect(isChosenAway(states.get('difficult-choice'))).toBe(true);
+
+    states = computeTaskStates(tasks, progress({ tasks: { 'difficult-choice': 'done' } }));
+    expect(states.get('sadist')?.status).toBe('locked');
+    expect(states.get('difficult-choice')?.status).toBe('done');
+    // A failed quest of the choice rules nothing out.
+    expect(computeTaskStates(tasks, progress({ tasks: { sadist: 'failed' } })).get('difficult-choice')?.status).toBe('locked');
+    expect(isChosenAway(computeTaskStates(tasks, progress({ tasks: { sadist: 'failed' } })).get('difficult-choice'))).toBe(false);
   });
 
   it('ignores unknown prerequisites and survives requirement cycles', () => {

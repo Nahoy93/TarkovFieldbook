@@ -90,6 +90,8 @@ describe('parseQuest', () => {
       previous: ['Hold the Lead', 'Create a Distraction - Part 1'],
       previousStatus: {},
       previousAny: false,
+      previousDelay: {},
+      choices: [],
       seasonalUnavailable: false,
       kappa: false,
       faction: 'usec',
@@ -191,7 +193,23 @@ describe('parseQuest', () => {
     expect(delay).toMatchObject({
       previous: ['Hot Wheels', 'Natural Exchange', 'Hobby Club'],
       previousStatus: { 'hot wheels': 'failed', 'hobby club': 'active' },
+      // The quest comes 10 hours after Hobby Club.
+      previousDelay: { 'hobby club': { min: 600 } },
     });
+    expect(parseQuest(page('Clip Their Wings', '{{Infobox quest\n|previous =[[False Call]] (+10-15min)}}')).previousDelay).toEqual({
+      'false call': { min: 10, max: 15 },
+    });
+  });
+
+  it('reads the quests a choice note names, but not itself', () => {
+    const choice = parseQuest(
+      page(
+        'Big Customer',
+        '{{Multiple choice|Once the van is marked, you have the choice to complete the quest with either [[Prapor]] ([[Big Customer]]), [[Therapist]] ([[Out of Curiosity]]) or [[Skier]] ([[Chemical - Part 4]]).}}\n{{Infobox quest\n|given by =[[Prapor]]\n|previous =Accept [[Chemical - Part 4]]}}',
+      ),
+    );
+    // Traders and places are no quests; the build keeps the quests whose notes name each other.
+    expect(choice.choices).toEqual(['Prapor', 'Therapist', 'Out of Curiosity', 'Skier', 'Chemical - Part 4']);
   });
 
   it('only reads pages with the quest infobox', () => {

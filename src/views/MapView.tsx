@@ -31,6 +31,9 @@ export function MapView({ data, lookups }: { data: GameData; lookups: Lookups })
   const states = useMemo(() => computeTaskStates(tasks, profile), [tasks, profile]);
   const active = useMemo(() => tasks.filter((task) => states.get(task.id)?.status === 'available'), [tasks, states]);
   const byMap = useMemo(() => new Map(data.maps.map((m) => [m.id, questsOnMap(active, m.id, extra)])), [data.maps, active, extra]);
+  // Quests that may be open: they wait for something the app cannot check, such as a story chapter.
+  const maybe = useMemo(() => tasks.filter((task) => states.get(task.id)?.status === 'maybe'), [tasks, states]);
+  const maybeByMap = useMemo(() => new Map(data.maps.map((m) => [m.id, questsOnMap(maybe, m.id, extra)])), [data.maps, maybe, extra]);
   const plans = useMemo(() => new Map((extra?.plans ?? []).map((p) => [p.mapId, p])), [extra]);
   const map = data.maps.find((m) => m.id === chosen) ?? data.maps[0];
 
@@ -60,6 +63,7 @@ export function MapView({ data, lookups }: { data: GameData; lookups: Lookups })
           key={map.id}
           map={map}
           quests={byMap.get(map.id) ?? []}
+          maybeQuests={maybeByMap.get(map.id) ?? []}
           plan={plans.get(map.id)}
           mapData={mapData}
           lookups={lookups}
@@ -73,6 +77,7 @@ export function MapView({ data, lookups }: { data: GameData; lookups: Lookups })
 function MapPage({
   map,
   quests,
+  maybeQuests,
   plan,
   mapData,
   lookups,
@@ -80,6 +85,8 @@ function MapPage({
 }: {
   map: GameMap;
   quests: QuestOnMap[];
+  /** Quests that may be open; their pins show while one of them is chosen. */
+  maybeQuests: QuestOnMap[];
   plan?: MapPlan;
   mapData: ReturnType<typeof useMapData>;
   lookups: Lookups;
@@ -90,9 +97,13 @@ function MapPage({
   const [selection, setSelection] = useState<MapSelection | null>(null);
   const [full, setFull] = useState(false);
   const [picture, setPicture] = useState<QuestPicture | null>(null);
+  const chosenMaybe = selection?.type === 'quest' ? maybeQuests.find((q) => q.task.id === selection.taskId) : undefined;
   const pins = useMemo<PlacedPin[]>(
-    () => quests.flatMap((q) => q.pins.map((pin) => ({ taskId: q.task.id, name: q.task.name, pin, pictures: q.pictures.length > 0 }))),
-    [quests],
+    () =>
+      [...quests, ...(chosenMaybe ? [chosenMaybe] : [])].flatMap((q) =>
+        q.pins.map((pin) => ({ taskId: q.task.id, name: q.task.name, pin, pictures: q.pictures.length > 0 })),
+      ),
+    [quests, chosenMaybe],
   );
   const bring = bringList(quests, map.id);
   const toggle = (id: LayerId) =>
@@ -152,7 +163,7 @@ function MapPage({
             <Detail
               selection={selection}
               plan={plan}
-              quests={quests}
+              quests={[...quests, ...maybeQuests]}
               pins={pins}
               lookups={lookups}
               onSelect={select}
@@ -162,7 +173,7 @@ function MapPage({
           )}
         </div>
         <aside className="mside">
-          <QuestList quests={quests} mapName={map.name} selection={selection} onSelect={select} lookups={lookups} />
+          <QuestList quests={quests} maybeQuests={maybeQuests} mapName={map.name} selection={selection} onSelect={select} lookups={lookups} />
           {plan && <LayerList plan={plan} pins={pins.length} layers={layers} onToggle={toggle} />}
           <p className="mute mnote">{t('map.pinsNote')}</p>
         </aside>

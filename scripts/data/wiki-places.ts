@@ -304,6 +304,8 @@ export interface WikiTrader {
   title: string;
   image?: string;
   levels: { level: number; playerLevel?: number; reputation?: number; commerce?: number }[];
+  /** "To get access to Jaeger you need to complete the quest [[Introduction]]": the quest, and whether it must be done or only accepted. */
+  unlock?: { quest: string; status: 'complete' | 'active' };
 }
 
 const amount = (value = '') => {
@@ -348,7 +350,13 @@ export function parseTrader(page: WikiPage): WikiTrader {
   // Level 1 needs nothing; traders without loyalty levels (Lightkeeper) have only that one.
   levels.unshift({ level: 1 });
   const image = fileName(box.image ?? '');
-  return { title: page.title, ...(image ? { image } : {}), levels };
+  const unlock = /to get access to\b[^.\n]*?\byou need to (complete|accept) the quest\s*\[\[([^\]|#]+)/i.exec(page.text);
+  return {
+    title: page.title,
+    ...(image ? { image } : {}),
+    levels,
+    ...(unlock ? { unlock: { quest: unlock[2].trim(), status: /^accept/i.test(unlock[1]) ? ('active' as const) : ('complete' as const) } } : {}),
+  };
 }
 
 /** An item page: what the app needs of it. */

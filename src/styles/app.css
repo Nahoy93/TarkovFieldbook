@@ -543,6 +543,7 @@ h4 { margin: 0 0 6px; font-weight: 600; font-size: 15px; color: var(--mute); }
 .mql, .mly { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 10px 12px; }
 .mql h3, .mly h3 { margin: 0 0 6px; font-size: 18px; }
 .mql p { margin: 0; }
+.mql .mqm { margin: 10px 0 4px; font-size: 14px; color: var(--mute); cursor: help; }
 .mql ul, .mly ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .mql ul { max-height: 46vh; overflow: auto; margin-right: -6px; padding-right: 6px; }
 .mqb { width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }

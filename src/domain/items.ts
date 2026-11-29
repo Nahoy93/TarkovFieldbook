@@ -1,6 +1,6 @@
 import type { HideoutStation, ItemRef, Task } from '../data/types.ts';
 import { remainingLevels, type StationLevels } from './hideout.ts';
-import type { TaskState } from './quests.ts';
+import { isChosenAway, type TaskState } from './quests.ts';
 
 export type NeedSource =
   | { kind: 'hideout'; stationId: string; level: number; count: number }
@@ -65,12 +65,14 @@ export function hideoutNeeds(stations: HideoutStation[], levels: StationLevels, 
   return needs.list();
 }
 
-/** Items to hand over, plant or mark with, for quests that are not done or failed. */
+/** Items to hand over, plant or mark with, for quests that are not done or failed and that a choice did not rule out. */
 export function questNeeds(tasks: Task[], states: Map<string, TaskState>, scope: QuestScope): ItemNeed[] {
   const needs = new NeedList();
   for (const task of tasks) {
-    const status = states.get(task.id)?.status;
-    if (!status || status === 'done' || status === 'failed') continue;
+    const state = states.get(task.id);
+    const status = state?.status;
+    // A quest another choice ruled out needs nothing any more.
+    if (!status || status === 'done' || status === 'failed' || isChosenAway(state)) continue;
     if (scope === 'available' && status !== 'available') continue;
     for (const objective of task.objectives) {
       if (objective.optional) continue;

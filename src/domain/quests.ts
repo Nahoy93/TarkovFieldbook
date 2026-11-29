@@ -26,7 +26,9 @@ export type LockReason =
   | { kind: 'anyTask'; taskIds: string[] }
   | { kind: 'progress'; type: string }
   /** A previous quest the wiki names that the data does not have, or another condition the wiki words as text. */
-  | { kind: 'note'; text: string };
+  | { kind: 'note'; text: string }
+  /** A choice was made: these quests, of which only one can be done, are done. The quest stays locked. */
+  | { kind: 'chosen'; taskIds: string[] };
 
 export interface TaskState {
   status: TaskStatus;
@@ -77,6 +79,9 @@ export function previousNote(note: WikiNote, marks: Record<string, TaskMark>): '
   return known.length === (note.quests?.length ?? 0) ? 'unmet' : 'unknown';
 }
 
+/** A quest that can no longer be done: another quest of the same choice is done. */
+export const isChosenAway = (state: TaskState | undefined) => !!state?.reasons.some((r) => r.kind === 'chosen');
+
 /** Quests for the other faction are hidden. Without a chosen faction, all quests are shown. */
 export function isForFaction(task: Task, faction: Faction | null): boolean {
   return task.faction === 'any' || faction === null || task.faction === faction;
@@ -122,6 +127,8 @@ export function computeTaskStates(tasks: Task[], progress: QuestProgress): Map<s
     visiting.add(task.id);
 
     const reasons: LockReason[] = [];
+    const chosen = (task.exclusive ?? []).filter((id) => progress.tasks[id] === 'done');
+    if (chosen.length) reasons.push({ kind: 'chosen', taskIds: chosen });
     if (progress.level < task.minLevel) reasons.push({ kind: 'level', level: task.minLevel });
     for (const req of task.requires) {
       const prerequisite = byId.get(req.taskId);

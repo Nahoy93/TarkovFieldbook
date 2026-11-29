@@ -27,7 +27,7 @@ const pages = parseStoreText(`
 * 1× [[Weapon case]]
 * +1 [[Strength]] skill level
 * Unlocks purchase of [[Weapon case|a sturdy case]] at [[Prapor]] LL2
-* Unlocks [[Lightkeeper]]
+* Unlocks [[Lightkeeper]] as trader
 * A festive hat
 
 @page Checking
@@ -76,6 +76,7 @@ const pages = parseStoreText(`
 
 @page Either Way
 @categories Quests
+{{Multiple choice|You can either complete this quest, or [[Immunity (quest)|Immunity]] from [[Therapist]].}}
 {{Infobox quest
 |given by =[[Prapor]]
 |previous =[[Debut]]<br/>or<br/>[[Old Quest]]
@@ -101,6 +102,7 @@ const pages = parseStoreText(`
 
 @page Immunity (quest)
 @categories Quests
+{{Multiple choice|You can either complete this quest, or [[Either Way]] from [[Prapor]].}}
 {{Infobox quest
 |given by =[[Therapist]]
 }}
@@ -165,9 +167,10 @@ const pages = parseStoreText(`
 
 @page Trust but Verify
 @categories Quests
+{{Multiple choice|You can either complete this quest, or [[Debut]].}}
 {{Infobox quest
 |given by =[[Mechanic]]
-|previous =[[Checking]]
+|previous =[[Checking]] (+6hr)
 }}
 
 @page Keeper's Job
@@ -181,7 +184,6 @@ const pages = parseStoreText(`
 @categories Quests
 {{Infobox quest
 |given by =[[Lightkeeper]]
-|previous =[[Keeper's Job]]
 }}
 
 @page Season 1
@@ -367,6 +369,7 @@ An industrial area.
 @categories Traders
 {{Infobox character
 }}
+'''Note: To get access to Mechanic you need to complete the quest [[Debut]] from [[Prapor]].'''
 
 @page Fence
 @categories Traders
@@ -485,6 +488,34 @@ describe('buildSnapshot', () => {
       { traderId: 'therapist', type: 'reputation', compare: '>=', value: 0.2 },
       { traderId: 'fence', type: 'reputation', compare: '>=', value: 2 },
     ]);
+  });
+
+  it('makes the quests of a trader wait for the quest that opens the trader', async () => {
+    const pvp = await build('pvp');
+    const debut = { taskId: 'debut', status: ['complete'] };
+    // Mechanic's page: "To get access to Mechanic you need to complete the quest [[Debut]]".
+    expect(task(pvp, 'hold-the-lead').requires).toEqual([debut]);
+    // Checking needs Debut only accepted, so the quest after it needs Debut done as well.
+    expect(task(pvp, 'trust-but-verify').requires).toEqual([{ taskId: 'checking', status: ['complete'], delay: { min: 360 } }, debut]);
+    // Through Hold the Lead or by its own requirement: Debut is not named twice.
+    expect(task(pvp, 'against-the-conscience').requires).toEqual([
+      { taskId: 'hold-the-lead', status: ['complete'] },
+      debut,
+    ]);
+    // Debut's reward "Unlocks [[Lightkeeper]] as trader": his quest without previous quests needs it,
+    // the one after Trust but Verify has it already.
+    expect(task(pvp, 'keeper-s-second-job').requires).toEqual([debut]);
+    expect(task(pvp, 'keeper-s-job').requires).toEqual([{ taskId: 'trust-but-verify', status: ['complete'] }]);
+    expect(task(pvp, 'debut').requires).toEqual([]);
+  });
+
+  it('knows the quests of a choice: those whose choice notes name each other', async () => {
+    const pvp = await build('pvp');
+    expect(task(pvp, 'either-way').exclusive).toEqual(['immunity']);
+    expect(task(pvp, 'immunity').exclusive).toEqual(['either-way']);
+    // Debut's page names no choice.
+    expect(task(pvp, 'trust-but-verify').exclusive).toBeUndefined();
+    expect(task(pvp, 'debut').exclusive).toBeUndefined();
   });
 
   it('types the objectives and names the items to hand over, plant or mark with', async () => {

@@ -77,7 +77,19 @@ function flyBeside(map: L.Map, points: L.LatLng[], picture: L.LatLngBounds, maxZ
   const panel = coveredBy(map);
   const topLeft = L.point(panel?.side ? panel.right + GAP : GAP, GAP);
   const bottomRight = L.point(GAP, panel && !panel.side ? size.y - panel.top + GAP : GAP);
-  const zoom = Math.min(maxZoom, map.getBoundsZoom(L.latLngBounds(points).pad(0.4), false, topLeft.add(bottomRight)));
+  const room = topLeft.add(bottomRight);
+  let zoom = Math.min(maxZoom, map.getBoundsZoom(L.latLngBounds(points).pad(0.4), false, room));
+  // Points spread wider than the free part holds even at the farthest zoom (a quest across the
+  // whole map, beside a wide panel): further out, so that none stays under the panel or off the edge.
+  const spread = L.latLngBounds(points);
+  const free = size.subtract(room);
+  const width = spread.getEast() - spread.getWest();
+  const height = spread.getNorth() - spread.getSouth();
+  const needed = Math.log2(Math.min(width ? free.x / width : Infinity, height ? free.y / height : Infinity));
+  if (free.x > 0 && free.y > 0 && needed < zoom) {
+    zoom = needed;
+    if (zoom < map.getMinZoom()) map.setMinZoom(zoom);
+  }
   const at = points.map((p) => map.project(p, zoom));
   const start = map.project(picture.getNorthWest(), zoom);
   const end = map.project(picture.getSouthEast(), zoom);
