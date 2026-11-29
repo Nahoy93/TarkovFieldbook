@@ -2,7 +2,7 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** quest-map, the review of all active quests' places (see `.10x/decisions/sde/quest-map.md`, "Review of all active quests' places"), branch `fix/all-quest-places`
+**Feature:** quest-map, the review of all active quests' places (see `.10x/decisions/sde/quest-map.md`, "Review of all active quests' places"), on main
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm test && npm run build`; `npm run data` with network writes `public/data/maps.json` with about 600 pins, 386 of them marked in guide pictures.
