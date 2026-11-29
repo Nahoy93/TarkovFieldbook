@@ -102,6 +102,9 @@ describe('questPins', () => {
     marker('locked', 'Medical Tent Emergency Exit', ['Factory emergency exit key'], 'customs', 9, 9),
     marker('locked', 'Cellars Entrance', ['Factory emergency exit key'], 'customs', 10, 10),
     marker('locked', 'Locked Room', ['Factory emergency exit key'], 'customs', 11, 11),
+    marker('transit', 'Transit to Woods', [], 'customs', 12, 12),
+    marker('raider', 'Scav Raiders Spawn', ['Scav Raiders'], 'customs', 13, 13),
+    marker('sniper', 'Sniper Scav Spawn', [], 'customs', 14, 14),
   ];
   const mapIdOf = (name: string) => ({ customs: 'customs', woods: 'woods' })[name.toLowerCase()];
   const isKey = (name: string) => /\bkey\b/i.test(name);
@@ -177,6 +180,24 @@ describe('questPins', () => {
     expect(namesPlace('Stash the drive in the server room near the weapon testing area in The Lab', 'Server Room')).toBe(true);
     expect(namesPlace('Stash the drive in the server room near the weapon testing area in The Lab', 'Weapon Testing Area')).toBe(false);
     expect(namesPlace('Locate the third pharmacy at Cardinal apartment complex on Streets', 'Cardinal Apartment')).toBe(false);
+  });
+
+  it('places the transits the objectives use', () => {
+    expect(pins('* Use the transit from [[Customs]] to [[Woods]]')).toEqual(['0 transit customs Transit to Woods']);
+    expect(pins('* Mark the transit to Woods on [[Customs]]')).toEqual(['0 transit customs Transit to Woods']);
+    expect(pins('* Plant a camera at the Woods transit')).toEqual(['0 transit customs Transit to Woods']);
+    // The way back starts on Woods, which has no such marker.
+    expect(pins('* Use the transit from [[Woods]] to [[Customs]]')).toEqual([]);
+  });
+
+  it('places where the enemies to eliminate spawn, on the maps the objective names', () => {
+    expect(pins('* Eliminate 5 [[Scav Raiders]] on [[Customs]]\n* Eliminate 8 snipers on the rooftops on [[Customs]]')).toEqual([
+      '0 enemy customs Scav Raiders Spawn',
+      '1 enemy customs Sniper Scav Spawn',
+    ]);
+    // Raiders are on many maps: an objective without one is no reason to go to the quest's.
+    expect(pins('* Eliminate 5 [[Scav Raiders]]')).toEqual([]);
+    expect(pins('* You must not kill [[Reshala]] or [[Scav Raiders]] on [[Customs]] while the task is active')).toEqual([]);
   });
 
   it('tells doors apart by their own words', () => {

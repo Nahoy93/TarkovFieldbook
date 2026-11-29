@@ -288,14 +288,15 @@ export interface QuestPicture {
 
 /**
  * Where a quest takes you on a map, found through the wiki's markers: the door its key opens, where
- * its key lies, the boss it asks for, the extract it names, the switch or item it names.
+ * its key lies, where the boss or enemies it asks for spawn, the extract or transit it names, the
+ * switch or item it names; or a place that a guide picture of the quest marks.
  */
 export interface QuestPin {
   mapId: string;
   x: number;
   y: number;
   /** Why the quest is here: a marker of the wiki (a door, a key …), or a place a guide picture marks. */
-  reason: 'door' | 'key' | 'boss' | 'extract' | 'item' | 'switch' | 'marked';
+  reason: 'door' | 'key' | 'boss' | 'enemy' | 'extract' | 'transit' | 'item' | 'switch' | 'marked';
   /** The marker's title ("Dorm room 314", "ZB-1011"), or the caption of the guide picture. */
   title: string;
   /** Index of the objective in the task's list; missing for a key the quest needs as a whole. */

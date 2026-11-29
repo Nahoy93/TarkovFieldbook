@@ -4,9 +4,10 @@
  * markers show. Pure, like build.ts; the same file serves every game mode.
  *
  * The wiki marks no quest objectives on its maps. A quest gets a pin where an objective, or a key
- * the quest needs, leads to a marker: the door its key opens, where the key lies, the boss to kill,
- * the extract, switch or item it names. Many guides also have a map picture with the place marked in
- * red: scripts/data/guide-places.json has those places on the interactive map (see markedPins).
+ * the quest needs, leads to a marker: the door its key opens, where the key lies, where the boss or
+ * enemies to kill spawn, the extract, transit, switch or item it names. Many guides also have a map
+ * picture with the place marked: scripts/data/guide-places.json has those places on the interactive
+ * map (see markedPins).
  */
 import type { MapData, MapMarker, MapPlan, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
 import { isKeyItem, mapLookup, objectiveType, questName, slug } from './build.ts';
@@ -23,8 +24,10 @@ interface Placed extends MapMarker {
 
 const FIND = /^(?:locate and )?(?:find|obtain|get|pick up|retrieve|acquire)\b/i;
 const KILL = /\b(?:eliminate|kill|neutrali[sz]e)\b/i;
+const NO_KILL = /\b(?:must not|do not|don't|without|never)\s+(?:\w+\s+)?(?:eliminat|kill|neutrali)/i;
 const EXIT = /\b(?:extract|exit|leave)\b/i;
 const EXITS = new Set<MarkerKind>(['exit', 'scavExit', 'sharedExit', 'transit']);
+const ENEMIES = new Set<MarkerKind>(['cultist', 'raider', 'sniper']);
 
 /**
  * The places the quests' guide pictures mark, by picture (`fileKey` of its name): the map the picture
@@ -58,6 +61,18 @@ export function namesPlace(text: string, name: string, keys: string[] = []): boo
     if (!NEAR.test(loose.slice(0, at + 1)) && PHRASE_END.test(loose.slice(at + words.length + 1))) return true;
   }
   return false;
+}
+
+/**
+ * Whether an objective goes to a transit marker ("Transit to Lighthouse" on Woods): "use the transit
+ * from Woods to Lighthouse", "mark the transit to Lighthouse on Woods", "at the Lighthouse transit".
+ */
+export function usesTransit(text: string, marker: { mapId: string; title: string }, mapIdOf: (name: string) => string | undefined): boolean {
+  const to = looseKey(marker.title).replace(/^transit to /, '');
+  const loose = ` ${looseKey(text)} `;
+  const from = / transit from (.+?) to /.exec(loose)?.[1];
+  if (from && mapIdOf(from) !== marker.mapId) return false;
+  return loose.includes(` transit to ${to} `) || (!!from && loose.includes(` transit from ${from} to ${to} `)) || loose.includes(` ${to} transit `);
 }
 
 const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'into', 'of', 'on', 'or', 'the', 'to', 'with']);
@@ -224,6 +239,9 @@ export function questPins(
     const here = markers.filter((m) => maps.has(m.mapId));
     const links = objective.links.map(title);
     const thing = links.find((link) => !mapIdOf(link));
+    // Bosses spawn on their maps; other enemies on many, so only on the maps the objective names.
+    const kill = KILL.test(objective.text) && !NO_KILL.test(objective.text);
+    const enemies = kill && own.size > 0;
     for (const link of links) {
       if (mapIdOf(link)) continue;
       if (isKey(link)) {
@@ -237,14 +255,17 @@ export function questPins(
           if (doors.length) opened.add(link);
         }
       }
-      if (KILL.test(objective.text)) add(here.filter((m) => m.kind === 'boss' && m.links.includes(link)), 'boss', index);
+      if (kill) add(here.filter((m) => m.kind === 'boss' && m.links.includes(link)), 'boss', index);
+      if (enemies) add(here.filter((m) => ENEMIES.has(m.kind) && m.links.includes(link)), 'enemy', index);
       add(
         here.filter((m) => (m.kind === 'loot' || m.kind === 'quest') && (m.links.includes(link) || looseKey(m.title) === looseKey(link))),
         'item',
         index,
       );
     }
+    if (enemies && /\bsnipers?\b/i.test(objective.text)) add(here.filter((m) => m.kind === 'sniper'), 'enemy', index);
     if (EXIT.test(objective.text)) add(here.filter((m) => EXITS.has(m.kind) && mentions(objective.text, m.title)), 'extract', index);
+    add(here.filter((m) => m.kind === 'transit' && usesTransit(objective.text, m, mapIdOf)), 'transit', index);
     add(here.filter((m) => m.kind === 'switch' && m.title.length > 6 && mentions(objective.text, m.title)), 'switch', index);
     // "Gain access to dorm room 214": a door the objective names as its place, whatever key opens it.
     const keys = links.filter((link) => isKey(link));
