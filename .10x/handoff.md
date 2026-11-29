@@ -2,6 +2,21 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** quest-map, the review of all active quests' places (see `.10x/decisions/sde/quest-map.md`, "Review of all active quests' places"), branch `fix/all-quest-places`
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm test && npm run build`; `npm run data` with network writes `public/data/maps.json` with about 600 pins, 386 of them marked in guide pictures.
+- With live data: Chumming on Customs shows the dorm kitchen ring on the third floor inset; This Tape Sucks shows the Labyrinth's torture room east of Ariadne's Path; Viewer and Proper Comeback show the Shoreline pier lighthouse and the Factory office stairs (camera opens the placement photo); From Hand to Hand and Drug Trafficking show one ring, at the drug lab; Big Sale shows five stores on Interchange's mall insets.
+- `scripts/guide-places/export.py` on the research run's `marks.json` with the committed `review.json` gives the committed `guide-places.json` (345 places in 224 pictures).
+
+**What to review**
+- The `add` places in `scripts/guide-places/review.json` against the pictures (each has why); the new `drop` for DrugLabMap.png.
+- `guidePictures` reading every Guide section (`scripts/data/wiki-pages.ts`).
+
+## Handoff history
+
+### SDE → QA / review (quest-map with the guide places)
+
 **Feature:** quest-map with the guide places (see `.10x/decisions/sde/quest-map.md`)
 
 **What to test**
@@ -14,8 +29,6 @@
 - `markedPins` in `scripts/data/build-maps.ts` (numbering, places near known pins skipped).
 - The drag limits in `flyBeside` (`src/views/map/LeafletMap.tsx`).
 - The review decisions in `scripts/guide-places/review.json`.
-
-## Handoff history
 
 ### SDE → QA / review (quest-map, before the guide places)
 

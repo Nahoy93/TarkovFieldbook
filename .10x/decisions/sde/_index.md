@@ -7,7 +7,7 @@
 | phase-0-foundation | App scaffold, data snapshot script (first json.tarkov.dev, now the wiki), quest/hideout/item logic, i18n, themes, local progress, CI and Pages deploy | On main, live |
 | phase-2-wiki-events-season | Unlock counters by tier, running events grouped by event, seasonal mode | On main, live |
 | wiki-only | All game data from the Escape from Tarkov Wiki; tarkov.dev removed; map cards from location pages; saved progress moved to the new ids | On main, live |
-| quest-map | Own interactive maps (Leaflet) with the wiki's map pictures and markers, pins and guide pictures for the active quests (`maps.json`), and the places the guides' map pictures mark (`guide-places.json`) | Branch `feature/quest-map`, waiting for the owner's answer before main |
+| quest-map | Own interactive maps (Leaflet) with the wiki's map pictures and markers, pins and guide pictures for the active quests (`maps.json`), and the places the guides' map pictures mark (`guide-places.json`) | On main, live; the review of all active quests' places is on branch `fix/all-quest-places`, waiting for the owner's OK before main |
 
 ## Cross-cutting notes
 
