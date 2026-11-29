@@ -8,9 +8,9 @@ marks (circles, outlines, dots) that the base picture does not have are then pla
 map, in the interactive map's own units (the units of the markers in maps.json).
 
 Writes to the output folder:
-  places.json        every picture: the map it matched, how well, and the marks found
-  debug/*.jpg        per match: the guide picture with its marks | the base map there with the places
-  overlay/*.jpg      each base map with the wiki's markers drawn on it, to check their positions
+  places.json        every picture: the map it matched, how well (and the transform), the marks found
+  pictures/*.jpg     the guide pictures as matched (at most 1600 px; 800 px when they did not match)
+  base4096/*.jpg     each base map as matched, to look at the marks again offline
   base/*.jpg         each base map at 2048 px, for screenshots
 
 Usage: python research/register.py research/candidates.json research-out
@@ -29,7 +29,7 @@ import numpy as np
 AGENT = 'quest-data-sync/1.0'
 BASE_WIDTH = 4096  # base maps are matched at this width (or their own, when smaller)
 WORK = 1600  # guide pictures are worked on at most this size
-MIN_INLIERS = 12
+MIN_INLIERS = 40
 PAUSE = 0.25
 
 
@@ -243,7 +243,7 @@ def main(source, folder):
     data = json.load(open(source))
     plans = {p['mapId']: p for p in data['plans']}
     pictures = data['pictures']
-    for sub in ('debug', 'overlay', 'base'):
+    for sub in ('pictures', 'base4096', 'base'):
         os.makedirs(os.path.join(folder, sub), exist_ok=True)
     cache = os.path.join(folder, '..', 'research-cache')
     os.makedirs(cache, exist_ok=True)
@@ -272,7 +272,7 @@ def main(source, folder):
         bases[map_id] = {'width': bw, 'height': bh}
         small = fit(base_image, 2048)
         cv2.imwrite(os.path.join(folder, 'base', f'{map_id}.jpg'), small, [cv2.IMWRITE_JPEG_QUALITY, 82])
-        overlay(plan, small, os.path.join(folder, 'overlay', f'{map_id}.jpg'))
+        cv2.imwrite(os.path.join(folder, 'base4096', f'{map_id}.jpg'), base_image, [cv2.IMWRITE_JPEG_QUALITY, 85])
         if not wanted:
             continue
         t = time.time()
@@ -292,31 +292,41 @@ def main(source, folder):
             picture = fit(picture, WORK)
             result = register(sift, gray(picture), base)
             transform = result.pop('transform', None)
-            if transform is None or result['inliers'] < MIN_INLIERS:
+            # A transform that shrinks the picture to a point matches many features to one spot.
+            if transform is None or result['inliers'] < MIN_INLIERS or not 0.1 < result['scale'] < 10:
                 result['status'] = 'nomatch'
                 p['results'][map_id] = result
                 continue
+            result['transform'] = [[round(float(v), 6) for v in row] for row in transform]
             found, red, inside = marks(picture, transform, base_image)
             for m in found:
                 bx, by = cv2.transform(np.float32([[[m['px'], m['py']]]]), transform).reshape(2)
                 m['x'], m['y'] = round(float(bx * to_map[0, 0]), 1), round(float(by * to_map[1, 1]), 1)
                 m['r'] = round(m['radius'] * result['scale'] * to_map[0, 0], 1)
-            debug = f'{p["n"]:03d}-{map_id}.jpg'
-            debug_picture(picture, found[:8], transform, base_image, os.path.join(folder, 'debug', debug))
-            result.update(status='ok' if found else 'nomark', marks=found[:12], redShare=round(red / max(inside, 1), 4), size=list(picture.shape[1::-1]), debug=debug)
+            name = f'{p["n"]:03d}-{map_id}.jpg'
+            cv2.imwrite(os.path.join(folder, 'pictures', name), picture, [cv2.IMWRITE_JPEG_QUALITY, 88])
+            result.update(status='ok' if found else 'nomark', marks=found[:12], redShare=round(red / max(inside, 1), 4), size=list(picture.shape[1::-1]), picture=name)
             p['results'][map_id] = result
             log(f'  {p["n"]:3d} {p["file"][:48]:48s} inliers {result["inliers"]:4d}/{result["matches"]:4d} scale {result["scale"]:.2f} angle {result["angle"]:6.1f} marks {len(found)}')
         del base, flann, keypoints, descriptors
 
-    # The best map per picture.
+    # The best map per picture; a picture that matched none is kept small, to look at.
     summary = {}
     for p in pictures:
         results = p.pop('results')
-        best = max(results.items(), key=lambda kv: kv[1].get('inliers', 0), default=(None, {'status': 'nomap'}))
+        matched = {k: v for k, v in results.items() if v.get('transform')}
+        best = max((matched or results).items(), key=lambda kv: kv[1].get('inliers', 0), default=(None, {'status': 'nomap'}))
         p['map'], p['result'] = best
         for map_id, r in results.items():
-            if map_id != best[0] and r.get('debug'):
-                os.remove(os.path.join(folder, 'debug', r['debug']))
+            if map_id != best[0] and r.get('picture'):
+                os.remove(os.path.join(folder, 'pictures', r['picture']))
+        path = os.path.join(cache, f'{p["n"]}.bin')
+        if not p['result'].get('picture') and os.path.exists(path):
+            picture = decode(open(path, 'rb').read())
+            if picture is not None:
+                name = f'{p["n"]:03d}-none.jpg'
+                cv2.imwrite(os.path.join(folder, 'pictures', name), fit(picture, 800), [cv2.IMWRITE_JPEG_QUALITY, 80])
+                p['result']['picture'] = name
         summary[p['result']['status']] = summary.get(p['result']['status'], 0) + 1
     out = {'seconds': round(time.time() - started), 'summary': summary, 'bases': bases, 'pictures': pictures}
     json.dump(out, open(os.path.join(folder, 'places.json'), 'w'), indent=1)
