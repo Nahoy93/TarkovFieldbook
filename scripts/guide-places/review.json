@@ -1,0 +1,12 @@
+{
+  "about": "The places that read_marks.py found and the review by eye found wrong, by picture: all of them or their numbers (the #n on the review sheets). The numbers hold for the pictures as they were on the day in made.",
+  "made": "2026-11-29",
+  "drop": {
+    "Keepers_Word_map.png": { "places": "all", "why": "The Labyrinth's rooms look alike: matched to the wrong part of the map." },
+    "Labryrinth_torture_room_map.png": { "places": "all", "why": "The Labyrinth's rooms look alike: matched to the wrong part of the map." },
+    "Needle_in_a_Haystack_Interchange_Map.png": { "places": "all", "why": "Matched to the wrong part of the map." },
+    "SafeRoomMap.png": { "places": "all", "why": "Matched to the wrong part of the map." },
+    "Needle_in_a_Haystack_Streets_of_Tarkov_Map.png": { "places": [0], "why": "A letter of the red label." },
+    "Pier_camera_Woods_map.png": { "places": [0], "why": "The C of the red label." }
+  }
+}

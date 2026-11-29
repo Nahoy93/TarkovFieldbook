@@ -97,6 +97,14 @@ function flyBeside(map: L.Map, points: L.LatLng[], picture: L.LatLngBounds, maxZ
     axis(Math.min(...xs), Math.max(...xs), topLeft.x, size.x - bottomRight.x, start.x, end.x, size.x),
     axis(Math.min(...ys), Math.max(...ys), topLeft.y, size.y - bottomRight.y, start.y, end.y, size.y),
   );
+  // Beside a wide panel the view can reach past the limits for dragging, and Leaflet would pull it
+  // back over the points: the limits take the view in.
+  const half = size.divideBy(2);
+  const view = L.latLngBounds(map.unproject(center.subtract(half), zoom), map.unproject(center.add(half), zoom));
+  const limits = map.options.maxBounds;
+  if (limits instanceof L.LatLngBounds && !limits.contains(view)) {
+    map.setMaxBounds(L.latLngBounds(limits.getSouthWest(), limits.getNorthEast()).extend(view));
+  }
   map.flyTo(map.unproject(center, zoom), zoom, { duration: 0.6 });
 }
 
@@ -203,6 +211,8 @@ export default function LeafletMap({ plan, layers, pins, selection, onSelect, fu
       });
       m.on('click', () => select.current({ type: 'quest', taskId, pin: index }));
       group.addLayer(m);
+      // The area a guide picture marks, around its pin.
+      if (selected && pin.r) group.addLayer(L.circle(at(pin.x, pin.y), { radius: pin.r, className: 'mzone', interactive: false }));
     });
   }, [plan, layers, pins, selection]);
 

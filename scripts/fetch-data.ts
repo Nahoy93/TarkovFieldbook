@@ -10,20 +10,23 @@
  *   node scripts/fetch-data.ts --if-missing         skip the files that already exist
  *   node scripts/fetch-data.ts --fallback-fixtures  use the sample pages if the wiki cannot be read
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { DataMeta, GameData, GameMode } from '../src/data/types.ts';
-import { buildMapData } from './data/build-maps.ts';
+import { buildMapData, type GuidePlaces } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
-import { fixtureBundle } from './data/fixtures.ts';
+import { FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
 import { getJson } from './data/http.ts';
 import { WIKI_AGENT, fetchWiki, type Get, type WikiBundle } from './data/wiki.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'public', 'data');
 const MODES: GameMode[] = ['pvp', 'pve', 'seasonal'];
+
+/** The places the guides' map pictures mark (made by matching them with the maps, see README). */
+const readGuidePlaces = (): GuidePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'guide-places.json'), 'utf8')).pictures;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -113,14 +116,16 @@ async function main() {
     );
   }
   if (mapsWanted) {
-    const maps = buildMapData(read.wiki, read.source);
+    const maps = buildMapData(read.wiki, read.source, read.source === 'fixtures' ? FIXTURE_GUIDE_PLACES : readGuidePlaces());
     const json = JSON.stringify(maps);
     writeFileSync(mapsPath, json);
     const markers = maps.plans.reduce((n, plan) => n + plan.markers.length, 0);
     const pictures = Object.values(maps.pictures).reduce((n, list) => n + list.length, 0);
+    const marked = Object.values(maps.pins).reduce((n, list) => n + list.filter((p) => p.reason === 'marked').length, 0);
+    const total = Object.values(maps.pins).reduce((n, list) => n + list.length, 0);
     const size = (Buffer.byteLength(json) / 1e6).toFixed(1);
     console.log(
-      `${relative(ROOT, mapsPath)}: ${maps.plans.length} maps, ${markers} markers, ${pictures} pictures of ${Object.keys(maps.pictures).length} quests, pins for ${Object.keys(maps.pins).length} quests, ${size} MB`,
+      `${relative(ROOT, mapsPath)}: ${maps.plans.length} maps, ${markers} markers, ${pictures} pictures of ${Object.keys(maps.pictures).length} quests, pins for ${Object.keys(maps.pins).length} quests (${total} pins, ${marked} marked in guide pictures), ${size} MB`,
     );
   }
 }

@@ -497,6 +497,10 @@ h4 { margin: 0 0 6px; font-weight: 600; font-size: 15px; color: var(--mute); }
 .mpl li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 14.5px; }
 .mpl button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px; margin-left: -6px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .mpl button:hover, .mpl button.on { border-color: var(--line); background: var(--panel2); }
+.mpl button.mpicx { margin-left: 0; padding: 3px 5px; color: var(--mute); font-weight: 400; }
+.mpl button.mpicx:hover { color: var(--ink); }
+/* The area a guide picture marks. */
+.mzone { stroke: var(--c-quest); stroke-width: 2.5; stroke-dasharray: 7 5; fill: var(--c-quest); fill-opacity: 0.14; }
 .mpics ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .mpics li { display: grid; gap: 4px; align-content: start; font-size: 13px; color: var(--mute); line-height: 1.3; }
 .mpics button { display: block; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); cursor: zoom-in; }

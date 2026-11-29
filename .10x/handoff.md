@@ -2,6 +2,23 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** quest-map with the guide places (see `.10x/decisions/sde/quest-map.md`)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm test && npm run build`; `npm run data` with network also writes `public/data/maps.json` and logs its pins, of which how many are marked in guide pictures (it reads `scripts/data/guide-places.json`).
+- In the app (`#/map/customs` with the sample data): the Checking quest shows a camera pin with a dashed ring, "marked in the guide picture" in its place list, and the camera button opens the picture.
+- With live data: Fuel Crisis on Interchange flies to its four places beside the panel, none under it; Supply Plans on Woods shows the sawmill cabin's ring.
+- `scripts/guide-places/`: candidates.ts gives the same 332 pictures as the research run; read_marks.py and export.py on that run's matches give the committed file exactly.
+
+**What to review**
+- `markedPins` in `scripts/data/build-maps.ts` (numbering, places near known pins skipped).
+- The drag limits in `flyBeside` (`src/views/map/LeafletMap.tsx`).
+- The review decisions in `scripts/guide-places/review.json`.
+
+## Handoff history
+
+### SDE → QA / review (quest-map, before the guide places)
+
 **Feature:** quest-map (see `.10x/decisions/sde/quest-map.md`)
 
 **What to test**
@@ -12,8 +29,6 @@
 **What to review**
 - `questPins` in `scripts/data/build-maps.ts`: which markers become pins.
 - `flyBeside` and `coveredBy` in `src/views/map/LeafletMap.tsx`.
-
-## Handoff history
 
 ### SDE → QA / review (wiki-only)
 

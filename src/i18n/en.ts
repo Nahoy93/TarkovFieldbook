@@ -210,6 +210,7 @@ const en = {
     pictures_other: 'Pictures from the wiki ({{count}})',
     picture: 'Picture',
     enlarge: 'Show larger',
+    showPicture: 'Show the picture',
     openOriginal: 'Open the original picture',
     questWiki: 'Quest page on the wiki',
     reason: {
@@ -219,6 +220,7 @@ const en = {
       extract: 'extract',
       item: 'item',
       switch: 'switch',
+      marked: 'marked in the guide picture',
     },
     layers: 'Layers',
     layer: {
@@ -238,7 +240,7 @@ const en = {
       containers: 'Containers',
     },
     pinsNote:
-      'Pins mark the doors, keys, bosses and extracts an active quest names that the wiki’s map marks. A white dot means there are pictures.',
+      'Pins mark the doors, keys, bosses and extracts an active quest names that the wiki’s map marks, and the places its guide pictures mark (matched with the map, so they can be a little off). A white dot means there are pictures.',
     close: 'Close',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',

@@ -211,6 +211,7 @@ const sv: Messages = {
     pictures_other: 'Bilder från wikin ({{count}})',
     picture: 'Bild',
     enlarge: 'Visa större',
+    showPicture: 'Visa bilden',
     openOriginal: 'Öppna originalbilden',
     questWiki: 'Questsidan på wikin',
     reason: {
@@ -220,6 +221,7 @@ const sv: Messages = {
       extract: 'uttag',
       item: 'föremål',
       switch: 'spak eller knapp',
+      marked: 'markerad i guidens bild',
     },
     layers: 'Lager',
     layer: {
@@ -239,7 +241,7 @@ const sv: Messages = {
       containers: 'Behållare',
     },
     pinsNote:
-      'Nålarna visar dörrar, nycklar, bossar och uttag som en aktiv quest nämner och som wikins karta har markerat. En vit prick betyder att det finns bilder.',
+      'Nålarna visar dörrar, nycklar, bossar och uttag som en aktiv quest nämner och som wikins karta har markerat, och platser som är markerade i questens guidebilder (inpassade mot kartan, så de kan hamna lite fel). En vit prick betyder att det finns bilder.',
     close: 'Stäng',
     zoomIn: 'Zooma in',
     zoomOut: 'Zooma ut',

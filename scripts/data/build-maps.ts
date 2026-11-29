@@ -5,7 +5,8 @@
  *
  * The wiki marks no quest objectives on its maps. A quest gets a pin where an objective, or a key
  * the quest needs, leads to a marker: the door its key opens, where the key lies, the boss to kill,
- * the extract, switch or item it names.
+ * the extract, switch or item it names. Many guides also have a map picture with the place marked in
+ * red: scripts/data/guide-places.json has those places on the interactive map (see markedPins).
  */
 import type { MapData, MapMarker, MapPlan, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
 import { isKeyItem, mapLookup, objectiveType, questName, slug } from './build.ts';
@@ -25,13 +26,22 @@ const KILL = /\b(?:eliminate|kill|neutrali[sz]e)\b/i;
 const EXIT = /\b(?:extract|exit|leave)\b/i;
 const EXITS = new Set<MarkerKind>(['exit', 'scavExit', 'sharedExit', 'transit']);
 
+/**
+ * The places the quests' guide pictures mark, by picture (`fileKey` of its name): the map the picture
+ * shows and each mark's centre and radius in that map's units. Made by matching the pictures with the
+ * interactive maps' pictures and reading their red rings and spots (scripts/data/guide-places.json).
+ */
+export interface GuidePlaces {
+  [file: string]: { map: string; places: [x: number, y: number, r: number][] };
+}
+
 /** Whether a text names something: its words in a row, apart from case and punctuation. */
 export const mentions = (text: string, name: string) => {
   const words = looseKey(name);
   return words.length > 2 && ` ${looseKey(text)} `.includes(` ${words} `);
 };
 
-export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki'): MapData {
+export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki', guide: GuidePlaces = {}): MapData {
   const title = (t: string) => resolveTitle(wiki.aliases, t);
   const imageUrl = (file?: string) => (file ? wiki.images.get(fileKey(file)) : undefined);
   const { locations, mapIdOf } = mapLookup(wiki);
@@ -85,6 +95,7 @@ export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki
   // 2. The quests' guide pictures and the pins the markers give them.
   const pictures: Record<string, QuestPicture[]> = {};
   const pins: Record<string, QuestPin[]> = {};
+  const maps = new Set(plans.map((p) => p.mapId));
   for (const quest of wiki.quests.values()) {
     if (quest.removed || quest.arena) continue;
     const id = slug(questName(quest.title));
@@ -96,10 +107,40 @@ export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki
     });
     if (shown.length) pictures[id] = shown;
     const found = questPins(quest, placed, title, mapIdOf, (name) => isKeyItem(wiki, name));
+    const withUrl = quest.pictures.flatMap((p) => {
+      const url = imageUrl(p.file);
+      return url ? [{ ...p, url }] : [];
+    });
+    found.push(...markedPins(withUrl, guide, maps, found));
     if (found.length) pins[id] = found;
   }
 
   return { fetchedAt: wiki.fetchedAt, source, plans, pictures, pins };
+}
+
+/**
+ * Pins where a quest's guide pictures mark a place, numbered when a picture marks several. A place
+ * that a marker of the wiki already gives the quest, or another picture marks, is shown once.
+ */
+export function markedPins(
+  pictures: { file: string; caption?: string; url: string }[],
+  guide: GuidePlaces,
+  maps: Set<string>,
+  known: QuestPin[],
+): QuestPin[] {
+  const out: QuestPin[] = [];
+  for (const picture of pictures) {
+    const entry = guide[fileKey(picture.file)];
+    if (!entry || !maps.has(entry.map)) continue;
+    const places: QuestPin[] = [];
+    for (const [x, y, r] of entry.places) {
+      const near = (p: QuestPin) => p.mapId === entry.map && Math.hypot(p.x - x, p.y - y) < Math.max(60, r);
+      if (!known.some(near) && !out.some(near) && !places.some(near)) places.push({ mapId: entry.map, x, y, reason: 'marked', title: '', image: picture.url, r });
+    }
+    const caption = picture.caption ?? 'Marked in the guide picture';
+    places.forEach((place, i) => out.push({ ...place, title: places.length > 1 ? `${caption} (${i + 1}/${places.length})` : caption }));
+  }
+  return out;
 }
 
 /** The pins of one quest: objectives first, then the doors of the keys the quest needs. */

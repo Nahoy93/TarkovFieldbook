@@ -294,13 +294,17 @@ export interface QuestPin {
   mapId: string;
   x: number;
   y: number;
-  reason: 'door' | 'key' | 'boss' | 'extract' | 'item' | 'switch';
-  /** The marker's title ("Dorm room 314", "ZB-1011"). */
+  /** Why the quest is here: a marker of the wiki (a door, a key …), or a place a guide picture marks. */
+  reason: 'door' | 'key' | 'boss' | 'extract' | 'item' | 'switch' | 'marked';
+  /** The marker's title ("Dorm room 314", "ZB-1011"), or the caption of the guide picture. */
   title: string;
   /** Index of the objective in the task's list; missing for a key the quest needs as a whole. */
   objective?: number;
   text?: string;
+  /** The marker's picture, or the guide picture that marks the place. */
   image?: string;
+  /** For a marked place: the radius of the mark, in the map's units. */
+  r?: number;
 }
 
 /**

@@ -231,6 +231,17 @@ export function Detail({ selection, plan, quests, pins, lookups, onSelect, onClo
                   <span lang="en">{p.pin.title}</span>
                 </button>
                 <span className="mute">{t(`map.reason.${p.pin.reason}`)}</span>
+                {p.pin.image && (
+                  <button
+                    type="button"
+                    className="mpicx"
+                    title={t('map.showPicture')}
+                    aria-label={`${t('map.showPicture')}: ${p.pin.title}`}
+                    onClick={() => onPicture({ url: p.pin.image as string, caption: p.pin.title })}
+                  >
+                    <CameraIcon />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

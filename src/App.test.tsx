@@ -251,21 +251,33 @@ describe('App', () => {
     fireEvent.click(within(layers).getByRole('checkbox', { name: /Låsta dörrar/ }));
     expect(document.querySelector('.leaflet-marker-icon[title="Dorm Room 114"]')).toBeTruthy();
 
+    // The place its guide picture marks has a pin too.
+    expect(document.querySelector('.leaflet-marker-icon[title="Checking: Truck location marked on map"]')).toBeTruthy();
+
     fireEvent.click(within(list).getByRole('button', { name: /^Checking/ }));
     const detail = screen.getByRole('region', { name: 'Checking' });
     expect(within(detail).getByText('Quest · Prapor · level 2')).toBeTruthy();
-    expect(within(detail).getByRole('button', { name: 'Tanker Truck' }).closest('li')?.textContent).toBe('Tanker Truckdörr som nyckeln öppnar');
+    const places = within(detail).getByRole('heading', { name: 'På kartan' }).closest('div') as HTMLElement;
+    expect(within(places).getByRole('button', { name: 'Tanker Truck' }).closest('li')?.textContent).toBe('Tanker Truckdörr som nyckeln öppnar');
+    expect(within(places).getByRole('button', { name: 'Truck location marked on map' }).closest('li')?.textContent).toBe(
+      'Truck location marked on mapmarkerad i guidens bild',
+    );
+    // The marked area is drawn around it.
+    expect(document.querySelector('path.mzone')).toBeTruthy();
     expect(within(detail).getByText('Ta med:').textContent).toBe('Ta med: Machinery key');
-    expect(within(detail).getByRole('heading', { name: 'Bilder från wikin (2)' })).toBeTruthy();
-    expect(within(detail).getByText('Truck location marked on map')).toBeTruthy();
-    expect(within(detail).getByText('The watch in the locked truck')).toBeTruthy();
+    const gallery = within(detail).getByRole('heading', { name: 'Bilder från wikin (2)' }).closest('div') as HTMLElement;
+    expect(within(gallery).getByText('Truck location marked on map')).toBeTruthy();
+    expect(within(gallery).getByText('The watch in the locked truck')).toBeTruthy();
 
-    // A picture opens large, Escape closes it.
-    fireEvent.click(within(detail).getByRole('button', { name: 'Truck location marked on map' }));
+    // A picture opens large, Escape closes it; the marked place opens its picture too.
+    fireEvent.click(within(gallery).getByRole('button', { name: 'Truck location marked on map' }));
     const dialog = screen.getByRole('dialog', { name: 'Truck location marked on map' });
     expect(within(dialog).getByRole('img').getAttribute('src')).toMatch(/Checking_Map\.png\/revision\/latest\/scale-to-width-down\/1600$/);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(places).getByRole('button', { name: 'Visa bilden: Truck location marked on map' }));
+    expect(screen.getByRole('dialog', { name: 'Truck location marked on map' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
 
     // A marker of the wiki tells what it is.
     fireEvent.click(document.querySelector('.leaflet-marker-icon[title="ZB-1011"]') as HTMLElement);

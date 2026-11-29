@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildMapData, mentions, questPins } from './build-maps.ts';
-import { fixtureBundle } from './fixtures.ts';
+import { buildMapData, type GuidePlaces, markedPins, mentions, questPins } from './build-maps.ts';
+import { FIXTURE_GUIDE_PLACES, fixtureBundle } from './fixtures.ts';
 import { parseQuest } from './wiki-pages.ts';
 
 const TODAY = '2026-11-28';
@@ -49,6 +49,39 @@ describe('buildMapData', () => {
     expect(data.pins).toEqual({
       checking: [{ mapId: 'customs', x: 2296, y: 1083, reason: 'door', title: 'Tanker Truck', text: 'Requires: Machinery key' }],
     });
+  });
+
+  it('adds the places the guide pictures mark', async () => {
+    const data = buildMapData(await fixtureBundle(TODAY), 'fixtures', FIXTURE_GUIDE_PLACES);
+    expect(data.pins.checking.map((p) => [p.reason, p.x, p.y, p.r, p.title])).toEqual([
+      ['door', 2296, 1083, undefined, 'Tanker Truck'],
+      ['marked', 1180, 1610, 90, 'Truck location marked on map'],
+    ]);
+    expect(data.pins.checking[1].image).toMatch(/\/Checking_Map\.png\/revision\/latest$/);
+  });
+});
+
+describe('markedPins', () => {
+  const guide: GuidePlaces = {
+    'truck map.png': { map: 'customs', places: [[100, 200, 40], [900, 900, 120]] },
+    'woods map.png': { map: 'woods', places: [[5, 5, 10]] },
+  };
+  const picture = (file: string, caption?: string) => ({ file, url: `https://img.example/${file}`, ...(caption ? { caption } : {}) });
+  const customs = new Set(['customs']);
+
+  it('pins the places a guide picture marks, on the maps there are', () => {
+    expect(markedPins([picture('File:Truck_map.png', 'The truck'), picture('Woods map.png'), picture('Other.png')], guide, customs, [])).toEqual([
+      { mapId: 'customs', x: 100, y: 200, r: 40, reason: 'marked', title: 'The truck (1/2)', image: 'https://img.example/File:Truck_map.png' },
+      { mapId: 'customs', x: 900, y: 900, r: 120, reason: 'marked', title: 'The truck (2/2)', image: 'https://img.example/File:Truck_map.png' },
+    ]);
+  });
+
+  it('shows a place once', () => {
+    // A pin the markers gave is near the first place, and the second picture marks the same places again.
+    const known = [{ mapId: 'customs', x: 130, y: 240, reason: 'door' as const, title: 'Tanker Truck' }];
+    expect(markedPins([picture('Truck map.png'), picture('Truck_map.png')], guide, customs, known).map((p) => [p.x, p.y, p.title])).toEqual([
+      [900, 900, 'Marked in the guide picture'],
+    ]);
   });
 });
 

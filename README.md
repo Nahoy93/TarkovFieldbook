@@ -13,7 +13,7 @@ The foundation (phase 0), trader levels (phase 1), events, the seasonal mode, ga
 - **Seasonal mode**: a third game mode with its own progress. It is the PvP quests plus the season's quests, rules and events from the wiki; quests the season does not have are left out, and the hideout needs no found-in-raid items when the season says so.
 - **Hideout**: set each station's level, see what the next level needs (items, station levels, trader levels, skills) and totals for the next level and for everything left.
 - **Items**: one list of items to collect for the hideout and quests, with counts you can fill in or tick off. Found-in-raid items are kept apart.
-- **Maps**: the wiki's map picture of each map to zoom and drag, with the markers of the wiki's interactive map in layers you turn on and off (extracts, transits, bosses, locked doors, keys, caches, switches and more). Your active quests on the map are listed beside it; choosing one flies to its places (the keys and doors it needs, its bosses, extracts, switches and items) and shows its objectives, what to bring and the pictures of its guide on the wiki, which open large. A raid bar sums up what to bring for all active quests on the map. Below, a card describes the map as the wiki does: raid time, players, extracts with their conditions, transits, bosses and keys.
+- **Maps**: the wiki's map picture of each map to zoom and drag, with the markers of the wiki's interactive map in layers you turn on and off (extracts, transits, bosses, locked doors, keys, caches, switches and more). Your active quests on the map are listed beside it; choosing one flies to its places (the keys and doors it needs, its bosses, extracts, switches and items, and the places its guide's map pictures mark, with a dashed ring and a button for the picture) and shows its objectives, what to bring and the pictures of its guide on the wiki, which open large. A raid bar sums up what to bring for all active quests on the map. Below, a card describes the map as the wiki does: raid time, players, extracts with their conditions, transits, bosses and keys.
 - **Settings**: Swedish or English, eight military-inspired styles, PvP, PvE or the seasonal mode, export, import and reset of progress, and where the game data comes from.
 
 The visual direction follows the design mockup made at the start of the project.
@@ -50,7 +50,7 @@ What it reads:
 - **Hideout**: the module tables on the Hideout page (items, station, trader and skill requirements, build times).
 - **Traders**: the trader pages (loyalty levels and their requirements, portraits).
 - **Maps**: the location pages (description, raid time, players, extracts and transits with their conditions, bosses, keys, map pictures) and the wiki's interactive map pages (`Map:Customs`): the map picture, its size, and every marker with its kind, position, text, links and picture.
-- **Quest places and pictures** (`public/data/maps.json`, `scripts/data/build-maps.ts`, shared by the modes and loaded with the map view): the wiki has no quest markers, so a quest gets the markers its objectives point to: the spawn of a key to find, the door of a key to use, a boss to kill, an extract to leave through, a switch or an item it names. The pictures are those in the Guide section of each quest page, with their captions.
+- **Quest places and pictures** (`public/data/maps.json`, `scripts/data/build-maps.ts`, shared by the modes and loaded with the map view): the wiki has no quest markers, so a quest gets the markers its objectives point to: the spawn of a key to find, the door of a key to use, a boss to kill, an extract to leave through, a switch or an item it names. The pictures are those in the Guide section of each quest page, with their captions. Places that a guide's map picture marks in red come from `scripts/data/guide-places.json` (199 places for 125 quests): the pictures were matched with the interactive maps' pictures and their rings and outlines read and checked by eye, now and then and not daily (`scripts/guide-places/README.md`), so they can be a little off.
 - **Items**: the pages the quests, the hideout and the maps link to, for icons and to tell keys and quest items apart. Pictures are linked from the wiki's image server, not copied.
 
 Ids are made from page titles ("Gunsmith - Part 1" is `gunsmith-part-1`), so saved progress keeps working from one day to the next. Progress saved before the switch to the wiki used tarkov.dev's ids; `src/state/legacy-ids.json` maps them to the new ones once, when the app or an imported file finds such progress.
@@ -73,6 +73,7 @@ All progress is stored in the browser's `localStorage`, separately for PvP, PvE 
 
 ```
 scripts/            data snapshot script (reading the wiki, building the snapshots) and its tests
+scripts/guide-places/  how the places marked in the guides' map pictures were found (run by hand)
 fixtures/wiki/      sample wiki pages in the wiki's format, for tests and the offline data build
 src/data/           data types and loading
 src/domain/         quest, hideout and item logic, with tests

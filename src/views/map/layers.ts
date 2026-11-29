@@ -17,7 +17,7 @@ export type LayerId =
   | 'spawns'
   | 'containers';
 
-export type Glyph = 'quest' | 'exit' | 'boss' | 'cult' | 'lock' | 'key' | 'cache' | 'switch' | 'item' | 'spawn' | 'box';
+export type Glyph = 'quest' | 'exit' | 'boss' | 'cult' | 'lock' | 'key' | 'cache' | 'switch' | 'item' | 'spawn' | 'box' | 'photo';
 
 export interface Layer {
   id: LayerId;
@@ -62,6 +62,7 @@ export const PIN_GLYPH: Record<QuestPin['reason'], Glyph> = {
   extract: 'exit',
   item: 'item',
   switch: 'switch',
+  marked: 'photo',
 };
 
 /**
@@ -83,4 +84,6 @@ export const GLYPHS: Record<Glyph, string> = {
   item: '<circle r="8.5" fill="none" stroke="currentColor" stroke-width="3"/><circle r="3.2" fill="currentColor"/>',
   spawn: '<circle r="4.5" fill="currentColor"/><circle r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/>',
   box: '<rect x="-8.5" y="-6.5" width="17" height="13" rx="1.5" fill="currentColor"/><path d="M-8.5-1.5H8.5M-2-1.5V2H2V-1.5" class="dks"/>',
+  photo:
+    '<rect x="-10" y="-6" width="20" height="15" rx="3" fill="currentColor"/><path d="M-5-6L-3-9.5H3L5-6Z" fill="currentColor"/><circle cy="1.5" r="4.6" class="dk"/><circle cy="1.5" r="2.2" fill="currentColor"/>',
 };
