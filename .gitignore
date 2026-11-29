@@ -25,3 +25,6 @@ dist-ssr
 
 # Game data snapshots, built by scripts/fetch-data.ts
 public/data/
+
+# Python bytecode of scripts/guide-places
+__pycache__/
