@@ -48,12 +48,14 @@ describe('parseQuest', () => {
 !Amount
 !Requirement
 !'''[[Found in raid|Find in raid]]'''
+!Notes
 |-
 ![[File:Dorm overseer key icon.png|link=Dorm overseer key]]
 |[[Dorm overseer key]]
 |1
 |Required
 !N/A
+|Unlocks the room between 209 and 211 in the three-story dorms on [[Customs]].
 |-
 |[[File:Gas analyzer icon.png|link=Gas analyzer]]
 |[[Gas analyzer]]
@@ -103,7 +105,14 @@ describe('parseQuest', () => {
         { text: 'Survive and extract', optional: true, links: [], foundInRaid: false },
       ],
       items: [
-        { title: 'Dorm overseer key', icon: 'Dorm overseer key icon.png', count: 1, requirement: 'Required', foundInRaid: false },
+        {
+          title: 'Dorm overseer key',
+          icon: 'Dorm overseer key icon.png',
+          count: 1,
+          requirement: 'Required',
+          foundInRaid: false,
+          notes: 'Unlocks the room between 209 and 211 in the three-story dorms on Customs.',
+        },
         { title: 'Gas analyzer', icon: 'Gas analyzer icon.png', count: 2, requirement: 'Handover item', foundInRaid: true },
       ],
       rewards: ['+11,700 [[EXP]]', '1× [[HK 416A5 5.56x45 assault rifle]]'],

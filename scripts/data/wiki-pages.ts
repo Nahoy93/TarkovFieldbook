@@ -92,6 +92,8 @@ export interface WikiQuestItem {
   /** "Handover item", "Required", "Item to stash", ... */
   requirement: string;
   foundInRaid?: boolean;
+  /** What the item is for, such as the room a key opens. */
+  notes?: string;
 }
 
 const FOUND_IN_RAID = /^found in raid$/i;
@@ -119,12 +121,14 @@ export function questItems(text: string): WikiQuestItem[] {
       if (!title) continue;
       const amount = /\d[\d,]*/.exec(plainText(row.amount ?? ''));
       const fir = row['find in raid'];
+      const notes = plainText(row.notes ?? '');
       out.push({
         title,
         icon: fileName(row.icon),
         count: amount ? Number(amount[0].replace(/,/g, '')) : undefined,
         requirement: plainText(row.requirement ?? ''),
         foundInRaid: fir === undefined ? undefined : /yes|✔/i.test(fir),
+        ...(notes ? { notes } : {}),
       });
     }
   }

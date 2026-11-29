@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMapData, type GuidePlaces, markedPins, mentions, questPins } from './build-maps.ts';
+import { buildMapData, type GuidePlaces, markedPins, mentions, namedDoors, namesPlace, questPins } from './build-maps.ts';
 import { FIXTURE_GUIDE_PLACES, fixtureBundle } from './fixtures.ts';
 import { parseQuest } from './wiki-pages.ts';
 
@@ -98,6 +98,10 @@ describe('questPins', () => {
     marker('loot', 'Secure Folder 0031', [], 'customs', 6, 6),
     marker('locked', 'Dorm Room 314', ['Dorm room 314 marked key'], 'woods', 7, 7),
     marker('exit', 'Outskirts', [], 'woods', 8, 8),
+    // One key that opens three doors.
+    marker('locked', 'Medical Tent Emergency Exit', ['Factory emergency exit key'], 'customs', 9, 9),
+    marker('locked', 'Cellars Entrance', ['Factory emergency exit key'], 'customs', 10, 10),
+    marker('locked', 'Locked Room', ['Factory emergency exit key'], 'customs', 11, 11),
   ];
   const mapIdOf = (name: string) => ({ customs: 'customs', woods: 'woods' })[name.toLowerCase()];
   const isKey = (name: string) => /\bkey\b/i.test(name);
@@ -131,10 +135,56 @@ describe('questPins', () => {
     expect(pins('* Survive and extract from [[Woods]] through Outskirts\n* Survive and extract through Outskirts')).toEqual(['0 extract woods Outskirts']);
   });
 
+  // A "Related Quest Items" table that needs a key.
+  const table = (key: string, notes = '') =>
+    `==Guide==\n{|class="wikitable"\n! colspan="6" |Related Quest Items\n|-\n!Icon\n!Item name\n!Amount\n!Requirement\n!Notes\n|-\n|[[File:Key.png]]\n|[[${key}]]\n|1\n|Required\n|${notes}\n|}`;
+
   it('places the doors of the keys the quest needs, once', () => {
-    const table = `==Guide==\n{|class="wikitable"\n! colspan="6" |Related Quest Items\n|-\n!Icon\n!Item name\n!Amount\n!Requirement\n|-\n|[[File:Key.png]]\n|[[Dorm room 314 marked key]]\n|1\n|Required\n|}`;
-    expect(pins('* Find the stash', table)).toEqual(['- door customs Dorm Room 314']);
-    expect(pins('* Gain access to [[Dorm room 314 marked key|the room]]', table)).toEqual(['0 door customs Dorm Room 314']);
+    expect(pins('* Find the stash', table('Dorm room 314 marked key'))).toEqual(['- door customs Dorm Room 314']);
+    expect(pins('* Gain access to [[Dorm room 314 marked key|the room]]', table('Dorm room 314 marked key'))).toEqual(['0 door customs Dorm Room 314']);
+  });
+
+  it('places only the doors of a key that the objective or the item table names', () => {
+    const access = '* Gain access to the [[Factory emergency exit key|locked room]] in the office hallway on the third floor';
+    expect(pins(access)).toEqual(['0 door customs Locked Room']);
+    // The objective names no door, the table's notes do; the table's key is the objective's.
+    const worker = 'Unlocks the door to the "Med Tent Gate" extraction where the dead worker is located.';
+    expect(pins('* Take the dead worker\'s blood sample', table('Factory emergency exit key', worker))).toEqual([
+      '- door customs Medical Tent Emergency Exit',
+    ]);
+    expect(pins('* Check the [[Factory emergency exit key|room]]', table('Factory emergency exit key', worker))).toEqual([
+      '0 door customs Medical Tent Emergency Exit',
+    ]);
+    // Nothing names one but the key's own name: all of them.
+    expect(pins('* Use the [[Factory emergency exit key]]')).toEqual([
+      '0 door customs Medical Tent Emergency Exit',
+      '0 door customs Cellars Entrance',
+      '0 door customs Locked Room',
+    ]);
+  });
+
+  it('places a key that leads to the thing to find at its door, not where the key lies', () => {
+    expect(pins('* Locate and obtain the [[Secure Folder 0031|folder]] in [[Dorm room 314 marked key|room 314]] on [[Customs]]')).toEqual([
+      '0 item customs Secure Folder 0031',
+      '0 door customs Dorm Room 314',
+    ]);
+  });
+
+  it('places the doors the objectives name as where to go', () => {
+    expect(pins('* Gain access to dorm room 314 on [[Customs]]')).toEqual(['0 door customs Dorm Room 314']);
+    // The door's name in the key's name is no place to go.
+    expect(pins('* Obtain the [[Dorm room 314 marked key]]')).toEqual(['0 key customs Dorm Room 314 Marked Key']);
+    expect(namesPlace('Stash the drive in the server room near the weapon testing area in The Lab', 'Server Room')).toBe(true);
+    expect(namesPlace('Stash the drive in the server room near the weapon testing area in The Lab', 'Weapon Testing Area')).toBe(false);
+    expect(namesPlace('Locate the third pharmacy at Cardinal apartment complex on Streets', 'Cardinal Apartment')).toBe(false);
+  });
+
+  it('tells doors apart by their own words', () => {
+    const doors = [{ title: "Human Experiment's Area (Black)" }, { title: "Kruglov's Office (Black)" }, { title: 'Weapon Testing Area' }];
+    expect(namedDoors(doors, ['Search the human experiment room in The Lab'])).toEqual([doors[0]]);
+    // Words like "room" or "office" alone name no door.
+    expect(namedDoors(doors, ['Search the office room'])).toEqual(doors);
+    expect(namedDoors(doors, [undefined, 'Search the weapon testing area'])).toEqual([doors[2]]);
   });
 
   it('matches names as whole words', () => {

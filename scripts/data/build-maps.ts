@@ -41,6 +41,56 @@ export const mentions = (text: string, name: string) => {
   return words.length > 2 && ` ${looseKey(text)} `.includes(` ${words} `);
 };
 
+const NEAR = /\b(?:near|next to|behind|beside|by|opposite|across from|past|between|around)(?: the)? $/;
+const PHRASE_END = /^ (?:(?:and|at|by|for|from|in|inside|near|of|on|or|then|to|with)\b|$)/;
+
+/**
+ * Whether a text names a place as where to go: "gain access to dorm room 214 on Customs", not "the
+ * server room near the weapon testing area", "the Cardinal apartment complex" (the name goes on) or
+ * the Portable bunkhouse key (a key's name, in `keys`, is no place).
+ */
+export function namesPlace(text: string, name: string, keys: string[] = []): boolean {
+  const words = looseKey(name);
+  if (words.length < 3) return false;
+  let loose = ` ${looseKey(text)} `;
+  for (const key of keys) loose = loose.split(` ${looseKey(key)} `).join(' , ');
+  for (let at = loose.indexOf(` ${words} `); at >= 0; at = loose.indexOf(` ${words} `, at + 1)) {
+    if (!NEAR.test(loose.slice(0, at + 1)) && PHRASE_END.test(loose.slice(at + words.length + 1))) return true;
+  }
+  return false;
+}
+
+const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'into', 'of', 'on', 'or', 'the', 'to', 'with']);
+/** Words of door names that tell no door from another by themselves. */
+const PLAIN = new Set(['area', 'building', 'door', 'doors', 'entrance', 'exit', 'floor', 'gate', 'hall', 'hallway', 'key', 'office', 'room', 'rooms']);
+const nameWords = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/['’]s\b/g, '')
+    .split(/[^\p{L}\p{N}#]+/u)
+    .filter((w) => w && !SMALL.has(w));
+
+/**
+ * Of the doors a key opens, those that the first text naming any of them names the most words of,
+ * apart from the key's own name; all of them when no text names one. "The locked room in the office
+ * hallway" is the Locked Room, not the other doors of the Factory emergency exit key.
+ */
+export function namedDoors<T extends { title: string }>(doors: T[], texts: (string | undefined)[], key = ''): T[] {
+  if (doors.length < 2) return doors;
+  const own = new Set(nameWords(key));
+  for (const text of texts) {
+    const said = new Set(nameWords(text ?? '').filter((w) => !own.has(w)));
+    const score = (door: T) => {
+      const hits = nameWords(door.title).filter((w) => said.has(w));
+      return hits.some((w) => !PLAIN.has(w)) ? hits.length : 0;
+    };
+    const best = Math.max(...doors.map(score));
+    if (best > 0) return doors.filter((door) => score(door) === best);
+  }
+  return doors;
+}
+
 export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki', guide: GuidePlaces = {}): MapData {
   const title = (t: string) => resolveTitle(wiki.aliases, t);
   const imageUrl = (file?: string) => (file ? wiki.images.get(fileKey(file)) : undefined);
@@ -163,22 +213,29 @@ export function questPins(
       out.push(pin);
     }
   };
+  // What the quest's item table says a key is for, such as the room it opens.
+  const notes = new Map(quest.items.filter((row) => row.notes).map((row) => [title(row.title), row.notes]));
+  const opened = new Set<string>();
+  const doorsOf = (key: string, here: Placed[]) => here.filter((m) => m.kind === 'locked' && m.links.includes(key));
   for (const [index, objective] of quest.objectives.entries()) {
     // An objective that names maps is on those; others are on the quest's maps.
     const own = new Set(objective.links.map(mapIdOf).filter((m): m is string => !!m));
     const maps = own.size ? own : questMaps;
     const here = markers.filter((m) => maps.has(m.mapId));
     const links = objective.links.map(title);
+    const thing = links.find((link) => !mapIdOf(link));
     for (const link of links) {
       if (mapIdOf(link)) continue;
       if (isKey(link)) {
-        // A key to find, or to hand over or sell (after finding it), is where it lies; else its door.
-        const find = FIND.test(objective.text) || ['giveItem', 'sellItem'].includes(objectiveType(objective.text));
-        add(
-          here.filter((m) => (find ? m.kind === 'key' || m.kind === 'keycard' : m.kind === 'locked') && m.links.includes(link)),
-          find ? 'key' : 'door',
-          index,
-        );
+        // A key to find (the thing the objective finds, not the key to where it is), or to hand over
+        // or sell after finding it, is where it lies; else its door, the one the objective names.
+        const find = (FIND.test(objective.text) && link === thing) || ['giveItem', 'sellItem'].includes(objectiveType(objective.text));
+        if (find) add(here.filter((m) => (m.kind === 'key' || m.kind === 'keycard') && m.links.includes(link)), 'key', index);
+        else {
+          const doors = namedDoors(doorsOf(link, here), [objective.text, notes.get(link)], link);
+          add(doors, 'door', index);
+          if (doors.length) opened.add(link);
+        }
       }
       if (KILL.test(objective.text)) add(here.filter((m) => m.kind === 'boss' && m.links.includes(link)), 'boss', index);
       add(
@@ -189,12 +246,17 @@ export function questPins(
     }
     if (EXIT.test(objective.text)) add(here.filter((m) => EXITS.has(m.kind) && mentions(objective.text, m.title)), 'extract', index);
     add(here.filter((m) => m.kind === 'switch' && m.title.length > 6 && mentions(objective.text, m.title)), 'switch', index);
+    // "Gain access to dorm room 214": a door the objective names as its place, whatever key opens it.
+    const keys = links.filter((link) => isKey(link));
+    add(here.filter((m) => m.kind === 'locked' && m.title.length > 6 && namesPlace(objective.text, m.title, keys)), 'door', index);
     add(here.filter((m) => m.kind === 'quest' && mentions(objective.text, m.title)), 'item', index);
   }
+  // The keys the item table needs that no objective opens a door with: the doors its notes name.
   const here = markers.filter((m) => questMaps.has(m.mapId));
   for (const row of quest.items) {
-    if (!/required/i.test(row.requirement) || !isKey(row.title)) continue;
-    add(here.filter((m) => m.kind === 'locked' && m.links.includes(title(row.title))), 'door');
+    const key = title(row.title);
+    if (!/required/i.test(row.requirement) || !isKey(row.title) || opened.has(key)) continue;
+    add(namedDoors(doorsOf(key, here), [row.notes], key), 'door');
   }
   return out;
 }
