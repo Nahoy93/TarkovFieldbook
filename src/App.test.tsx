@@ -256,7 +256,7 @@ describe('App', () => {
 
     fireEvent.click(within(list).getByRole('button', { name: /^Checking/ }));
     const detail = screen.getByRole('region', { name: 'Checking' });
-    expect(within(detail).getByText('Quest · Prapor · level 2')).toBeTruthy();
+    expect(within(detail).getByText('Quest · Prapor · nivå 2')).toBeTruthy();
     const places = within(detail).getByRole('heading', { name: 'På kartan' }).closest('div') as HTMLElement;
     expect(within(places).getByRole('button', { name: 'Tanker Truck' }).closest('li')?.textContent).toBe('Tanker Truckdörr som nyckeln öppnar');
     expect(within(places).getByRole('button', { name: 'Truck location marked on map' }).closest('li')?.textContent).toBe(

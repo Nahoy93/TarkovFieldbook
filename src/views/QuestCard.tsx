@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { KeyIcon } from '../components/controls.tsx';
+import { CheckIcon, CrossIcon, ExternalIcon, KeyIcon, LockIcon } from '../components/controls.tsx';
 import { SeasonalNotes } from '../components/wiki.tsx';
 import type { Lookups } from '../data/useGameData.ts';
 import type { GameEvent, ProgressRequirement, Task, TaskRequirement, TraderRequirement, WikiNote } from '../data/types.ts';
@@ -26,6 +26,14 @@ interface Props {
 const isCondition = (note: WikiNote) => note.kind !== 'seasonalChange';
 
 const STATUS_CLASS = { available: 'p-avail', maybe: 'p-maybe', locked: 'p-locked', done: 'p-done', failed: 'p-failed' } as const;
+
+/** The mark in front of the status: a dot for open quests, a lock, a tick or a cross. */
+function StatusIcon({ status }: { status: TaskState['status'] }) {
+  if (status === 'locked') return <LockIcon />;
+  if (status === 'done') return <CheckIcon />;
+  if (status === 'failed') return <CrossIcon />;
+  return <span className="dot" aria-hidden="true" />;
+}
 
 export function QuestCard({ task, state, level, traderLevels, marks, events, tierDone, lookups, format, onMark, onMarkChain }: Props) {
   const { t } = useTranslation();
@@ -241,7 +249,10 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
       </div>
 
       <div className="qs">
-        <span className={`pill ${STATUS_CLASS[state.status]}`}>{t(`quests.statusPill.${state.status}`)}</span>
+        <span className={`pill ${STATUS_CLASS[state.status]}`}>
+          <StatusIcon status={state.status} />
+          {t(`quests.statusPill.${state.status}`)}
+        </span>
         {finished ? (
           <button type="button" className="btn sm" onClick={() => onMark(null)}>
             {t('quests.undo')}
@@ -249,6 +260,7 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
         ) : (
           <>
             <button type="button" className="btn sm pri" onClick={() => onMark('done')}>
+              <CheckIcon />
               {t('quests.markDone')}
             </button>
             {lockedByTasks && (
@@ -256,14 +268,16 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
                 {t('quests.markDoneChain')}
               </button>
             )}
-            <button type="button" className="lnk" onClick={() => onMark('failed')}>
+            <button type="button" className="btn sm fail" onClick={() => onMark('failed')}>
+              <CrossIcon />
               {t('quests.markFailed')}
             </button>
           </>
         )}
         {task.wiki && (
-          <a className="lnk" href={task.wiki} target="_blank" rel="noreferrer">
+          <a className="lnk wk" href={task.wiki} target="_blank" rel="noreferrer" title={t('quests.wikiTitle')}>
             {t('quests.wiki')}
+            <ExternalIcon />
           </a>
         )}
       </div>

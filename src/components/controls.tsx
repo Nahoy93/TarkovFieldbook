@@ -88,3 +88,37 @@ export function KeyIcon() {
     </svg>
   );
 }
+
+export function CheckIcon() {
+  return (
+    <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3 8.5L6.5 12L13 4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function CrossIcon() {
+  return (
+    <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M4 4L12 12M12 4L4 12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function LockIcon() {
+  return (
+    <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="currentColor" />
+      <path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** An arrow out of a box: the link opens another site in a new tab. */
+export function ExternalIcon() {
+  return (
+    <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M9 3H13V7M13 3L7.5 8.5M11.5 10V13H3V4.5H6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
