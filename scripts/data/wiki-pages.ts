@@ -303,12 +303,11 @@ const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i;
 /**
  * The pictures of a page's "Guide" section and its subsections: gallery lines ("File:A.png|Caption")
  * and pictures shown large ("[[File:A.png|thumb|Caption]]", 200px or more). Item icons sit in tables
- * and small inline pictures, which are left out.
+ * and small inline pictures, which are left out. A page with two "Guide" sections (one with the
+ * quest items' table, one with the text) has the pictures of both.
  */
 export function guidePictures(text: string): WikiPicture[] {
   const all = sections(text);
-  const start = all.findIndex((s) => s.level > 0 && /^guide$/i.test(s.heading));
-  if (start < 0) return [];
   const out: WikiPicture[] = [];
   const add = (file: string, options: string[], section?: string) => {
     const name = file.replace(/^\s*(?:file|image)\s*:/i, '').replace(/_/g, ' ').trim();
@@ -316,23 +315,27 @@ export function guidePictures(text: string): WikiPicture[] {
     const caption = plainText(options.filter((o) => !PICTURE_OPTION.test(o)).at(-1) ?? '');
     out.push({ file: name, ...(caption ? { caption } : {}), ...(section ? { section } : {}) });
   };
-  const { level } = all[start];
-  for (const [n, s] of all.slice(start).entries()) {
-    if (n > 0 && s.level <= level) break;
-    const section = n > 0 ? s.heading : undefined;
-    const body = withoutTables(s.body);
-    for (const gallery of body.matchAll(/<gallery[^>]*>([\s\S]*?)<\/gallery>/gi)) {
-      for (const line of gallery[1].split('\n')) {
-        const [file = '', ...options] = splitBars(line.trim());
-        if (file.trim()) add(file, options, section);
+  let read = 0; // sections already read, so that a "Guide" inside a "Guide" is read once
+  all.forEach((guide, start) => {
+    if (start < read || guide.level === 0 || !/^guide$/i.test(guide.heading)) return;
+    for (const [n, s] of all.slice(start).entries()) {
+      if (n > 0 && s.level <= guide.level) break;
+      read = start + n + 1;
+      const section = n > 0 ? s.heading : undefined;
+      const body = withoutTables(s.body);
+      for (const gallery of body.matchAll(/<gallery[^>]*>([\s\S]*?)<\/gallery>/gi)) {
+        for (const line of gallery[1].split('\n')) {
+          const [file = '', ...options] = splitBars(line.trim());
+          if (file.trim()) add(file, options, section);
+        }
+      }
+      for (const link of body.replace(/<gallery[^>]*>[\s\S]*?<\/gallery>/gi, '').matchAll(/\[\[\s*(?:file|image)\s*:([^\]|]+)((?:\|(?:[^[\]]|\[\[[^\]]*\]\])*)?)\]\]/gi)) {
+        const options = splitBars(link[2]).slice(1);
+        const width = Math.max(0, ...options.map((o) => Number(/^\s*(\d+)\s*(?:x\d+\s*)?px\s*$/i.exec(o)?.[1] ?? 0)));
+        if (options.some((o) => /^\s*(?:thumb(?:nail)?|frame)\s*$/i.test(o)) || width >= 200) add(link[1], options, section);
       }
     }
-    for (const link of body.replace(/<gallery[^>]*>[\s\S]*?<\/gallery>/gi, '').matchAll(/\[\[\s*(?:file|image)\s*:([^\]|]+)((?:\|(?:[^[\]]|\[\[[^\]]*\]\])*)?)\]\]/gi)) {
-      const options = splitBars(link[2]).slice(1);
-      const width = Math.max(0, ...options.map((o) => Number(/^\s*(\d+)\s*(?:x\d+\s*)?px\s*$/i.exec(o)?.[1] ?? 0)));
-      if (options.some((o) => /^\s*(?:thumb(?:nail)?|frame)\s*$/i.test(o)) || width >= 200) add(link[1], options, section);
-    }
-  }
+  });
   return out;
 }
 

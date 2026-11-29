@@ -346,4 +346,29 @@ File:Second spawn.png
     ]);
     expect(guidePictures('==Objectives==\n* Survive')).toEqual([]);
   });
+
+  it('reads every Guide section of a page that has two', () => {
+    const text = `==Guide==
+{|class="wikitable"
+|[[File:Processor icon.png|link=Processor]]
+|}
+
+==Guide==
+In this quest you have to stash the items in the drug lab.
+<gallery>
+File:DrugLabMap.png|Drug lab location marked on map
+</gallery>
+
+{{Navbox quests}}`;
+    expect(guidePictures(text)).toEqual([{ file: 'DrugLabMap.png', caption: 'Drug lab location marked on map' }]);
+  });
+
+  it('reads a Guide subsection inside the Guide section once', () => {
+    const text = `==Guide==
+===Guide===
+<gallery>
+File:Room map.png|Room marked on map
+</gallery>`;
+    expect(guidePictures(text)).toEqual([{ file: 'Room map.png', caption: 'Room marked on map', section: 'Guide' }]);
+  });
 });
