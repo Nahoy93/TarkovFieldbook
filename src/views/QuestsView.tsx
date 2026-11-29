@@ -10,9 +10,13 @@ import {
   isForFaction,
   kappaProgress,
   marksWithPrerequisites,
+  isQuestSort,
+  QUEST_SORTS,
+  sortQuests,
   sortTasks,
   tierKey,
   tradersWithLevels,
+  type QuestSort,
   type TaskState,
   type TaskStatus,
 } from '../domain/quests.ts';
@@ -27,6 +31,17 @@ const PAGE = 40;
 /** The event filter: every quest (null), the quests of all running events, or one event's id. */
 type EventFilter = string | null;
 const ALL_EVENTS = '*';
+/** The chosen sort order is remembered in this browser only; it is not part of the saved progress. */
+const SORT_KEY = 'tarkovfieldbook.questSort';
+
+function savedSort(): QuestSort {
+  try {
+    const value = localStorage.getItem(SORT_KEY);
+    return isQuestSort(value) ? value : 'trader';
+  } catch {
+    return 'trader';
+  }
+}
 
 /** An event above its quests: when it runs, what it changes and how many of its quests the filters show. */
 function EventHeader({ event, today, shown, total, format }: { event: GameEvent; today: string; shown: number; total: number; format: Format }) {
@@ -107,11 +122,20 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
   const [shown, setShown] = useState(PAGE);
   const [moreFilters, setMoreFilters] = useState(false);
   const [eventFilter, setEventFilter] = useState<EventFilter>(null);
+  const [sort, setSort] = useState<QuestSort>(savedSort);
   const query = useDeferredValue(search.trim());
 
   const tasks = useMemo(
-    () => sortTasks(data.tasks.filter((task) => isForFaction(task, profile.faction)), data.traders),
-    [data.tasks, data.traders, profile.faction],
+    () =>
+      sortQuests(
+        sortTasks(
+          data.tasks.filter((task) => isForFaction(task, profile.faction)),
+          data.traders,
+        ),
+        sort,
+        lookups.mapName,
+      ),
+    [data.tasks, data.traders, profile.faction, sort, lookups],
   );
   const states = useMemo(() => computeTaskStates(tasks, profile), [tasks, profile]);
   const tiers = useMemo(() => completedByTier(tasks, profile.tasks), [tasks, profile.tasks]);
@@ -156,6 +180,15 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
   const resetPaging = <T,>(fn: (v: T) => void) => (v: T) => {
     fn(v);
     setShown(PAGE);
+  };
+  const changeSort = (value: string) => {
+    if (!isQuestSort(value)) return;
+    resetPaging(setSort)(value);
+    try {
+      localStorage.setItem(SORT_KEY, value);
+    } catch {
+      // Private windows can refuse storage; the order then lasts until the page is reloaded.
+    }
   };
 
   // With an event chosen the list is grouped by event, each with all of its quests (events have few).
@@ -309,7 +342,19 @@ export function QuestsView({ data, lookups }: { data: GameData; lookups: Lookups
       </aside>
 
       <section className="ql" aria-live="polite">
-        <p className="cnt-line">{t('quests.showing', { count: visible.length })}</p>
+        <div className="qlh">
+          <p className="cnt-line">{t('quests.showing', { count: visible.length })}</p>
+          <label className="fld srt">
+            <span>{t('quests.sort')}</span>
+            <select value={sort} onChange={(e) => changeSort(e.target.value)}>
+              {QUEST_SORTS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`quests.sortBy.${value}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         {profile.faction === null && <p className="hint">{t('quests.chooseFaction')}</p>}
         {status === 'maybe' && <p className="hint">{t('quests.maybeHint')}</p>}
         {visible.length === 0 && groups.length === 0 && <p className="empty">{t('quests.empty')}</p>}

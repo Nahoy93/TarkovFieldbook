@@ -5,6 +5,7 @@ import {
   isForFaction,
   kappaProgress,
   marksWithPrerequisites,
+  sortQuests,
   sortTasks,
   tierKey,
   tradersWithLevels,
@@ -228,5 +229,34 @@ describe('sortTasks and kappaProgress', () => {
       makeTask('d'),
     ];
     expect(kappaProgress(tasks, progress({ tasks: { a: 'done', d: 'done' } }))).toEqual({ done: 1, total: 2 });
+  });
+});
+
+describe('sortQuests', () => {
+  const xp = (value: number) => ({ xp: value, standing: [], items: [], offers: [], skills: [], traders: [] });
+  const tasks = [
+    makeTask('a', { name: 'Gunsmith - Part 10', minLevel: 30, mapId: 'woods', rewards: xp(100) }),
+    makeTask('b', { name: 'Gunsmith - Part 2', minLevel: 5, mapId: null, rewards: xp(900) }),
+    makeTask('c', { name: 'debut', minLevel: 5, mapId: 'customs', rewards: xp(500) }),
+  ];
+  const mapName = (id: string | null) => (id ? id[0].toUpperCase() + id.slice(1) : undefined);
+  const ids = (by: Parameters<typeof sortQuests>[1]) => sortQuests(tasks, by, mapName).map((t) => t.id);
+
+  it('keep the default order for trader', () => {
+    expect(ids('trader')).toEqual(['a', 'b', 'c']);
+  });
+  it('sort names alphabetically, ignoring case and with numbers in order', () => {
+    expect(ids('name')).toEqual(['c', 'b', 'a']);
+    expect(ids('nameDesc')).toEqual(['a', 'b', 'c']);
+  });
+  it('sort by level, then name', () => {
+    expect(ids('level')).toEqual(['c', 'b', 'a']);
+    expect(ids('levelDesc')).toEqual(['a', 'c', 'b']);
+  });
+  it('sort by map name with quests for any map last', () => {
+    expect(ids('map')).toEqual(['c', 'a', 'b']);
+  });
+  it('sort by most XP first', () => {
+    expect(ids('xp')).toEqual(['b', 'c', 'a']);
   });
 });

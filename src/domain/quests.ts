@@ -201,6 +201,37 @@ export function sortTasks(tasks: Task[], traders: Trader[]): Task[] {
   );
 }
 
+/** The orders the quest list can be sorted in. 'trader' is the default: trader, then level, then name. */
+export const QUEST_SORTS = ['trader', 'name', 'nameDesc', 'level', 'levelDesc', 'map', 'xp'] as const;
+export type QuestSort = (typeof QUEST_SORTS)[number];
+
+export const isQuestSort = (value: unknown): value is QuestSort => QUEST_SORTS.includes(value as QuestSort);
+
+const byName = (a: Task, b: Task) => a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' });
+
+/**
+ * Sorts quests that are already in the default order (sortTasks). The sort is stable, so equal quests keep that order.
+ * mapName names a map id; quests for any map come last when sorted by map.
+ */
+export function sortQuests(tasks: Task[], by: QuestSort, mapName: (id: string | null) => string | undefined): Task[] {
+  if (by === 'trader') return tasks;
+  const map = (task: Task) => (task.mapId === null ? undefined : mapName(task.mapId));
+  const compare: Record<Exclude<QuestSort, 'trader'>, (a: Task, b: Task) => number> = {
+    name: byName,
+    nameDesc: (a, b) => byName(b, a),
+    level: (a, b) => a.minLevel - b.minLevel || byName(a, b),
+    levelDesc: (a, b) => b.minLevel - a.minLevel || byName(a, b),
+    map: (a, b) => {
+      const ma = map(a);
+      const mb = map(b);
+      if (ma === undefined || mb === undefined) return (ma === undefined ? 1 : 0) - (mb === undefined ? 1 : 0) || byName(a, b);
+      return ma.localeCompare(mb, 'en') || byName(a, b);
+    },
+    xp: (a, b) => b.rewards.xp - a.rewards.xp || byName(a, b),
+  };
+  return [...tasks].sort(compare[by]);
+}
+
 export interface KappaProgress {
   done: number;
   total: number;
