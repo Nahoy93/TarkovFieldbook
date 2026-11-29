@@ -2,6 +2,23 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** quest-requirements (see `.10x/decisions/sde/quest-requirements.md`) and the second look at the maps (`.10x/decisions/sde/quest-map.md`, "Second look at the maps"), on branch `claude/quest-requirements`
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm test && npm run build`.
+- With live data, a new PvP profile at level 1: Acquaintance (Jaeger) is locked by "Introduction (klar)", Honest Review by "A Helping Hand (påbörjad)"; Introduction's reward says "Låser upp handlaren Jaeger".
+- Mark The Huntsman Path - Sadist done: A Difficult Choice is locked with a red "Antingen detta eller The Huntsman Path - Sadist", leaves the map and its keycards leave the item list.
+- Key Partner's requirement chip reads "Hindsight 20/20 (klar, +6 h)".
+- The map: on Lighthouse with Make Amends - Security only maybe, the list has "1 kanske aktiv" and choosing it shows its 4 pins; To the Light - The Other Side on Reserve shows all 4 pins beside the panel.
+
+**What to review**
+- `needed` in `scripts/data/build.ts` (what each quest needs before it, either-or quests included), and the choice pairs.
+- The zoom-out in `flyBeside` (`src/views/map/LeafletMap.tsx`), which lowers the map's least zoom.
+
+## Handoff history
+
+### SDE → QA / review (quest-map, the review of all active quests' places)
+
 **Feature:** quest-map, the review of all active quests' places (see `.10x/decisions/sde/quest-map.md`, "Review of all active quests' places"), on main
 
 **What to test**
@@ -12,8 +29,6 @@
 **What to review**
 - The `add` places in `scripts/guide-places/review.json` against the pictures (each has why); the new `drop` for DrugLabMap.png.
 - `guidePictures` reading every Guide section (`scripts/data/wiki-pages.ts`).
-
-## Handoff history
 
 ### SDE → QA / review (quest-map with the guide places)
 

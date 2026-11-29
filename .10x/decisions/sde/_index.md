@@ -8,6 +8,7 @@
 | phase-2-wiki-events-season | Unlock counters by tier, running events grouped by event, seasonal mode | On main, live |
 | wiki-only | All game data from the Escape from Tarkov Wiki; tarkov.dev removed; map cards from location pages; saved progress moved to the new ids | On main, live |
 | quest-map | Own interactive maps (Leaflet) with the wiki's map pictures and markers, pins and guide pictures for the active quests (`maps.json`), and the places the guides' map pictures mark (`guide-places.json`) | On main, live (with the review of all active quests' places) |
+| quest-requirements | Quest requirements checked against the wiki; traders opened by a quest (Jaeger, BTR Driver), choices, waits, maybe quests on the map | On branch `claude/quest-requirements`, waiting for the owner's OK |
 
 ## Cross-cutting notes
 
