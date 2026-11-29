@@ -2,7 +2,7 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** quest-requirements (see `.10x/decisions/sde/quest-requirements.md`) and the second look at the maps (`.10x/decisions/sde/quest-map.md`, "Second look at the maps"), on branch `claude/quest-requirements`
+**Feature:** quest-requirements (see `.10x/decisions/sde/quest-requirements.md`) and the second look at the maps (`.10x/decisions/sde/quest-map.md`, "Second look at the maps"), on main, rebased on the quest sorting and clearer buttons (#2)
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm test && npm run build`.
