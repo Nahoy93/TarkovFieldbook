@@ -11,7 +11,11 @@ jobs:
       - run: |
           API=https://escapefromtarkov.fandom.com/api.php
           q() { curl -s -G -A "quest-data-sync/1.0" -H "accept: application/json" "$API" --data-urlencode format=json --data-urlencode formatversion=2 "$@"; }
-          q --data-urlencode action=query --data-urlencode list=search --data-urlencode "srsearch=intitle:Gunsmith" --data-urlencode srlimit=50 | jq -r '.query.search[].title' | tee titles.txt
-          T=$(grep -i "gunsmith" titles.txt | head -50 | paste -sd'|')
+          q --data-urlencode action=query --data-urlencode list=allpages --data-urlencode apprefix=Gunsmith --data-urlencode aplimit=100 | tee a.json; echo
+          q --data-urlencode action=query --data-urlencode list=categorymembers --data-urlencode "cmtitle=Category:Quests" --data-urlencode cmlimit=max > c.json
+          jq -r '.query.categorymembers[].title' c.json | grep -i -E "gun|smith|mechanic" || true
+          jq -r '.query.categorymembers | length' c.json
+          T=$( (jq -r '.query.allpages[]?.title' a.json; jq -r '.query.categorymembers[].title' c.json | grep -i gunsmith) | sort -u | head -50 | paste -sd'|')
+          echo "TITLES: $T"
           q --data-urlencode action=query --data-urlencode prop=revisions --data-urlencode rvprop=content --data-urlencode rvslots=main --data-urlencode redirects=1 --data-urlencode "titles=$T" -o out.json
-          jq -r '.query.pages[] | "=====PAGE \(.title)\n\(.revisions[0].slots.main.content // "MISSING")"' out.json
+          jq -r '.query.pages[]? | "=====PAGE \(.title)\n\(.revisions[0].slots.main.content // "MISSING")"' out.json
