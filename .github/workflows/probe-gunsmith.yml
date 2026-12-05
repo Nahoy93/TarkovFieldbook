@@ -9,8 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for n in $(seq 1 25); do
-            echo "=====PAGE Gunsmith - Part $n"
-            curl -s -A "tarkovfieldbook-data/0.1" "https://escapefromtarkov.fandom.com/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&format=json&formatversion=2&titles=Gunsmith_-_Part_$n" | jq -r '.query.pages[0].revisions[0].slots.main.content // "MISSING"'
-            sleep 1
-          done
+          T=$(seq -f "Gunsmith - Part %g" 1 25 | paste -sd'|')
+          curl -s -G -A "quest-data-sync/1.0" -H "accept: application/json" "https://escapefromtarkov.fandom.com/api.php" \
+            --data-urlencode "action=query" --data-urlencode "prop=revisions" --data-urlencode "rvprop=content" \
+            --data-urlencode "rvslots=main" --data-urlencode "format=json" --data-urlencode "formatversion=2" \
+            --data-urlencode "redirects=1" --data-urlencode "titles=$T" -o out.json
+          head -c 300 out.json; echo
+          jq -r '.query.pages[] | "=====PAGE \(.title)\n\(.revisions[0].slots.main.content // "MISSING")"' out.json
