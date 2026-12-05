@@ -9,10 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          T=$(seq -f "Gunsmith - Part %g" 1 25 | paste -sd'|')
-          curl -s -G -A "quest-data-sync/1.0" -H "accept: application/json" "https://escapefromtarkov.fandom.com/api.php" \
-            --data-urlencode "action=query" --data-urlencode "prop=revisions" --data-urlencode "rvprop=content" \
-            --data-urlencode "rvslots=main" --data-urlencode "format=json" --data-urlencode "formatversion=2" \
-            --data-urlencode "redirects=1" --data-urlencode "titles=$T" -o out.json
-          head -c 300 out.json; echo
+          API=https://escapefromtarkov.fandom.com/api.php
+          q() { curl -s -G -A "quest-data-sync/1.0" -H "accept: application/json" "$API" --data-urlencode format=json --data-urlencode formatversion=2 "$@"; }
+          q --data-urlencode action=query --data-urlencode list=search --data-urlencode "srsearch=intitle:Gunsmith" --data-urlencode srlimit=50 | jq -r '.query.search[].title' | tee titles.txt
+          T=$(grep -i "gunsmith" titles.txt | head -50 | paste -sd'|')
+          q --data-urlencode action=query --data-urlencode prop=revisions --data-urlencode rvprop=content --data-urlencode rvslots=main --data-urlencode redirects=1 --data-urlencode "titles=$T" -o out.json
           jq -r '.query.pages[] | "=====PAGE \(.title)\n\(.revisions[0].slots.main.content // "MISSING")"' out.json
