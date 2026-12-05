@@ -252,11 +252,11 @@ File:Bronze pocket watch location.png|The watch in the [[Machinery key|locked]] 
 ==Rewards==
 * +9,000 [[EXP]]
 
-@page Gunsmith - Part 1
+@page Gunsmith - MP-133
 @categories Quests
 {{Infobox quest
 |given by        =[[Mechanic]]
-|location        =Any
+|location        =
 |LL requirement  =1
 |LL quests       =
 |previous        =
@@ -267,10 +267,53 @@ File:Bronze pocket watch location.png|The watch in the [[Machinery key|locked]] 
 * Must be level 2 to start this quest.
 
 ==Objectives==
-* Modify an MP-133 to comply with the given specifications
+* Modify an [[MP-133]] to comply with the given specifications
 
 ==Rewards==
-* +4,000 [[EXP]]
+* +3,000 [[EXP]]
+
+==Guide==
+[[MP-133]] specifications:
+* 60 Durability
+* 45 or greater ergonomics
+* 850 or less recoil
+* 4 or fewer cells of space
+* A magazine with a capacity of at least 5
+* Any [[Weapon mods#Tactical combo devices|tactical device]] (such as the [[NcSTAR Tactical Blue Laser]])
+* [[MP-133/153 plastic pistol grip]] (Black)
+
+==Build==
+'''This is one example of many possible configurations.'''
+====<font color="red">Notes:</font>====
+* This build is based on a standard [[MP-133]] from [[Jaeger]] LL1.
+* The quest check mark is not consistent even when all requirements are met, it not being present doesn't mean the gun can't be handed over.
+<div style="display:table"><tabber>Shopping List=
+<div class="mobileonly">'''Shopping List'''</div>
+{| class="wikitable sortable"
+!Icon
+!Attachment
+!Sold By
+!Loyalty Level
+|-
+![[File:Custommp133.png|frameless|link=MP-133 custom plastic forestock with rails]]
+|[[MP-133 custom plastic forestock with rails]]
+|[[Mechanic]]<hr/>[[Jaeger]]
+|LL1 (Barter)<hr/>LL2
+|-
+! colspan="4" |OR
+|-
+![[File:shottypistolgripstockicon.png|frameless|link=MP-133/153 plastic pistol grip]]
+|[[MP-133/153 plastic pistol grip]]
+|[[Jaeger]]
+|LL1
+|}
+|-|Inspect View=
+<div class="mobileonly">'''Inspect View'''</div>
+[[File:Gunsmithpart1Modding2.png|link={{filepath:Gunsmithpart1Modding2.png}}]]
+|-|Modding Screen=
+<div class="mobileonly">'''Modding Screen'''</div>
+[[File:Gunsmithpart1Modding.png|800px|link={{filepath:Gunsmithpart1Modding.png}}]]
+</tabber></div>
 
 @page Introduction
 @categories Quests
@@ -279,7 +322,7 @@ File:Bronze pocket watch location.png|The watch in the [[Machinery key|locked]] 
 |location        =[[Woods]]
 |LL requirement  =1
 |LL quests       =
-|previous        =[[Gunsmith - Part 1]]
+|previous        =[[Gunsmith - MP-133]]
 }}
 
 ==Requirements==
@@ -1150,6 +1193,9 @@ Click [[File:FS.png|link=]] for fullscreen. Separate map page [[Map:Customs|here
 |icon               =MP-133 icon.png
 |type               =Shotgun
 }}
+
+@page MP-133
+@redirect MP-133 12ga pump-action shotgun
 
 @page Bronze pocket watch
 @categories Quest Items

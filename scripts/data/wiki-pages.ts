@@ -1,4 +1,5 @@
 import type { WikiNote } from '../../src/data/types.ts';
+import { weaponBuilds, type WikiWeaponBuild } from './wiki-gunsmith.ts';
 import { fileName, headedRows } from './wiki-places.ts';
 import { bullets, parseDate, plainText, sectionBody, sections, tables, templateCalls, templateParams, titleKey, wikiLinks } from './wikitext.ts';
 
@@ -67,6 +68,8 @@ export interface WikiQuest {
   rewards: string[];
   /** The guide's pictures: where to go and what to look for. */
   pictures: WikiPicture[];
+  /** Gunsmith quests: the weapons to modify, their specifications and the guide's example builds. */
+  weapons: WikiWeaponBuild[];
 }
 
 /** A wait in minutes: `min`, or between `min` and `max`. */
@@ -221,6 +224,7 @@ export function parseQuest(page: WikiPage): WikiQuest {
     items: questItems(page.text),
     rewards: [],
     pictures: [],
+    weapons: weaponBuilds(page.text),
   };
 
   const addPrevious = (text: string) => {

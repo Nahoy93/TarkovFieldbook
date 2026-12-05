@@ -651,3 +651,38 @@ describe('buildSnapshot', () => {
     expect(seasonal.maps[0].notes).toEqual([{ kind: 'seasonalChange', text: 'Black Division operatives roam the map.' }]);
   });
 });
+
+describe('Gunsmith quests', () => {
+  it('give the weapon, what it must have and the example build, with icons and pictures', async () => {
+    const { fixtureSnapshot } = await import('./fixtures.ts');
+    const data = await fixtureSnapshot('pvp', TODAY);
+    const [build] = task(data, 'gunsmith-mp-133').weaponBuilds ?? [];
+    expect(build.weapon).toMatchObject({ id: 'mp-133-12ga-pump-action-shotgun', name: 'MP-133 12ga pump-action shotgun' });
+    expect(build.weapon.icon).toBe(icon('MP-133 icon.png'));
+    expect(build.specs.map((s) => [s.kind, s.compare, s.value])).toEqual([
+      ['durability', undefined, 60],
+      ['ergonomics', '>=', 45],
+      ['recoil', '<=', 850],
+      ['size', '<=', 4],
+      ['magazine', '>=', 5],
+      ['tacticalDevice', undefined, undefined],
+      ['part', undefined, undefined],
+    ]);
+    const grip = build.specs[6];
+    expect(grip).toMatchObject({ variant: 'Black', parts: [{ id: 'mp-133-153-plastic-pistol-grip', icon: icon('shottypistolgripstockicon.png') }] });
+    expect(build.notes).toEqual(['This build is based on a standard MP-133 from Jaeger LL1.']);
+    expect(build.shopping[0]).toMatchObject({
+      item: { id: 'mp-133-custom-plastic-forestock-with-rails' },
+      sellers: [
+        { traderId: 'mechanic', trader: 'Mechanic', offers: ['LL1 (Barter)'] },
+        { traderId: 'jaeger', trader: 'Jaeger', offers: ['LL2'] },
+      ],
+    });
+    expect(build.shopping[1]).toEqual({ heading: 'OR' });
+    expect(build.pictures).toEqual([
+      { url: fileUrl('Gunsmithpart1Modding.png'), thumb: thumb(fileUrl('Gunsmithpart1Modding.png'), 480) },
+      { url: fileUrl('Gunsmithpart1Modding2.png'), thumb: thumb(fileUrl('Gunsmithpart1Modding2.png'), 480) },
+    ]);
+    expect(task(data, 'debut').weaponBuilds).toBeUndefined();
+  });
+});

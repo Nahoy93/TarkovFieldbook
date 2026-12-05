@@ -82,6 +82,21 @@ describe('App', () => {
     expect(screen.queryByText('Bronze pocket watch')).toBeNull();
   });
 
+  it('shows what a Gunsmith weapon must have and the wiki’s example build', async () => {
+    act(() => useStore.getState().setLevel(2));
+    render(<App />);
+    const gunsmith = await screen.findByRole('article', { name: 'Gunsmith - MP-133' });
+    const weapon = within(gunsmith).getByRole('region', { name: 'Vapenkrav' });
+    expect(within(weapon).getByText('MP-133 12ga pump-action shotgun')).toBeTruthy();
+    for (const text of ['Hållbarhet 60', 'Ergonomi ≥ 45', 'Rekyl ≤ 850', 'Storlek ≤ 4 rutor', 'Magasin ≥ 5 skott', 'Valfri taktisk enhet (laser eller lampa)']) {
+      expect(within(weapon).getByText(text)).toBeTruthy();
+    }
+    expect(within(weapon).getByText('MP-133/153 plastic pistol grip (Black)')).toBeTruthy();
+    expect(within(weapon).getByText('Exempelbygge från wikin (2 delar)')).toBeTruthy();
+    expect(within(weapon).getByText('Mechanic LL1 (Barter) · Jaeger LL2')).toBeTruthy();
+    expect(within(weapon).getByRole('img', { name: 'Bild på bygget 1' })).toBeTruthy();
+  });
+
   it('switches language and counts hideout items', async () => {
     window.location.hash = '#/hideout';
     act(() => useStore.getState().setLang('en'));
