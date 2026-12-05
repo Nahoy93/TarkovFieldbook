@@ -5,6 +5,7 @@
  *
  * About 60 requests, a short pause between them. Page texts are CC BY-SA; the app credits the wiki.
  */
+import { weaponBuildLinks, weaponBuilds } from './wiki-gunsmith.ts';
 import { parseEvents, parseQuest, parseSeason, questInfobox, type WikiEvent, type WikiPage, type WikiQuest, type WikiSeason } from './wiki-pages.ts';
 import {
   parseHideout,
@@ -180,9 +181,9 @@ export const resolveTitle = (aliases: Map<string, string>, title: string) => {
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-/** Links of a quest's objective and reward lines and of its item table: the items it names. */
+/** Links of a quest's objective and reward lines, of its item table and of its weapon builds: the items it names. */
 function questLinks(page: WikiPage): string[] {
-  const links: string[] = [];
+  const links: string[] = weaponBuildLinks(weaponBuilds(page.text));
   for (const heading of [/^objectives$/i, /^rewards$/i]) for (const b of bullets(sectionBody(page.text, heading))) links.push(...wikiLinks(b.text));
   for (const table of tables(page.text)) {
     if (table.some((row) => row.some((cell) => /related quest items/i.test(cell)))) for (const row of table) links.push(...wikiLinks(row.join(' ')));
@@ -290,6 +291,10 @@ export async function fetchWiki(options: WikiFetchOptions): Promise<WikiBundle> 
     if (quest.removed || quest.arena) continue;
     for (const picture of quest.pictures) add(picture.file);
     guidePictures += quest.pictures.length;
+    for (const build of quest.weapons) {
+      for (const picture of build.pictures) add(picture);
+      for (const line of build.shopping) if ('icon' in line) add(line.icon);
+    }
   }
   const images = await imageAddresses(get, [...files], pause);
   const markers = [...interactiveMaps.values()].reduce((n, map) => n + map.markers.length, 0);

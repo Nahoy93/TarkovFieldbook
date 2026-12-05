@@ -5,6 +5,7 @@ import type { Lookups } from '../data/useGameData.ts';
 import type { GameEvent, ProgressRequirement, Task, TaskRequirement, TraderRequirement, WikiNote } from '../data/types.ts';
 import { checkable, isChosenAway, previousNote, traderRequirementMet, type TaskMark, type TaskState } from '../domain/quests.ts';
 import type { Format } from '../format.ts';
+import { WeaponBuilds } from './WeaponBuilds.tsx';
 
 interface Props {
   task: Task;
@@ -161,6 +162,9 @@ export function QuestCard({ task, state, level, traderLevels, marks, events, tie
           </ul>
         )}
         <SeasonalNotes notes={task.notes} />
+        {task.weaponBuilds && task.weaponBuilds.length > 0 && (
+          <WeaponBuilds builds={task.weaponBuilds} traderName={lookups.traderName} format={format} />
+        )}
 
         <div className="qx">
           <section aria-label={t('quests.requirements')}>

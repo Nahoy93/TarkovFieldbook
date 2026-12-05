@@ -22,6 +22,8 @@ import type {
   TaskRequirement,
   Trader,
   TraderRequirement,
+  WeaponBuild,
+  WeaponSpec,
   WikiNote,
 } from '../../src/data/types.ts';
 import { wikiThumb } from '../../src/data/pictures.ts';
@@ -242,6 +244,34 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
     return out;
   };
 
+  // Gunsmith quests: the weapon, its specifications and the guide's example build.
+  const weaponBuilds = (quest: WikiQuest): WeaponBuild[] =>
+    quest.weapons.map((b, i) => {
+      // The build notes are the page's, for all its weapons: shown once, with the first.
+      const notes = [...b.notes, ...(i === 0 ? b.buildNotes : [])];
+      return {
+        weapon: item(b.weapon),
+        specs: b.specs.map(({ parts, ...spec }): WeaponSpec => ({ ...spec, ...(parts?.length ? { parts: parts.map((p) => item(p)) } : {}) })),
+        notes,
+        shopping: b.shopping.map((line) =>
+          'heading' in line
+            ? line
+            : {
+                item: item(line.title, line.icon),
+                ...(line.variant ? { variant: line.variant } : {}),
+                sellers: line.sellers.map((s) => {
+                  const id = traderId(s.trader);
+                  return { ...(id ? { traderId: id } : {}), trader: s.trader, offers: s.offers };
+                }),
+              },
+        ),
+        pictures: b.pictures.flatMap((file) => {
+          const url = imageUrl(file);
+          return url ? [{ url, thumb: thumb(url, 480) }] : [];
+        }),
+      };
+    });
+
   const byTitle = new Map<string, string>();
   const tasks: Task[] = [];
   const pending = new Set<string>();
@@ -295,6 +325,8 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
       rewards: rewards(quest),
     };
     if (quest.tier !== undefined) task.tier = quest.tier;
+    const builds = weaponBuilds(quest);
+    if (builds.length) task.weaponBuilds = builds;
     const keys = quest.items.filter((row) => /required/i.test(row.requirement) && isKey(row.title)).map((row) => item(row.title, row.icon));
     if (keys.length) task.keys = [{ mapId: task.mapId, keys: [...new Map(keys.map((k) => [k.id, k])).values()] } satisfies TaskKeys];
     byTitle.set(key, id);

@@ -119,6 +119,7 @@ describe('parseQuest', () => {
       ],
       rewards: ['+11,700 [[EXP]]', '1× [[HK 416A5 5.56x45 assault rifle]]'],
       pictures: [],
+      weapons: [],
     });
   });
 

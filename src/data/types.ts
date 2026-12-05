@@ -112,6 +112,53 @@ export interface WikiNote {
   taskIds?: string[];
 }
 
+/** What a Gunsmith quest asks of the weapon ("45 or greater ergonomics", "A silencer", a named part). */
+export interface WeaponSpec {
+  kind:
+    | 'durability'
+    | 'ergonomics'
+    | 'recoil'
+    | 'sightingRange'
+    | 'weight'
+    | 'size'
+    | 'magazine'
+    | 'silencer'
+    | 'tacticalDevice'
+    | 'foregrip'
+    | 'part'
+    | 'other';
+  /** The wiki's line (English). */
+  text: string;
+  /** '>=', '<=', '>' or '<'; durability is an exact value. Weight is in kg, size in cells. */
+  compare?: string;
+  value?: number;
+  /** "A magazine with a capacity of 10 or no magazine". */
+  orNone?: boolean;
+  /** 'part': the parts the line names (usually one, "A + B" when they go together). */
+  parts?: ItemRef[];
+  /** 'part': the colour it must have ("Black"). */
+  variant?: string;
+}
+
+/** A part of the wiki's example build and who sells it ("LL1 (Barter)", "LL4"). */
+export interface ShoppingRow {
+  item: ItemRef;
+  variant?: string;
+  sellers: { traderId?: string; trader: string; offers: string[] }[];
+}
+
+/** A Gunsmith quest's weapon, its specifications and the wiki's example build. */
+export interface WeaponBuild {
+  weapon: ItemRef;
+  specs: WeaponSpec[];
+  /** Notes on the specifications and the example build (English). */
+  notes: string[];
+  /** The example build's parts; a heading ("OR", "Magazine - You only need one of the below") groups alternatives. */
+  shopping: (ShoppingRow | { heading: string })[];
+  /** Pictures of the example build (the modding screen, the inspect view); `thumb` is a smaller copy. */
+  pictures: { url: string; thumb: string }[];
+}
+
 export interface Task {
   id: string;
   name: string;
@@ -135,6 +182,8 @@ export interface Task {
   /** A choice in the game: once one of these quests is done, this one can no longer be done. */
   exclusive?: string[];
   notes?: WikiNote[];
+  /** Gunsmith quests: the weapons to modify and what they must have. */
+  weaponBuilds?: WeaponBuild[];
 }
 
 export interface TraderLevel {
