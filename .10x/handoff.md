@@ -2,7 +2,22 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** redesign (see `.10x/decisions/sde/redesign.md`), a pull request on top of main after the Story (#4)
+**Feature:** faction, level and loyalty from the game's log (see `.10x/decisions/sde/redesign.md`, "Faction, level and loyalty from the log"), a pull request on top of the redesign (#5)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- With live data, Get from the game with a real Logs folder: the summary names the faction if a BEAR-only or USEC-only quest is in the log, and the lowest level and loyalty levels the logged quests need, with the quest that needs them; "Uppdatera min profil" raises them and never lowers them.
+- A folder that also has an older wipe's sessions (another profile id in the application log): only the newest character's quests count, and the summary says how many older events it left out.
+- Following the game in Chrome or Edge: accepting a quest that needs a higher loyalty level raises it and the level, with a toast that says why.
+
+**What to review**
+- `summarize` and `logHints` in `src/app/logs.ts` (which character counts; the faction, level and loyalty a quest gives) and `raiseProfile` in `src/app/live.ts`.
+
+## Handoff history
+
+### SDE → QA / review (redesign)
+
+**Feature:** redesign (see `.10x/decisions/sde/redesign.md`), on main (#5)
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
@@ -16,8 +31,6 @@
 - `parseSession` in `src/app/logs.ts` against a real log folder.
 - `sanitize` in `src/state/profile.ts` (old saved settings count as onboarded).
 - The fit and drag limits in `src/pages/LMap.tsx`.
-
-## Handoff history
 
 ### SDE → QA / review (quest-requirements and the second look at the maps)
 

@@ -19,3 +19,19 @@ Asked 12 Dec 2026: "Kan du göra ett förslag på att designa om hela projektet?
 - The map is fitted beside what stands over it: the panel (400 px on the left, or 46 % of the height on a phone) and on wide screens the tools (64 px on the right). That room is also part of the drag limits, so a wide map such as Interchange is not pulled back under the panel.
 - `src/views/` and `src/components/` are gone; their behaviour moved to the pages and the model. `src/App.test.tsx` (23 tests in Swedish and English) covers the pages' behaviour, `src/snapshot.test.tsx` renders every page on the data build.
 - The cache places on Interchange are as good as re3mr's flags; the wiki says only some caches spawn in each raid.
+
+## Faction, level and loyalty from the log
+
+Asked 12 Dec 2026: "Kan du läsa in level och faktion också så det uppdateras efterhand från loggen?"
+
+The game writes neither the player's level nor the faction to its logs (TarkovMonitor's README: "PMC level information is not logged by the game"; group notifications name the other players only). So the quests in the log tell what they can (`logHints` in `src/app/logs.ts`):
+
+- **Faction**: the latest quest in the log that only BEAR or only USEC gets (34 such quests on the wiki).
+- **Level**: at least the highest level a logged quest needs, or the level its loyalty requirement needs (Textile - Part 1 needs Ragman LL4, which needs level 42). The quest's own level wins a tie, so the reason shown is the simplest.
+- **Loyalty levels**: at least the loyalty level a logged quest needs, per trader.
+- Values are only raised, never lowered (`raiseProfile` in `src/app/live.ts`): the import shows the hints with the quest behind each before "Uppdatera min profil", and following the game raises them with a toast that says why.
+- **Only the newest character counts**: the application log names the profile before each session (`SelectProfile ProfileId:… AccountId:…`), after the session mode. Per game mode the newest profile id wins; events of an older one (an earlier wipe) are left out and counted ("older" in the scan), and events without a profile count from the first time the newest profile was seen.
+
+Risks: a quest's loyalty requirement comes from its tier on the wiki, so a wrong tier there gives a wrong lowest level. A loyalty level the player has lost (reputation below the line) stays raised. If prestige keeps the profile id, quests from before the prestige still count.
+
+The flag that the app follows the game (`useLive`) moved to `src/app/liveFlag.ts`, so the main chunk no longer carries the log reader: 497 kB (155 kB gzip), with the reader in the settings panel's chunk.

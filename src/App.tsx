@@ -1,7 +1,7 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Ico, type IconName } from './app/icons.tsx';
-import { useLive } from './app/live.ts';
+import { useLive } from './app/liveFlag.ts';
 import { useBundle, useModel, type Model } from './app/model.ts';
 import { go, href, replace, useRoute, type Page } from './app/route.ts';
 import { Lightbox, Toasts, typing, useUI } from './app/ui.tsx';
