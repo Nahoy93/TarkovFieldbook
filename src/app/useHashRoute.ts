@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export const ROUTES = ['quests', 'map', 'hideout', 'items', 'settings'] as const;
+export const ROUTES = ['quests', 'story', 'map', 'hideout', 'items', 'settings'] as const;
 export type Route = (typeof ROUTES)[number];
 
 const segments = (hash: string) =>
