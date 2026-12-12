@@ -2,6 +2,25 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** redesign (see `.10x/decisions/sde/redesign.md`), a pull request on top of main after the Story (#4)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- Saved progress from the live site stays: open the new version in a browser that has progress, and the profile, quests, hideout levels, item counts, style and language are the same; no first-visit questions, a "What's new" button instead. A new browser gets the first visit (mode, faction, level, quests done, or the example profile, which can be undone).
+- With live data: mark a quest done in Quests, see the toast with what opened and undo it; Ctrl K and "nivå 25" sets the level; `#/settings` opens the settings panel; export and import a file.
+- The map with live data: Interchange and Customs fit beside the panel and the tools, and the fit button does the same; layer presets; Interchange's Caches layer shows 88 caches; Reserve's says the wiki has no places; raid mode; the Items tab ticks items while the map is open; on a phone the panel folds to the bottom.
+- Get from the game: choose a real Logs folder (Escape from Tarkov/Logs) and check the counts per mode against your quests.
+
+**What to review**
+- `buildModel` in `src/app/model.ts` (what every page reads) and `src/app/actions.ts` (marks and their undo).
+- `parseSession` in `src/app/logs.ts` against a real log folder.
+- `sanitize` in `src/state/profile.ts` (old saved settings count as onboarded).
+- The fit and drag limits in `src/pages/LMap.tsx`.
+
+## Handoff history
+
+### SDE → QA / review (quest-requirements and the second look at the maps)
+
 **Feature:** quest-requirements (see `.10x/decisions/sde/quest-requirements.md`) and the second look at the maps (`.10x/decisions/sde/quest-map.md`, "Second look at the maps"), on main, rebased on the quest sorting and clearer buttons (#2)
 
 **What to test**
@@ -14,8 +33,6 @@
 **What to review**
 - `needed` in `scripts/data/build.ts` (what each quest needs before it, either-or quests included), and the choice pairs.
 - The zoom-out in `flyBeside` (`src/views/map/LeafletMap.tsx`), which lowers the map's least zoom.
-
-## Handoff history
 
 ### SDE → QA / review (quest-map, the review of all active quests' places)
 
