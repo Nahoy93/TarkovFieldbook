@@ -15,7 +15,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { DataMeta, GameData, GameMode } from '../src/data/types.ts';
-import { buildMapData, type GuidePlaces } from './data/build-maps.ts';
+import { buildMapData, type CachePlaces, type GuidePlaces } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
 import { FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
 import { getJson } from './data/http.ts';
@@ -27,6 +27,7 @@ const MODES: GameMode[] = ['pvp', 'pve', 'seasonal'];
 
 /** The places the guides' map pictures mark (made by matching them with the maps, see README). */
 const readGuidePlaces = (): GuidePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'guide-places.json'), 'utf8')).pictures;
+const readCachePlaces = (): CachePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'cache-places.json'), 'utf8')).maps;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -116,7 +117,8 @@ async function main() {
     );
   }
   if (mapsWanted) {
-    const maps = buildMapData(read.wiki, read.source, read.source === 'fixtures' ? FIXTURE_GUIDE_PLACES : readGuidePlaces());
+    const fixtures = read.source === 'fixtures';
+    const maps = buildMapData(read.wiki, read.source, fixtures ? FIXTURE_GUIDE_PLACES : readGuidePlaces(), fixtures ? {} : readCachePlaces());
     const json = JSON.stringify(maps);
     writeFileSync(mapsPath, json);
     const markers = maps.plans.reduce((n, plan) => n + plan.markers.length, 0);

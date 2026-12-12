@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildMapData, type GuidePlaces, markedPins, mentions, namedDoors, namesPlace, questPins } from './build-maps.ts';
+import { addCaches, buildMapData, CACHE_TEXT, type GuidePlaces, markedPins, mentions, namedDoors, namesPlace, questPins } from './build-maps.ts';
+import type { MapPlan } from '../../src/data/types.ts';
 import { FIXTURE_GUIDE_PLACES, fixtureBundle } from './fixtures.ts';
 import { parseQuest } from './wiki-pages.ts';
 
@@ -58,6 +59,34 @@ describe('buildMapData', () => {
       ['marked', 1180, 1610, 90, 'Truck location marked on map'],
     ]);
     expect(data.pins.checking[1].image).toMatch(/\/Checking_Map\.png\/revision\/latest$/);
+  });
+});
+
+describe('addCaches', () => {
+  const plan = (mapId: string, markers: MapPlan['markers'] = []): MapPlan => ({ mapId, image: 'x', width: 10, height: 10, wiki: 'w', markers });
+
+  it('adds the caches another map of the wiki shows to a map whose interactive map marks none', () => {
+    const plans = [
+      plan('interchange'),
+      plan('reserve'),
+      plan('customs', [{ kind: 'cache', x: 1, y: 2, title: 'Ground Cache' }]),
+      plan('woods'),
+    ];
+    addCaches(plans, { interchange: { places: [[440.4, 1285]] }, reserve: { places: [] }, customs: { places: [[5, 5]] } });
+    expect(plans[0].markers).toEqual([{ kind: 'cache', x: 440, y: 1285, title: 'Cache', text: CACHE_TEXT }]);
+    expect(plans[0].cachesUnmarked).toBeUndefined();
+    // Reserve has caches per the wiki, marked nowhere.
+    expect(plans[1]).toMatchObject({ markers: [], cachesUnmarked: true });
+    // The interactive map's own caches win.
+    expect(plans[2].markers).toHaveLength(1);
+    expect(plans[3]).toEqual(plan('woods'));
+  });
+
+  it('has the caches of Interchange, and Reserve as marked nowhere', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const file = JSON.parse(await readFile(new URL('./cache-places.json', import.meta.url), 'utf8'));
+    expect(file.maps.interchange.places.length).toBe(88);
+    expect(file.maps.reserve.places).toEqual([]);
   });
 });
 
