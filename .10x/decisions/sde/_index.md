@@ -9,6 +9,7 @@
 | wiki-only | All game data from the Escape from Tarkov Wiki; tarkov.dev removed; map cards from location pages; saved progress moved to the new ids | On main, live |
 | quest-map | Own interactive maps (Leaflet) with the wiki's map pictures and markers, pins and guide pictures for the active quests (`maps.json`), and the places the guides' map pictures mark (`guide-places.json`) | On main, live (with the review of all active quests' places) |
 | quest-requirements | Quest requirements checked against the wiki; traders opened by a quest (Jaeger, BTR Driver), choices, waits, maybe quests on the map | On main (30 Nov 2026, on top of the quest sorting) |
+| redesign | The whole app in the design of the clickable prototype: overview, search everything, compact quest list, full-screen map panel, hideout and item filters, keep or sell, progress from the game's log folder, first visit; Interchange's hidden caches | Pull request (12 Dec 2026) |
 
 ## Cross-cutting notes
 
@@ -19,4 +20,5 @@
 - Pure logic lives in `src/domain/` and `scripts/data/` and is unit tested. Views stay thin.
 - Texts: `src/i18n/en.ts` defines the keys; `sv.ts` must match (enforced by `src/i18n/i18n.test.ts`).
 - Hash routing (`#/quests`, `#/map/customs`) so GitHub Pages needs no rewrites.
-- Heavy view code loads on demand (`React.lazy`): Leaflet only with the map, the id table only for old progress.
+- Heavy view code loads on demand (`React.lazy`): Leaflet only with the map, Story, search, the settings panel and the first visit when opened, the id table only for old progress and the game's log.
+- Pages stay thin: what several pages need is worked out once in `src/app/model.ts`; marks go through `src/app/actions.ts`, which offers an undo.

@@ -1,4 +1,4 @@
-import type { ItemRef, MapData, QuestPicture, QuestPin, Task } from '../../data/types.ts';
+import type { ItemRef, MapData, QuestPicture, QuestPin, Task } from '../data/types.ts';
 
 /** An active quest on one map, with its pins and pictures there. */
 export interface QuestOnMap {

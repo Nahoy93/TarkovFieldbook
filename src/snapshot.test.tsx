@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, configure, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App from './App.tsx';
 import type { Faction, GameData, GameMode, MapData } from './data/types.ts';
 import { hideoutNeeds, questNeeds } from './domain/items.ts';
 import { computeTaskStates } from './domain/quests.ts';
 import { setupI18n } from './i18n/index.ts';
-import { ROUTES } from './app/useHashRoute.ts';
+import { PAGES } from './app/route.ts';
+import { useUI } from './app/ui.tsx';
 import { useStore } from './state/store.ts';
 
 /**
@@ -27,7 +28,16 @@ const availableAtStart = (data: GameData, faction: Faction) =>
   [...computeTaskStates(data.tasks, { faction, level: 1, tasks: {} }).values()].filter((s) => s.status === 'available').length;
 
 describe.skipIf(present.length === 0)('data snapshots', () => {
-  beforeAll(() => {
+  beforeAll(async () => {
+    // The parts the app loads when first needed, loaded first so that a busy machine does not time them out.
+    configure({ asyncUtilTimeout: 3000 });
+    await Promise.all([
+      import('./overlays/Onboarding.tsx'),
+      import('./overlays/Palette.tsx'),
+      import('./overlays/SettingsSheet.tsx'),
+      import('./pages/LMap.tsx'),
+      import('./pages/Story.tsx'),
+    ]);
     setupI18n('en');
     vi.stubGlobal(
       'fetch',
@@ -44,6 +54,7 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
   afterEach(() => {
     cleanup();
     window.location.hash = '';
+    useUI.setState({ sheet: false });
     vi.restoreAllMocks();
   });
 
@@ -143,22 +154,29 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
     const errors = vi.spyOn(console, 'error');
     act(() => {
       useStore.getState().setLang('en');
+      useStore.getState().setOnboarded(true);
       useStore.getState().setMode(mode);
       useStore.getState().setFaction('bear');
       useStore.getState().setLevel(20);
     });
 
-    for (const route of ROUTES) {
-      window.location.hash = `#/${route}`;
+    for (const page of PAGES) {
+      window.location.hash = `#/${page}`;
       render(<App />);
-      if (route === 'quests') expect((await screen.findAllByRole('article')).length).toBeGreaterThan(0);
+      if (page === 'quests') expect(within((await screen.findAllByRole('listbox'))[0]).getAllByRole('option').length).toBeGreaterThan(0);
+      else if (page === 'map') expect(await screen.findByRole('region', { name: /^Quests on / })).toBeTruthy();
+      else if (page === 'hideout') expect((await screen.findAllByRole('link', { name: /Level \d+ of \d+/ })).length).toBe(snapshots[mode]!.hideout.length);
       else expect(await screen.findByRole('heading', { level: 2 })).toBeTruthy();
-      if (route === 'settings') {
-        expect(await screen.findByText(/^\d+ quests, \d+ traders/)).toBeTruthy();
-        expect(screen.queryByText(/Could not be fetched/)).toBeNull();
-      }
       cleanup();
     }
+
+    // The old settings page opens the settings panel, with where the data comes from.
+    window.location.hash = '#/settings';
+    render(<App />);
+    const settings = await screen.findByRole('dialog', { name: 'Settings' });
+    expect(await within(settings).findByText(/^\d+ quests, \d+ traders/)).toBeTruthy();
+    expect(within(settings).queryByText(/Could not be fetched/)).toBeNull();
+    cleanup();
     expect(errors).not.toHaveBeenCalled();
 
     act(() => useStore.getState().resetProfile(mode));

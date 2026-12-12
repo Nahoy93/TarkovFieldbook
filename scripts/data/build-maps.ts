@@ -7,7 +7,8 @@
  * the quest needs, leads to a marker: the door its key opens, where the key lies, where the boss or
  * enemies to kill spawn, the extract, transit, switch or item it names. Many guides also have a map
  * picture with the place marked: scripts/data/guide-places.json has those places on the interactive
- * map (see markedPins).
+ * map (see markedPins). Hidden caches that only another map of the wiki shows come from
+ * scripts/data/cache-places.json (see addCaches).
  */
 import type { MapData, MapMarker, MapPlan, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
 import { isKeyItem, mapLookup, objectiveType, questName, slug } from './build.ts';
@@ -106,7 +107,28 @@ export function namedDoors<T extends { title: string }>(doors: T[], texts: (stri
   return doors;
 }
 
-export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki', guide: GuidePlaces = {}): MapData {
+/**
+ * Hidden caches that the wiki shows outside its interactive maps, by map: their places in the
+ * interactive map's units (scripts/data/cache-places.json). No places: the wiki lists caches on the
+ * map but marks them on no map.
+ */
+export interface CachePlaces {
+  [mapId: string]: { places: [x: number, y: number][] };
+}
+
+export const CACHE_TEXT = 'Marked on the wiki’s map by re3mr. Only some of these caches appear in each raid.';
+
+/** Adds those caches to the maps whose interactive map marks none, or notes that none are marked. */
+export function addCaches(plans: MapPlan[], caches: CachePlaces): void {
+  for (const plan of plans) {
+    const extra = caches[plan.mapId];
+    if (!extra || plan.markers.some((m) => m.kind === 'cache')) continue;
+    if (!extra.places.length) plan.cachesUnmarked = true;
+    for (const [x, y] of extra.places) plan.markers.push({ kind: 'cache', x: Math.round(x), y: Math.round(y), title: 'Cache', text: CACHE_TEXT });
+  }
+}
+
+export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki', guide: GuidePlaces = {}, caches: CachePlaces = {}): MapData {
   const title = (t: string) => resolveTitle(wiki.aliases, t);
   const imageUrl = (file?: string) => (file ? wiki.images.get(fileKey(file)) : undefined);
   const { locations, mapIdOf } = mapLookup(wiki);
@@ -156,6 +178,8 @@ export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki
       })),
     });
   }
+
+  addCaches(plans, caches);
 
   // 2. The quests' guide pictures and the pins the markers give them.
   const pictures: Record<string, QuestPicture[]> = {};

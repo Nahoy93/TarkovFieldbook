@@ -1,0 +1,76 @@
+/*
+ * Design tokens of the redesign. The eight military styles of the app (src/styles/themes.css) stay:
+ * every token below is built on their colours, so each style works unchanged. Fältgrå, the default,
+ * gets a deeper background for more depth between the layers.
+ */
+@import './themes.css';
+
+/* Only Fältgrå (or no style yet): the other styles keep their own colours from themes.css. */
+:root:not([data-theme]),
+[data-theme='field'] {
+  --bg: #11140f;
+  --panel: #191d16;
+  --panel2: #21261d;
+  --line: #2f3529;
+  --ink: #ece8d9;
+  --mute: #a9ab96;
+  --accent: #df7b4c;
+  --on-accent: #12150f;
+}
+
+:root {
+  /* Surfaces, back to front */
+  --s0: var(--bg);
+  --s1: var(--panel);
+  --s2: var(--panel2);
+  --s3: color-mix(in oklab, var(--panel2) 82%, var(--ink));
+  --ln: color-mix(in oklab, var(--line) 78%, transparent);
+  --ln2: var(--line);
+  /* Text */
+  --tx: var(--ink);
+  --tx2: var(--mute);
+  --tx3: color-mix(in oklab, var(--mute) 72%, var(--panel));
+  /* Accent and states */
+  --ac: var(--accent);
+  --on-ac: var(--on-accent);
+  --ac-soft: color-mix(in oklab, var(--accent) 16%, transparent);
+  --ok: var(--okc);
+  --ok-soft: color-mix(in oklab, var(--okc) 15%, transparent);
+  --warn: #e2b44e;
+  --warn-soft: color-mix(in oklab, #e2b44e 15%, transparent);
+  --bad: #ea7262;
+  --bad-soft: color-mix(in oklab, #ea7262 15%, transparent);
+  --info: #80c3cf;
+  --info-soft: color-mix(in oklab, #80c3cf 14%, transparent);
+  --fir: #e8a35a;
+
+  /* Type */
+  --f-ui: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-head: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  --f-mark: 'Saira Stencil One', 'Barlow Condensed', sans-serif;
+
+  /* Shape and depth */
+  --r1: 6px;
+  --r2: 10px;
+  --r3: 14px;
+  --sh1: 0 1px 0 color-mix(in oklab, var(--ink) 4%, transparent) inset, 0 1px 2px rgb(0 0 0 / 0.25);
+  --sh2: 0 10px 30px -8px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.3);
+  --sh3: 0 24px 60px -12px rgb(0 0 0 / 0.65), 0 4px 14px rgb(0 0 0 / 0.35);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+
+  --rail: 76px;
+  --top: 56px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-theme='desert'],
+[data-theme='winter'],
+[data-theme='daylight'] {
+  --warn: #9a6a07;
+  --bad: #b23a2c;
+  --info: #22707e;
+  --fir: #9a5714;
+  --sh1: 0 1px 2px rgb(40 30 10 / 0.12);
+  --sh2: 0 10px 30px -10px rgb(40 30 10 / 0.3), 0 2px 6px rgb(40 30 10 / 0.12);
+  --sh3: 0 24px 60px -16px rgb(40 30 10 / 0.35), 0 4px 14px rgb(40 30 10 / 0.15);
+}

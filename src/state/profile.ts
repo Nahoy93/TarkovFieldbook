@@ -8,6 +8,11 @@ import { migrateState } from './legacy.ts';
 export type Lang = 'sv' | 'en';
 export const LANGS: Lang[] = ['sv', 'en'];
 export const MODES: GameMode[] = ['pvp', 'pve', 'seasonal'];
+/** How sharp the map pictures load: 2048 or 4096 pixels wide. */
+export type MapQuality = 'fast' | 'sharp';
+export const QUALITIES: MapQuality[] = ['fast', 'sharp'];
+/** Where progress came from when it was not entered by hand. */
+export type ProfileSource = 'demo' | 'logs';
 export const MAX_LEVEL = 79;
 const MAX_STATION_LEVEL = 10;
 const MAX_TRADER_LEVEL = 10;
@@ -25,12 +30,21 @@ export interface Profile {
   items: Record<string, number>;
   /** The chosen ending, the story choices made and the boxes ticked on the Story page. */
   story: StoryProgress;
+  /** Ticked objectives of quests not done yet, by objective id. */
+  objectives: Record<string, true>;
+  /** The example profile, or progress read from the game's logs. */
+  source?: ProfileSource;
+  /** The game account the logs named. */
+  accountId?: string;
 }
 
 export interface Settings {
   lang: Lang;
   theme: ThemeId;
   mode: GameMode;
+  quality: MapQuality;
+  /** The introduction was shown (or the player had progress before it existed). */
+  onboarded: boolean;
 }
 
 export interface SavedState {
@@ -42,14 +56,23 @@ export const EXPORT_APP = 'tarkovfieldbook';
 /** Version 1 used tarkov.dev's ids, version 2 the wiki's (see legacy.ts). Saved state has the same versions. */
 export const EXPORT_VERSION = 2;
 
-export const emptyProfile = (): Profile => ({ faction: null, level: 1, tasks: {}, hideout: {}, traders: {}, items: {}, story: emptyStory() });
+export const emptyProfile = (): Profile => ({
+  faction: null,
+  level: 1,
+  tasks: {},
+  hideout: {},
+  traders: {},
+  items: {},
+  story: emptyStory(),
+  objectives: {},
+});
 
 export function defaultLang(): Lang {
   const language = typeof navigator === 'undefined' ? '' : navigator.language;
   return language.toLowerCase().startsWith('sv') ? 'sv' : 'en';
 }
 
-export const defaultSettings = (): Settings => ({ lang: defaultLang(), theme: DEFAULT_THEME, mode: 'pvp' });
+export const defaultSettings = (): Settings => ({ lang: defaultLang(), theme: DEFAULT_THEME, mode: 'pvp', quality: 'fast', onboarded: false });
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -75,7 +98,11 @@ export function sanitizeProfile(value: unknown): Profile {
   if (isObject(value.tasks)) {
     for (const [id, mark] of Object.entries(value.tasks)) if (mark === 'done' || mark === 'failed') tasks[id] = mark;
   }
-  return {
+  const objectives: Record<string, true> = {};
+  if (isObject(value.objectives)) {
+    for (const [id, on] of Object.entries(value.objectives)) if (on === true && /^[\w:.-]{1,120}$/.test(id)) objectives[id] = true;
+  }
+  const profile: Profile = {
     faction: value.faction === 'usec' || value.faction === 'bear' ? value.faction : null,
     level: clampLevel(value.level),
     tasks,
@@ -83,7 +110,11 @@ export function sanitizeProfile(value: unknown): Profile {
     traders: Object.fromEntries(Object.entries(counts(value.traders, MAX_TRADER_LEVEL)).filter(([, level]) => level > 1)),
     items: counts(value.items, MAX_ITEM_COUNT),
     story: sanitizeStory(value.story),
+    objectives,
   };
+  if (value.source === 'demo' || value.source === 'logs') profile.source = value.source;
+  if (typeof value.accountId === 'string' && /^\d{1,20}$/.test(value.accountId)) profile.accountId = value.accountId;
+  return profile;
 }
 
 export function sanitizeStory(value: unknown): StoryProgress {
@@ -108,6 +139,9 @@ export function sanitizeSettings(value: unknown, fallback: Settings): Settings {
     lang: LANGS.includes(value.lang as Lang) ? (value.lang as Lang) : fallback.lang,
     theme: isTheme(value.theme) ? value.theme : fallback.theme,
     mode: MODES.includes(value.mode as GameMode) ? (value.mode as GameMode) : fallback.mode,
+    quality: QUALITIES.includes(value.quality as MapQuality) ? (value.quality as MapQuality) : fallback.quality,
+    // Settings saved before the introduction existed belong to a player who already uses the app.
+    onboarded: typeof value.onboarded === 'boolean' ? value.onboarded : true,
   };
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { emptyProfile } from './profile.ts';
+import { defaultSettings, emptyProfile } from './profile.ts';
 import { STORAGE_KEY, useStore } from './store.ts';
 
 describe('saved progress', () => {
@@ -17,7 +17,8 @@ describe('saved progress', () => {
     await useStore.persist.rehydrate();
 
     const { settings, profiles } = useStore.getState();
-    expect(settings).toEqual({ lang: 'sv', theme: 'm90', mode: 'pve' });
+    // A player from before the introduction existed does not get it.
+    expect(settings).toEqual({ lang: 'sv', theme: 'm90', mode: 'pve', quality: 'fast', onboarded: true });
     expect(profiles.pvp).toEqual({
       faction: 'usec',
       level: 20,
@@ -26,6 +27,7 @@ describe('saved progress', () => {
       traders: { prapor: 3 },
       items: { 'salewa-first-aid-kit:fir': 2 },
       story: { goal: null, choices: {}, checks: {} },
+      objectives: {},
     });
     expect(profiles.pve).toEqual(emptyProfile());
     // Saved again under the new version, so it is moved only once.
@@ -39,5 +41,12 @@ describe('saved progress', () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, state: { settings: { lang: 'en', theme: 'field', mode: 'pvp' }, profiles: { pvp } } }));
     await useStore.persist.rehydrate();
     expect(useStore.getState().profiles.pvp).toEqual(pvp);
+  });
+
+  it('shows the introduction to a new player only', async () => {
+    localStorage.clear();
+    useStore.setState({ settings: defaultSettings() });
+    await useStore.persist.rehydrate();
+    expect(useStore.getState().settings.onboarded).toBe(false);
   });
 });

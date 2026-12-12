@@ -327,6 +327,8 @@ export interface MapPlan {
   /** The wiki's interactive map page. */
   wiki: string;
   markers: MapMarker[];
+  /** The wiki lists hidden caches on this map but marks them on no map (Reserve). */
+  cachesUnmarked?: boolean;
 }
 
 /** A picture from a quest page's guide; captions are the wiki's (English). */

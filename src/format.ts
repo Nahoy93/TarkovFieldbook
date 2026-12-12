@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { LOCALES } from './i18n/index.ts';
+import i18n, { LOCALES } from './i18n/index.ts';
 import { useStore } from './state/store.ts';
 import type { Lang } from './state/profile.ts';
 
@@ -55,4 +55,24 @@ export function makeFormat(lang: Lang): Format {
 export function useFormat(): Format {
   const lang = useStore((s) => s.settings.lang);
   return useMemo(() => makeFormat(lang), [lang]);
+}
+
+const numbers = new Map<string, Intl.NumberFormat>();
+
+/** A number in the language the app shows now ("1 412 000" in Swedish, "1,412,000" in English). */
+export function num(n: number): string {
+  const locale = LOCALES[i18n.language === 'sv' ? 'sv' : 'en'];
+  let format = numbers.get(locale);
+  if (!format) numbers.set(locale, (format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })));
+  return format.format(n);
+}
+
+/** A build or craft time, short: "45 min", "6 h", "2 d 4 h"; no time at all is "instant". */
+export function shortDuration(seconds: number): string {
+  if (!seconds) return i18n.t('common.instant');
+  const hours = Math.round(seconds / 3600);
+  if (hours < 1) return `${Math.max(1, Math.round(seconds / 60))} min`;
+  if (hours < 48) return `${hours} h`;
+  const days = Math.floor(hours / 24);
+  return hours % 24 ? `${days} d ${hours % 24} h` : `${days} d`;
 }
