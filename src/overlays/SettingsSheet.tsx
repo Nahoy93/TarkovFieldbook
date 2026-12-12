@@ -3,13 +3,14 @@
  * or as text; getting progress from the game (the log folder, following the game live); language,
  * styles, map quality and where the data comes from.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Credit, useM } from '../App.tsx';
 import { Ico } from '../app/icons.tsx';
-import { startLive, stopLive, useLive } from '../app/live.ts';
-import { canFollow, scanLogs, type LogScan } from '../app/logs.ts';
-import { demoProfile } from '../app/model.ts';
+import { useLive } from '../app/liveFlag.ts';
+import { raiseProfile, startLive, stopLive } from '../app/live.ts';
+import { canFollow, logHints, scanLogs, type LogHints, type LogScan } from '../app/logs.ts';
+import { demoProfile, useBundle } from '../app/model.ts';
 import { copyText } from '../app/safe.ts';
 import { Av, Confirm, Seg, Sheet, Step, toast, useUI, type SheetTab } from '../app/ui.tsx';
 import type { GameMode } from '../data/types.ts';
@@ -245,6 +246,16 @@ function ImportTab() {
   const [chain, setChain] = useState(true);
   const [target, setTarget] = useState<GameMode>(mode);
   const [liveNote, setLiveNote] = useState('');
+  // The chosen mode's data: its quests' levels and factions differ between modes.
+  const targetData = useBundle(target).bundle;
+  const targetTasks = useMemo(
+    () => (targetData?.mode === target ? new Map(targetData.data.tasks.map((x) => [x.id, x])) : null),
+    [targetData, target],
+  );
+  const hints: LogHints = scan && targetTasks ? logHints(scan.byMode[target].seen, targetTasks, targetData?.data.traders) : { traders: {} };
+  const questName = (id: string) => targetTasks?.get(id)?.name ?? id;
+  const traderName = (id: string) => targetData?.data.traders.find((x) => x.id === id)?.name ?? id;
+  const loyalty = Object.entries(hints.traders).map(([id, { level }]) => `${traderName(id)} LL${level}`);
 
   useEffect(() => {
     input.current?.setAttribute('webkitdirectory', '');
@@ -274,16 +285,23 @@ function ImportTab() {
     const before = saved();
     const profile = st.profiles[target];
     const res = scan.byMode[target];
+    const tasks = targetData?.mode === target ? targetData.data.tasks : m.tasks;
     let marks: Record<string, TaskMark> = {};
-    if (chain) for (const id of res.done) marks = { ...marks, ...marksWithPrerequisites(id, m.tasks, { ...profile.tasks, ...marks }) };
+    if (chain) for (const id of res.done) marks = { ...marks, ...marksWithPrerequisites(id, tasks, { ...profile.tasks, ...marks }) };
     for (const id of res.done) marks[id] = 'done';
     for (const id of res.failed) marks[id] = 'failed';
     const account = scan.accounts.find((a) => a.mode === target)?.id ?? scan.accounts[0]?.id;
+    // Level and loyalty only go up: the log gives the lowest they can be.
+    const { profile: next, changes } = raiseProfile(
+      { ...profile, tasks: { ...profile.tasks, ...marks }, source: 'logs', accountId: account ?? profile.accountId },
+      hints,
+      { quest: questName, trader: traderName },
+    );
     st.setMode(target);
-    st.replaceProfile({ ...profile, tasks: { ...profile.tasks, ...marks }, source: 'logs', accountId: account ?? profile.accountId }, target);
+    st.replaceProfile(next, target);
     toast({
       title: t('import.updated', { count: Object.keys(marks).length, n: num(Object.keys(marks).length) }),
-      sub: t('import.updatedSub', { mode: t(`modes.${target}`), done: res.done.length, failed: res.failed.length }),
+      sub: [t('import.updatedSub', { mode: t(`modes.${target}`), done: res.done.length, failed: res.failed.length }), ...changes.map((c) => c.short)].join(' · '),
       icon: 'download',
       undo: () => useStore.getState().replaceState(before),
     });
@@ -347,8 +365,32 @@ function ImportTab() {
               </div>
             </div>
             {scan.unknown > 0 && <span className="mut small">{t('import.unknown', { count: scan.unknown })}</span>}
+            {scan.older > 0 && <span className="mut small">{t('import.older', { count: scan.older })}</span>}
             <span className="mut small">{t('import.covers', { first: scan.first?.slice(0, 10), last: scan.last?.slice(0, 10) })}</span>
             <Seg label={t('profile.mode')} value={target} onChange={setTarget} options={MODES.map((x) => ({ id: x, label: t(`modes.${x}`) }))} />
+            {targetTasks && (
+              <div className="hints">
+                <span>
+                  {hints.faction
+                    ? t('import.faction', { side: hints.faction.side.toUpperCase(), quest: questName(hints.faction.taskId) })
+                    : t('import.noFaction')}
+                </span>
+                {hints.level && (
+                  <span>
+                    {hints.level.trader
+                      ? t('import.levelByTrader', {
+                          level: hints.level.min,
+                          quest: questName(hints.level.taskId),
+                          trader: traderName(hints.level.trader.id),
+                          ll: hints.level.trader.level,
+                        })
+                      : t('import.level', { level: hints.level.min, quest: questName(hints.level.taskId) })}
+                  </span>
+                )}
+                {loyalty.length > 0 && <span>{t('import.traders', { list: loyalty.join(' · ') })}</span>}
+                <span className="mut small">{t('import.hintsNote')}</span>
+              </div>
+            )}
             <button type="button" className="tgl" role="switch" aria-checked={chain} onClick={() => setChain(!chain)}>
               <i />
               {t('import.chain')}

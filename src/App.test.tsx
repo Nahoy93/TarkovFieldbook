@@ -3,6 +3,7 @@ import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } f
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
 import App from './App.tsx';
+import { applyLiveEvent } from './app/live.ts';
 import { loadBundle } from './app/model.ts';
 import { useUI } from './app/ui.tsx';
 import type { GameData, GameMode, MapData } from './data/types.ts';
@@ -562,5 +563,63 @@ describe('search, settings and the first visit', () => {
     expect(useStore.getState().profiles.pvp.level).toBe(7);
     expect(useStore.getState().profiles.pvp.source).toBeUndefined();
     expect(useStore.getState().settings.onboarded).toBe(true);
+  });
+});
+
+describe('progress from the game', () => {
+  // Introduction and Textile - Part 1 by the game's ids (src/state/legacy-ids.json).
+  const INTRODUCTION = '5d2495a886f77425cd51e403';
+  const TEXTILE = '5e383a6386f77465910ce1f3';
+  const line = (time: string, text: string) => `2026-11-27 ${time} +01:00|1.0.0.2.42157|Info|${text}`;
+  const chat = (time: string, type: number, template: string) =>
+    [line(time, 'push-notifications|Got notification | ChatMessageReceived'), '{', '  "message": {', `    "type": ${type},`, `    "templateId": "${template} description"`, '  }', '}'].join('\n');
+  const file = (name: string, text: string) => {
+    const f = new File([text], name);
+    Object.defineProperty(f, 'webkitRelativePath', { value: `Logs/log_2026.11.27_19-00-00/${name}` });
+    return f;
+  };
+
+  it('reads the log folder: the quests, and the lowest level they give', async () => {
+    await open('#/');
+    act(() => useUI.setState({ sheet: 'import' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Hämta från spelet' });
+    const input = sheet.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [
+          file('application_000.log', [line('19:00:00.000', 'application|Session mode: Regular'), line('19:00:01.000', 'application|SelectProfile ProfileId:66aa11bb22cc33dd44ee55ff AccountId:1234567')].join('\n')),
+          file('notifications_000.log', [chat('19:10:00.000', 12, INTRODUCTION), chat('19:20:00.000', 10, TEXTILE)].join('\n')),
+        ],
+      },
+    });
+    expect(await within(sheet).findByText('Nivå: minst 12 (Textile - Part 1 kräver nivå 12)')).toBeTruthy();
+    expect(within(sheet).getByText('Fraktion: syns när du tar en quest som bara BEAR eller USEC får')).toBeTruthy();
+    // Textile - Part 1 also needs Ragman LL2.
+    expect(within(sheet).getByText('Lojalitet: Ragman LL2')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Uppdatera min profil' }));
+    const pvp = useStore.getState().profiles.pvp;
+    expect(pvp).toMatchObject({ level: 12, faction: null, traders: { ragman: 2 }, source: 'logs', accountId: '1234567' });
+    expect(pvp.tasks.introduction).toBe('done');
+    expect(toasts().textContent).toContain('PvP: 1 klara och 0 misslyckade i loggen · nivå 12 · Ragman LL2');
+  });
+
+  it('raises the level and marks quests while it follows the game', async () => {
+    await open('#/');
+    const event = (taskId: string, status: 'started' | 'finished') => ({ at: '2026-11-28 19:00:00.000', mode: 'pvp' as const, bsgId: taskId, taskId, status });
+    await act(async () => {
+      applyLiveEvent(event('textile-part-1', 'started'));
+      await loadBundle('pvp');
+    });
+    expect(useStore.getState().profiles.pvp).toMatchObject({ level: 12, traders: { ragman: 2 } });
+    expect(toasts().textContent).toContain('Profilen uppdaterad från spelet');
+    expect(toasts().textContent).toContain('Nivå 12: Textile - Part 1 kräver det · Ragman LL2: Textile - Part 1 kräver det');
+
+    // A quest that needs less leaves the level as it is.
+    await act(async () => {
+      applyLiveEvent(event('debut', 'finished'));
+      await loadBundle('pvp');
+    });
+    expect(useStore.getState().profiles.pvp).toMatchObject({ level: 12, tasks: { debut: 'done' } });
+    expect(toasts().textContent).toContain('Klar i spelet: Debut');
   });
 });

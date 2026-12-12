@@ -21,4 +21,5 @@ The redesign (see `.10x/decisions/sde/redesign.md`): the whole app in the design
 | Refresh the guide places now and then (`scripts/guide-places/README.md`, run by hand; new guide pictures get no places until then) | SDE | Later, if the owner wants it |
 | Gunsmith: what each weapon must have and the wiki's example build | SDE | Done, live (#3) |
 | Story: chapters, ending choices and warnings | SDE | Done, live (#4) |
-| Redesign: overview, search everything, compact quest list, full-screen map panel, hideout and item filters, keep or sell, progress from the game's log folder, first visit, Interchange's hidden caches | SDE | Pull request, waiting for the owner's merge |
+| Redesign: overview, search everything, compact quest list, full-screen map panel, hideout and item filters, keep or sell, progress from the game's log folder, first visit, Interchange's hidden caches | SDE | Done, live (#5) |
+| Faction, level and loyalty from the game's log (the game logs neither: quests that need them raise the profile), only the newest character per game mode | SDE | Pull request, waiting for the owner's merge |

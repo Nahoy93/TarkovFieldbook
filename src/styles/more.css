@@ -591,6 +591,11 @@
   color: var(--tx2);
   font-size: 13px;
 }
+.impres .hints {
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+}
 .example {
   display: inline-flex;
   align-items: center;

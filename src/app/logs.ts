@@ -1,11 +1,15 @@
 /**
- * Reads the game's own log folder (Escape from Tarkov/Logs) in the browser: which account and game
- * mode each session was, and every quest the game reported as started, failed or finished. Nothing
- * leaves the computer. The formats follow TarkovMonitor (the-hideout/TarkovMonitor, GameWatcher.cs):
- * application logs name the profile and session mode, notification logs carry chat messages whose
- * type 10/11/12 is a quest started/failed/finished and whose templateId starts with the quest's id.
+ * Reads the game's own log folder (Escape from Tarkov/Logs) in the browser: which account, character
+ * and game mode each session was, and every quest the game reported as started, failed or finished.
+ * Nothing leaves the computer. The formats follow TarkovMonitor (the-hideout/TarkovMonitor,
+ * GameWatcher.cs): application logs name the session mode and then the profile (the character),
+ * notification logs carry chat messages whose type 10/11/12 is a quest started/failed/finished and
+ * whose templateId starts with the quest's id.
+ *
+ * The game writes neither the character's level nor its faction to the logs (TarkovMonitor says the
+ * same of the level). What the quests give instead is in logHints.
  */
-import type { GameMode } from '../data/types.ts';
+import type { Faction, GameMode, Task, Trader } from '../data/types.ts';
 
 /** The game's quest ids are tarkov.dev's old ids: the table that gives the wiki's is loaded when logs are read. */
 type TaskIds = Record<string, string>;
@@ -20,6 +24,24 @@ export interface LogEvent {
   taskId?: string;
   status: LogStatus;
   messageId?: string;
+  /** The character (game profile) that was chosen when the game logged it. */
+  profile?: string;
+}
+
+/** A character chosen in the game: its profile id, account and game mode. */
+export interface LogProfile {
+  at: string;
+  id: string;
+  account: string;
+  mode: GameMode | 'unknown';
+}
+
+export interface ModeScan {
+  done: string[];
+  failed: string[];
+  active: string[];
+  /** Every quest of the mode's character in the log, by the time of its last event. */
+  seen: string[];
 }
 
 export interface LogScan {
@@ -27,8 +49,10 @@ export interface LogScan {
   sessions: number;
   accounts: { id: string; mode: GameMode | 'unknown' }[];
   events: LogEvent[];
-  /** The last status per quest and mode. */
-  byMode: Record<GameMode, { done: string[]; failed: string[]; active: string[] }>;
+  /** The last status per quest of each mode's newest character. */
+  byMode: Record<GameMode, ModeScan>;
+  /** Quest events of an older character in the same mode (an earlier wipe): left out. */
+  older: number;
   unknown: number;
   first?: string;
   last?: string;
@@ -46,13 +70,25 @@ export function sessionMode(raw: string): GameMode | 'unknown' {
   return 'unknown';
 }
 
+/** The last entry at or before a time (entries in time order), else the first. */
+const lastAt = <T extends { at: string }>(list: T[], at: string): T | undefined => {
+  let found = list[0];
+  for (const x of list) if (x.at <= at) found = x;
+  return found;
+};
+
 /** Parses one session folder's files (application and notification logs). */
 export function parseSession(
   files: { name: string; text: string }[],
   tasks: TaskIds,
-): { modes: { at: string; mode: GameMode | 'unknown' }[]; accounts: string[]; events: Omit<LogEvent, 'mode'>[] } {
+): {
+  modes: { at: string; mode: GameMode | 'unknown' }[];
+  accounts: string[];
+  profiles: { at: string; id: string; account: string }[];
+  events: Omit<LogEvent, 'mode'>[];
+} {
   const modes: { at: string; mode: GameMode | 'unknown' }[] = [];
-  const accounts = new Set<string>();
+  const profiles: { at: string; id: string; account: string }[] = [];
   const events: Omit<LogEvent, 'mode'>[] = [];
   for (const f of files) {
     const lines = f.text.split(/\r?\n/);
@@ -64,7 +100,7 @@ export function parseSession(
       const mode = MODE.exec(msg);
       if (mode) modes.push({ at, mode: sessionMode(mode[1]) });
       const prof = PROFILE.exec(msg);
-      if (prof) accounts.add(prof[2]);
+      if (prof) profiles.push({ at, id: prof[1], account: prof[2] });
       if (!msg.includes('ChatMessageReceived')) continue;
       // The message's JSON follows on the next lines: from a line "{" to a line "}".
       let j = i + 1;
@@ -86,7 +122,11 @@ export function parseSession(
       }
     }
   }
-  return { modes, accounts: [...accounts], events };
+  modes.sort((a, b) => a.at.localeCompare(b.at));
+  profiles.sort((a, b) => a.at.localeCompare(b.at));
+  // Each quest belongs to the character chosen before it (the application and notification logs are separate files).
+  for (const e of events) e.profile = lastAt(profiles, e.at)?.id;
+  return { modes, accounts: [...new Set(profiles.map((p) => p.account))], profiles, events };
 }
 
 /** Reads a chosen Logs folder (or some of its files): every session, in time order. */
@@ -99,32 +139,46 @@ export async function scanLogs(list: FileList | File[]): Promise<LogScan> {
     folders.set(folder, [...(folders.get(folder) ?? []), f]);
   }
   const events: LogEvent[] = [];
-  const accounts = new Map<string, GameMode | 'unknown'>();
+  const profiles: LogProfile[] = [];
   const tasks = await taskIds();
   for (const group of folders.values()) {
     const texts = await Promise.all(group.map(async (f) => ({ name: f.name, text: await f.text() })));
     const s = parseSession(texts, tasks);
-    const modes = s.modes.sort((a, b) => a.at.localeCompare(b.at));
-    const modeAt = (at: string) => {
-      let mode: GameMode | 'unknown' = modes[0]?.mode ?? 'unknown';
-      for (const m of modes) if (m.at <= at) mode = m.mode;
-      return mode;
-    };
-    for (const a of s.accounts) accounts.set(a, modes[modes.length - 1]?.mode ?? 'unknown');
+    const modeAt = (at: string) => lastAt(s.modes, at)?.mode ?? 'unknown';
+    for (const p of s.profiles) profiles.push({ ...p, mode: modeAt(p.at) });
     for (const e of s.events) events.push({ ...e, mode: modeAt(e.at) });
   }
-  return summarize(events, files.length, folders.size, [...accounts].map(([id, mode]) => ({ id, mode })));
+  return summarize(events, files.length, folders.size, profiles);
 }
 
-export function summarize(events: LogEvent[], files: number, sessions: number, accounts: LogScan['accounts']): LogScan {
+const modeOf = (mode: GameMode | 'unknown'): GameMode => (mode === 'unknown' ? 'pvp' : mode);
+
+export function summarize(events: LogEvent[], files: number, sessions: number, profiles: LogProfile[]): LogScan {
   events.sort((a, b) => a.at.localeCompare(b.at));
+  const chosen = [...profiles].sort((a, b) => a.at.localeCompare(b.at));
+  // Each mode's newest character, and since when the log has it. Quests of an older one (an earlier
+  // wipe, with its own profile id) are not this character's.
+  const current = new Map<GameMode, { id: string; since: string }>();
+  for (const p of chosen) {
+    const mode = modeOf(p.mode);
+    if (current.get(mode)?.id !== p.id) current.set(mode, { id: p.id, since: chosen.find((x) => x.id === p.id)!.at });
+  }
+  let older = 0;
+  const kept = events.filter((e) => {
+    const now = current.get(modeOf(e.mode));
+    const ok = !now || (e.profile ? e.profile === now.id : e.at >= now.since);
+    if (!ok) older++;
+    return ok;
+  });
   const last = new Map<string, LogEvent>();
-  for (const e of events) last.set(`${e.mode === 'unknown' ? 'pvp' : e.mode}:${e.bsgId}`, e);
-  const byMode: LogScan['byMode'] = {
-    pvp: { done: [], failed: [], active: [] },
-    pve: { done: [], failed: [], active: [] },
-    seasonal: { done: [], failed: [], active: [] },
-  };
+  for (const e of kept) {
+    const key = `${modeOf(e.mode)}:${e.bsgId}`;
+    // A quest's place in "seen" is the time of its last event.
+    last.delete(key);
+    last.set(key, e);
+  }
+  const empty = (): ModeScan => ({ done: [], failed: [], active: [], seen: [] });
+  const byMode: LogScan['byMode'] = { pvp: empty(), pve: empty(), seasonal: empty() };
   let unknown = 0;
   for (const [key, e] of last) {
     const mode = key.split(':')[0] as GameMode;
@@ -134,8 +188,61 @@ export function summarize(events: LogEvent[], files: number, sessions: number, a
     }
     const bucket = e.status === 'finished' ? 'done' : e.status === 'failed' ? 'failed' : 'active';
     byMode[mode][bucket].push(e.taskId);
+    byMode[mode].seen.push(e.taskId);
   }
-  return { files, sessions, accounts, events, byMode, unknown, first: events[0]?.at, last: events[events.length - 1]?.at };
+  // The accounts, with the mode each was last chosen in.
+  const accounts = new Map<string, GameMode | 'unknown'>();
+  for (const p of chosen) {
+    accounts.delete(p.account);
+    accounts.set(p.account, p.mode);
+  }
+  return {
+    files,
+    sessions,
+    accounts: [...accounts].map(([id, mode]) => ({ id, mode })),
+    events: kept,
+    byMode,
+    older,
+    unknown,
+    first: kept[0]?.at,
+    last: kept[kept.length - 1]?.at,
+  };
+}
+
+/** What a character's quests in the log say about it, since the game logs neither its level nor its faction. */
+export interface LogHints {
+  /** A quest only one faction gets: the newest one in the log. */
+  faction?: { side: Faction; taskId: string };
+  /**
+   * The highest level the character's quests need, directly or through a trader's loyalty level (a
+   * loyalty level needs a player level): it is at least that level.
+   */
+  level?: { min: number; taskId: string; trader?: { id: string; level: number } };
+  /** The loyalty levels the character's quests needed: it has at least these. */
+  traders: Record<string, { level: number; taskId: string }>;
+}
+
+export function logHints(seen: string[], tasks: ReadonlyMap<string, Task>, traders: readonly Trader[] = []): LogHints {
+  const hints: LogHints = { traders: {} };
+  const playerLevel = (traderId: string, level: number) =>
+    traders.find((t) => t.id === traderId)?.levels.find((l) => l.level === level)?.playerLevel ?? 0;
+  // A quest's own level is the plainer reason, so it wins a tie with a loyalty level's.
+  const raise = (min: number, taskId: string, trader?: { id: string; level: number }) => {
+    const now = hints.level?.min ?? 1;
+    if (min > now || (min === now && min > 1 && !trader)) hints.level = trader ? { min, taskId, trader } : { min, taskId };
+  };
+  for (const id of seen) {
+    const task = tasks.get(id);
+    if (!task) continue;
+    if (task.faction !== 'any') hints.faction = { side: task.faction, taskId: id };
+    raise(task.minLevel, id);
+    for (const req of task.traderRequirements) {
+      if (req.type !== 'level' || !['>=', '=', '=='].includes(req.compare) || req.value < 2) continue;
+      if (req.value > (hints.traders[req.traderId]?.level ?? 1)) hints.traders[req.traderId] = { level: req.value, taskId: id };
+      raise(playerLevel(req.traderId, req.value), id, { id: req.traderId, level: req.value });
+    }
+  }
+  return hints;
 }
 
 /* ---------- Following the game live (Chrome and Edge on a computer) ---------- */
