@@ -3,8 +3,10 @@
  * evidence and what each ending asks for.
  *
  * Written by hand, not built from the wiki like the rest of the game data: the wiki describes the story in prose and
- * dialogue that a script cannot read reliably. Checked on 12 Dec 2026 (patch 1.3.0.2) against several guides that agree
- * with each other; where they did not, the text says so. Each chapter links to its wiki page.
+ * per-ending guide templates that a script cannot read reliably. Checked on 12 Dec 2026 (patch 1.3.0.2) against the
+ * wiki's chapter pages (The Ticket's objectives per ending, The Price of Independence, They Are Already Here) and guides
+ * for what the wiki leaves to its templates (which chapters give the eight major evidence). Each chapter links to its
+ * wiki page.
  */
 export interface Text {
   sv: string;
@@ -132,7 +134,7 @@ export const DECISIONS: StoryDecision[] = [
       {
         id: 'driver',
         label: both('BTR-föraren (The Price of Independence)', 'The BTR Driver (The Price of Independence)'),
-        result: both('Håller Savior öppet. Savior kräver 0,4 i anseende hos BTR-föraren.', 'Keeps Savior open. Savior needs 0.4 standing with the BTR Driver.'),
+        result: both('Enligt wikin krävs questet för Savior, som också kräver 0,4 i anseende hos BTR-föraren.', 'Per the wiki the quest is needed for Savior, which also needs 0.4 standing with the BTR Driver.'),
         keeps: ENDINGS,
         quest: 'the-price-of-independence',
       },
@@ -163,8 +165,8 @@ export const DECISIONS: StoryDecision[] = [
         id: 'missed',
         label: both('Nej, tog flashminnet först', 'No, took the drive first'),
         result: both(
-          'Beviset ARRS system specifications är förlorat. Savior kräver då alla andra åtta stora bevis (en guide nämner en andra chans via Kerman).',
-          'The ARRS system specifications evidence is lost. Savior then needs all eight other major evidence (one guide mentions a second chance through Kerman).',
+          'Beviset ARRS system specifications är förlorat. Kerman ger dig en andra chans i The Ticket; slarva inte bort den, annars stängs Savior.',
+          'The ARRS system specifications evidence is lost. Kerman gives you a second chance in The Ticket; do not waste it, or Savior closes.',
         ),
         keeps: ENDINGS,
       },
@@ -230,7 +232,7 @@ export const DECISIONS: StoryDecision[] = [
     options: [
       {
         id: 'all',
-        label: both('8 av 9 och fortsätt', '8 of 9 and go on'),
+        label: both('Alla 8 och fortsätt', 'All 8 and go on'),
         result: both('Savior.', 'Savior.'),
         keeps: ['savior'],
       },
@@ -242,8 +244,8 @@ export const DECISIONS: StoryDecision[] = [
       },
     ],
     why: both(
-      'Stannar du på 3–7 bevis stängs båda sluten. Det är antalet du lämnar in som räknas, inte hur många du har.',
-      'Stopping at 3–7 closes both endings. What counts is how many you hand in, not how many you have.',
+      'Savior kräver alla 8 stora bevis. Debtor är att vägra lämna in fler än 2. Det är antalet du lämnar in som räknas, inte hur många du har. De 36 små bevisen är frivilliga.',
+      'Savior needs all 8 major evidence. Debtor is refusing to hand in more than 2. What counts is how many you hand in, not how many you have. The 36 minor evidence are optional.',
     ),
   },
 ];
@@ -269,11 +271,6 @@ export const EVIDENCE: StoryEvidence[] = [
     where: both('They Are Already Here: tryck på ARRS-knappen före flashminnet', 'They Are Already Here: press the ARRS button before the flash drive'),
   },
   { id: 'ms-a', name: 'Ms. A. transcript', where: both('Inget kapitel: tre steg på egen hand', 'No chapter: three steps of its own') },
-  {
-    id: 'cardinal-safe',
-    name: 'Cardinal apartment safe',
-    where: both('Kassaskåpet bakom tavlan i Cardinal-lägenheten, Streets', 'The safe behind the painting in the Cardinal apartment, Streets'),
-  },
 ];
 
 export const MAJOR_EVIDENCE_NEEDED = 8;
@@ -473,7 +470,7 @@ export const CHAPTERS: StoryChapter[] = [
       both('Ms. A. transcript: tre steg utanför kapitlen.', 'Ms. A. transcript: three steps outside the chapters.'),
     ],
     warnings: [],
-    evidence: ['ms-a', 'cardinal-safe'],
+    evidence: ['ms-a'],
     decisions: ['btr'],
   },
   {
@@ -486,8 +483,10 @@ export const CHAPTERS: StoryChapter[] = [
     steps: [
       both('Vänta 2–6 timmar, prata med Prapor och rapportera till Kerman.', 'Wait 2–6 hours, talk to Prapor and report back to Kerman.'),
       both('Gav du väskan till Prapor: hämta tillbaka den via Lightkeeper (3 TerraGroup Blue Folders, gul signalraket vid ULTRA och 15 döda på Interchange i samma raid).', 'If you gave the case to Prapor: get it back through Lightkeeper (3 TerraGroup Blue Folders, a yellow flare at ULTRA and 15 kills on Interchange in one raid).'),
-      both('Hitta störsändaren i The Lab, tillverka den upplåsta väskan på Workbench 1 och läs RFID-manualen.', 'Find the jammer in The Lab, craft the unlocked case at Workbench 1 and read the RFID manual.'),
+      both('Nå lojalitetsnivå 2 hos Mechanic och be honom om hjälp.', 'Reach loyalty level 2 with Mechanic and ask him for help.'),
+      both('Hitta störsändaren i The Lab, lås upp väskan och läs RFID-manualen.', 'Find the jammer in The Lab, unlock the case and read the RFID manual.'),
       both('Kontakta Kerman med informationen om biljetten: det stora valet.', 'Contact Kerman with the ticket information: the big choice.'),
+      both('Tar du emot erbjudandet: aktivera Kruglovs kort med Labs huvudpasserkort och krypteringsenheten (40 Physical bitcoin till Mechanic för Elektroniks hjälp).', "If you accept the offer: activate Kruglov's keycard with the Lab master pass and the encryption device (40 Physical bitcoin to Mechanic for Elektronik's help)."),
       both('Följ vägen till ditt slut och ta dig till Terminal via porttelefonen på Shoreline mellan 21:00 och 06:00.', 'Follow the route to your ending and reach the Terminal through the Shoreline intercom between 21:00 and 06:00.'),
     ],
     warnings: [
@@ -505,23 +504,27 @@ export const ENDING_INFO: Ending[] = [
     name: 'Savior',
     achievement: 'Savior',
     tagline: both('Hjälp Kerman avslöja TerraGroup.', 'Help Kerman expose TerraGroup.'),
-    cost: both('Inga rubel, men flest krav: 8 av 9 stora bevis och sidouppdrag.', 'No roubles, but the most requirements: 8 of 9 major evidence and side tasks.'),
+    cost: both('40 Physical bitcoin, men flest krav: alla 8 stora bevis och sidouppdrag.', '40 Physical bitcoin, but the most requirements: all 8 major evidence and side tasks.'),
     route: [
       both('Ta emot Kermans erbjudande.', "Accept Kerman's offer."),
       both('Gå med på att leta smuts om TerraGroup.', 'Agree to dig up dirt on TerraGroup.'),
-      both('Lämna 8 av 9 stora bevis till Kerman.', 'Hand 8 of 9 major evidence to Kerman.'),
-      both('Ta Kermans hashkoder via Fence och tillverka kortet; bär Alpha-1 med bevisen genom Terminal.', "Get Kerman's hash codes through Fence and craft the keycard; carry Alpha-1 with the evidence through the Terminal."),
+      both('Lämna alla 8 stora bevis till Kerman och bekräfta att allt är inlämnat.', 'Hand all 8 major evidence to Kerman and confirm that all of it is delivered.'),
+      both('Vänta på Kermans kontakt: Fence. Gör hans uppdrag och få kortet med Kermans hashkoder; bär Alpha-1 med bevisen genom Terminal.', "Wait for Kerman's contact: Fence. Do his assignments and get the keycard with Kerman's hash codes; carry Alpha-1 with the evidence through the Terminal."),
     ],
     requirements: [
-      { id: 'evidence', text: both('8 av 9 stora bevis', '8 of 9 major evidence'), evidence: MAJOR_EVIDENCE_NEEDED },
+      { id: 'evidence', text: both('Alla 8 stora bevis', 'All 8 major evidence'), evidence: MAJOR_EVIDENCE_NEEDED },
+      { id: 'btrquest', text: both('The Price of Independence klar', 'The Price of Independence done') },
       { id: 'intel3', text: both('Intelligence Center nivå 3', 'Intelligence Center level 3'), station: { id: 'intelligence-center', level: 3 } },
       { id: 'solar1', text: both('Solar power nivå 1', 'Solar power level 1'), station: { id: 'solar-power', level: 1 } },
       { id: 'bitcoin', text: both('40 Physical bitcoin till Mechanic', '40 Physical bitcoin to Mechanic') },
-      { id: 'fence', text: both('Fence: anseende 4,0 och hans uppdrag', "Fence: standing 4.0 and his assignments") },
+      { id: 'fence', text: both('Fence: anseende 4,0 (och kvar över 4,0) och hans uppdrag', 'Fence: standing 4.0 (kept above 4.0) and his assignments') },
       { id: 'btr', text: both('BTR-föraren: anseende 0,4', 'BTR Driver: standing 0.4') },
       {
         id: 'coop',
-        text: both('Co-op-uttag på Woods och Reserve (i PvE: döda PMC:er i stället)', 'Co-op extracts on Woods and Reserve (in PvE: PMC kills instead)'),
+        text: both(
+          'Co-op-uttag: Friendship Bridge på Woods och Scav Lands på Reserve (i PvE: 5 PMC:er på Interchange och 5 på Shoreline, utan att döda Scavs)',
+          'Co-op extracts: Friendship Bridge on Woods and Scav Lands on Reserve (in PvE: 5 PMCs on Interchange and 5 on Shoreline, without killing Scavs)',
+        ),
       },
       { id: 'alpha', text: both('Alpha-1 från Kerman, med bevisen, genom Terminal', 'Alpha-1 from Kerman, with the evidence, through the Terminal') },
     ],
@@ -534,8 +537,9 @@ export const ENDING_INFO: Ending[] = [
     cost: both('300 miljoner rubel om du gav Prapor väskan, annars 500 miljoner.', '300 million roubles if you gave Prapor the case, 500 million otherwise.'),
     route: [
       both('Tacka nej till Kermans erbjudande.', "Refuse Kerman's offer."),
-      both('Betala Prapor och hämta hans brev till hamnens kontrollpunkt.', "Pay Prapor and pick up his letter for the port checkpoint."),
-      both('Behöll du väskan: gör Prapors tre uppdrag inom 72 timmar, annars förlorar du din Kappa-container.', 'If you kept the case: do Prapor’s three tasks within 72 hours, or you lose your Kappa container.'),
+      both('Dra kortet vid porttelefonen till Terminal och prata med Prapor.', 'Swipe the keycard at the Terminal intercom and talk to Prapor.'),
+      both('Betala Prapor och hämta hans brev till hamnens kontrollpunkt (förlorar du det kan du köpa ett nytt för 5 000 000 rubel).', "Pay Prapor and pick up his letter for the port checkpoint (if you lose it, a new one costs 5,000,000 roubles)."),
+      both('Behöll du väskan: gör Prapors tre uppdrag i tid, annars måste du lämna din Kappa-container till honom.', 'If you kept the case: do Prapor’s three tasks in time, or you must hand him your Kappa container.'),
     ],
     requirements: [
       { id: 'money', text: both('300 / 500 miljoner rubel', '300 / 500 million roubles') },
@@ -551,18 +555,26 @@ export const ENDING_INFO: Ending[] = [
     name: 'Debtor',
     achievement: 'Debtor',
     tagline: both('Vänd om halvvägs och låt Lightkeeper smuggla ut dig.', 'Turn back halfway and let Lightkeeper smuggle you out.'),
-    cost: both('Inga rubel: Lightkeepers långa kedja och 1 TerraGroup Blue Folders.', "No roubles: Lightkeeper's long chain and 1 TerraGroup Blue Folders."),
+    cost: both('40 Physical bitcoin, Lightkeepers långa kedja och 1 TerraGroup Blue Folders för kortet.', "40 Physical bitcoin, Lightkeeper's long chain and 1 TerraGroup Blue Folders for the keycard."),
     route: [
       both('Ta emot Kermans erbjudande och gå med på att leta smuts.', "Accept Kerman's offer and agree to dig up dirt."),
       both('Lämna högst 2 stora bevis och vägra sedan fortsätta (U-Turn).', 'Hand in at most 2 major evidence, then refuse to go on (U-Turn).'),
       both('Fråga alla handlare om en väg ut, Lightkeeper sist, och gör hans kedja.', 'Ask every trader about a way out, Lightkeeper last, and do his chain.'),
     ],
     requirements: [
-      { id: 'maps', text: both('Topografiska underlag från 5 banor på ett militärt flashminne', 'Topographic intel from 5 maps on a military flash drive') },
+      { id: 'intel3', text: both('Intelligence Center nivå 3', 'Intelligence Center level 3'), station: { id: 'intelligence-center', level: 3 } },
+      { id: 'bitcoin', text: both('40 Physical bitcoin till Mechanic', '40 Physical bitcoin to Mechanic') },
+      {
+        id: 'maps',
+        text: both(
+          'Topografiska underlag från Lighthouse, Woods, Customs, Ground Zero och Factory på ett militärt flashminne',
+          'Topographic intel from Lighthouse, Woods, Customs, Ground Zero and Factory on a military flash drive',
+        ),
+      },
       { id: 'woods', text: both('30 döda PMC:er på Woods', '30 PMC kills on Woods') },
       { id: 'tags', text: both('100 PMC-hundbrickor', '100 PMC dogtags') },
       { id: 'amulets', text: both('6 Sacred Amulets till det märkta rummet på Lighthouse (Customs 1, Streets 2, Reserve 3)', '6 Sacred Amulets to the marked room on Lighthouse (Customs 1, Streets 2, Reserve 3)') },
-      { id: 'card', text: both('Kortet från Lightkeeper för 1 TerraGroup Blue Folders', 'The keycard from Lightkeeper for 1 TerraGroup Blue Folders') },
+      { id: 'card', text: both('RFID keycard with unknown name från Lightkeeper för 1 TerraGroup Blue Folders (ledig specialplats)', 'RFID keycard with unknown name from Lightkeeper for 1 TerraGroup Blue Folders (free special slot)') },
     ],
   },
   {
@@ -570,19 +582,22 @@ export const ENDING_INFO: Ending[] = [
     name: 'Fallen',
     achievement: 'Fallen',
     tagline: both('Börja med Kerman, men gå tillbaka till Prapor.', 'Start with Kerman, but go back to Prapor.'),
-    cost: both('Väskan med farlig last och 1 000 000 dollar till Prapor.', 'The case with dangerous cargo and 1,000,000 dollars to Prapor.'),
+    cost: both('40 Physical bitcoin, väskan med farlig last och 1 000 000 dollar till Prapor.', '40 Physical bitcoin, the case with dangerous cargo and 1,000,000 dollars to Prapor.'),
     route: [
       both('Ta emot Kermans erbjudande.', "Accept Kerman's offer."),
       both('Vägra leta smuts om TerraGroup (Enough of Your Games!).', 'Refuse to dig up dirt on TerraGroup (Enough of Your Games!).'),
-      both('Ge Prapor väskan med farlig last och 1 000 000 dollar; tillverka kortet med hans hashkoder.', 'Give Prapor the case with dangerous cargo and 1,000,000 dollars; craft the keycard with his hash codes.'),
+      both('Fråga handlarna hur man lämnar Tarkov.', 'Ask the traders how to leave Tarkov.'),
+      both('Hitta Case with dangerous cargo och ge den till Prapor med 1 000 000 dollar; hämta hans hashkoder.', 'Find the Case with dangerous cargo and give it to Prapor with 1,000,000 dollars; collect his hash codes.'),
     ],
     requirements: [
+      { id: 'bitcoin', text: both('40 Physical bitcoin till Mechanic', '40 Physical bitcoin to Mechanic') },
+      { id: 'cargo', text: both('Case with dangerous cargo', 'Case with dangerous cargo') },
       { id: 'dollars', text: both('1 000 000 dollar', '1,000,000 dollars') },
       {
         id: 'kept',
         text: both(
-          'Behöll du väskan: också 50 militära elektronikdelar, en Theta-, Epsilon- eller Kappa-container och 40 reparationssatser (guiderna skiljer sig om det gäller alla)',
-          'If you kept the case: also 50 military electronics, a Theta, Epsilon or Kappa container and 40 repair kits (the guides differ on whether this applies to everyone)',
+          'Behöll du väskan: först 50 militära eller avancerade elektronikdelar, en Theta-, Epsilon- eller Kappa-container och 40 reparationssatser',
+          'If you kept the case: first 50 military or advanced electronics, a Theta, Epsilon or Kappa container and 40 repair kits',
         ),
       },
       { id: 'solar1', text: both('Solar power nivå 1', 'Solar power level 1'), station: { id: 'solar-power', level: 1 } },
@@ -601,8 +616,8 @@ export const RULES: { text: Text; endings: readonly EndingId[] }[] = [
   },
   {
     text: both(
-      'Terminal: porttelefonen på Shoreline mellan 21:00 och 06:00 med ditt slut-kort eller brev. Utrustningen återställs efteråt.',
-      'Terminal: the Shoreline intercom between 21:00 and 06:00 with your ending’s keycard or letter. Your gear is restored afterwards.',
+      'Terminal: porttelefonen vid vakttornet på Shoreline mellan 21:00 och 06:00 med ditt sluts kort (Survivor: anropsknappen och Prapors brev). Följ vänstra vägen, gå inte förbi första stridsvagnshindret utan passerkort och dra inte vapnet. Utrustningen ligger i vapenförrådet.',
+      'Terminal: the intercom at the Shoreline watchtower between 21:00 and 06:00 with your ending’s keycard (Survivor: the call button and Prapor’s letter). Follow the left road, do not pass the first anti-tank barrier without an access item and do not draw your weapon. Your gear is in the armory.',
     ),
     endings: ENDINGS,
   },

@@ -174,7 +174,7 @@ const en = {
   story: {
     title: 'Story',
     intro: 'The chapters of the story and the choices that decide how you leave Tarkov. Choose the ending you want, and every choice on the way says what to pick, with a warning where a wrong answer closes your ending.',
-    source: 'Written by hand, checked {{date}} against patch {{patch}}. The <wiki>wiki</wiki> has every chapter in full.',
+    source: 'Written by hand and checked {{date}} against the <wiki>wiki</wiki> (patch {{patch}}), which has every chapter in full.',
     goal: 'Your ending',
     goalHelp: 'Choose an ending to get advice and warnings at every choice.',
     noGoal: 'No ending chosen',

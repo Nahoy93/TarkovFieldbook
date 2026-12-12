@@ -175,7 +175,7 @@ const sv: Messages = {
   story: {
     title: 'Story',
     intro: 'Storyns kapitel och valen som avgör hur du lämnar Tarkov. Välj det slut du vill ha, så säger varje val på vägen vad du ska välja, med en varning där fel svar stänger ditt slut.',
-    source: 'Skriven för hand, kontrollerad {{date}} mot patch {{patch}}. <wiki>Wikin</wiki> har varje kapitel i detalj.',
+    source: 'Skriven för hand och kontrollerad {{date}} mot <wiki>wikin</wiki> (patch {{patch}}), som har varje kapitel i detalj.',
     goal: 'Ditt slut',
     goalHelp: 'Välj ett slut för att få råd och varningar vid varje val.',
     noGoal: 'Inget slut valt',
