@@ -1,0 +1,662 @@
+/**
+ * The map: the whole screen is the map. A floating panel lists the open quests here with their
+ * objectives to tick and their places, what to bring, the items to collect (tickable while the map
+ * is open) and what the wiki says about the map. Layers come in presets; raid mode keeps the
+ * screen awake.
+ */
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useM } from '../App.tsx';
+import { setTaskMark } from '../app/actions.ts';
+import { Ico, objectiveIcon } from '../app/icons.tsx';
+import { objectiveOn, type MapInfo } from '../app/model.ts';
+import { go, href, replace } from '../app/route.ts';
+import { Av, Chk, Fir, ItemIcon, Step, toast, useMedia, useUI, WIDE } from '../app/ui.tsx';
+import { wikiThumb } from '../data/pictures.ts';
+import type { GameMap } from '../data/types.ts';
+import { isCurrency } from '../domain/items.ts';
+import { useFormat } from '../format.ts';
+import { defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
+import { useStore } from '../state/store.ts';
+import type { MapControls, Placed, Sel } from './LMap.tsx';
+
+const LMap = lazy(() => import('./LMap.tsx'));
+
+const PRESETS: { id: 'raid' | 'loot' | 'all'; layers: LayerId[] }[] = [
+  { id: 'raid', layers: ['quests', 'pmc', 'shared', 'transit', 'boss'] },
+  { id: 'loot', layers: ['quests', 'loot', 'caches', 'keys', 'locked', 'containers'] },
+  { id: 'all', layers: LAYERS.map((l) => l.id) },
+];
+
+type Tab = 'quests' | 'bring' | 'items' | 'about';
+
+export default function MapPage({ mapId }: { mapId?: string }) {
+  const m = useM();
+  const info = m.maps.find((x) => x.map.id === mapId);
+  const best = m.maps.find((x) => x.quests.length && x.plan) ?? m.maps.find((x) => x.plan) ?? m.maps[0];
+  useEffect(() => {
+    if (!info && best) replace('map', best.map.id);
+  }, [info, best]);
+  if (!info) return null;
+  return <MapView key={info.map.id} info={info} />;
+}
+
+function MapView({ info }: { info: MapInfo }) {
+  const { t } = useTranslation();
+  const m = useM();
+  const p = m.profile;
+  const quality = useStore((s) => s.settings.quality);
+  const setQuality = useStore((s) => s.setQuality);
+  const toggleObjective = useStore((s) => s.toggleObjective);
+  const setCollected = useStore((s) => s.setCollected);
+  const ui = useUI();
+  const mapId = info.map.id;
+  const plan = info.plan;
+  const wide = useMedia(WIDE);
+  const [tab, setTab] = useState<Tab>(plan ? 'quests' : 'about');
+  const [layers, setLayers] = useState<Set<LayerId>>(() => (ui.raid ? new Set(PRESETS[0].layers) : defaultLayers()));
+  const [sel, setSel] = useState<Sel | null>(null);
+  // A quest opened from its details is shown on arrival.
+  const [focus, setFocus] = useState<string | null>(() => {
+    const id = ui.focus;
+    return id && info.quests.some((x) => x.task.id === id) ? id : null;
+  });
+  const [picker, setPicker] = useState(false);
+  const [layerPanel, setLayerPanel] = useState(false);
+  const [raid, setRaid] = useState(ui.raid);
+  const [full, setFull] = useState(false);
+  const [fly, setFly] = useState<{ key: number; points: { x: number; y: number }[] } | null>(null);
+  const [collapsed, setCollapsed] = useState(() => !wide && !ui.focus);
+  const wrap = useRef<HTMLDivElement>(null);
+  const controls = useRef<MapControls | null>(null);
+  const lock = useRef<{ release: () => Promise<void> } | null>(null);
+
+  const pins: Placed[] = useMemo(
+    () =>
+      info.quests.flatMap((q) =>
+        q.pins.map((pin, index) => ({
+          taskId: q.task.id,
+          name: q.task.name,
+          pin,
+          index,
+          done: pin.objective !== undefined && !!p.objectives[q.task.objectives[pin.objective]?.id],
+        })),
+      ),
+    [info, p.objectives],
+  );
+
+  const flyTo = (points: { x: number; y: number }[]) => {
+    if (points.length) setFly({ key: Date.now(), points });
+  };
+
+  // The quest and raid mode asked for on arrival are taken; the map flies to that quest once it is drawn.
+  useEffect(() => {
+    useUI.getState().set({ focus: null, raid: false });
+    const q = focus ? info.quests.find((x) => x.task.id === focus) : undefined;
+    if (!q) return;
+    const timer = setTimeout(() => flyTo(q.pins), 250);
+    return () => clearTimeout(timer);
+    // Once, when the map opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Raid mode keeps the screen awake where the browser allows it.
+  useEffect(() => {
+    if (!raid) return;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock?.request('screen').then(
+      (l) => (lock.current = l),
+      () => undefined,
+    );
+    return () => {
+      lock.current?.release().catch(() => undefined);
+      lock.current = null;
+    };
+  }, [raid]);
+
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+
+  const toggleFull = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+    else if (wrap.current?.requestFullscreen) wrap.current.requestFullscreen().catch(() => toast({ title: t('map.noFullscreen'), icon: 'info' }));
+    else toast({ title: t('map.noFullscreen'), icon: 'info' });
+  };
+
+  const startRaid = () => {
+    setRaid(true);
+    setLayers(new Set(PRESETS[0].layers));
+    setTab('quests');
+  };
+
+  const items = m.needsNext.filter((n) => !isCurrency(n.item));
+  const missingItems = items.filter((n) => (p.items[n.key] ?? 0) < n.count);
+  // On a wide screen the tools stand over the map's right edge; on a phone the map needs the whole width.
+  const room: [number, number, number] = wide ? [collapsed ? 0 : 400, 0, 64] : [0, collapsed ? 70 : Math.round(innerHeight * 0.46), 0];
+
+  const selection = (() => {
+    if (!sel || !plan) return null;
+    if (sel.type === 'marker') {
+      const mk = plan.markers[sel.index];
+      if (!mk) return null;
+      const layer = LAYERS.find((l) => l.kinds.includes(mk.kind));
+      return {
+        kicker: layer ? t(`map.layer.${layer.id}`) : t('map.marker'),
+        title: mk.title,
+        text: mk.text,
+        image: mk.image,
+        taskId: undefined,
+        objective: undefined,
+      };
+    }
+    const q = info.quests.find((x) => x.task.id === sel.taskId);
+    const pin = q?.pins[sel.index];
+    if (!q || !pin) return null;
+    const o = pin.objective !== undefined ? q.task.objectives[pin.objective] : undefined;
+    return { kicker: q.task.name, title: pin.title, text: pin.text ?? o?.description, image: pin.image, taskId: q.task.id, objective: o, reason: pin.reason };
+  })();
+
+  return (
+    <div className={`mapwrap${raid ? ' raid' : ''}`} ref={wrap}>
+      {plan ? (
+        <Suspense fallback={<p className="mload">{t('map.loadingMap')}</p>}>
+          <LMap plan={plan} quality={quality} layers={layers} pins={pins} sel={sel} focus={focus} onSelect={setSel} fly={fly} room={room} controlsRef={controls} />
+        </Suspense>
+      ) : (
+        <div className="noplan" style={{ paddingLeft: wide && !collapsed ? 420 : undefined }}>
+          <Ico n="map" className="lg" />
+          <p>{m.b.mapsError ? t('map.mapError', { error: m.b.mapsError }) : t('map.noPlan', { map: info.map.name })}</p>
+        </div>
+      )}
+
+      {raid && (
+        <div className="ovl float raidbar" role="status">
+          <span className="dotlive" />
+          <b>{t('map.raidMode')}</b>
+          <span className="mut onlyd">{t('map.raidStatus', { map: info.map.name, count: info.open })}</span>
+          <button type="button" className="btn sm" onClick={() => setRaid(false)}>
+            {t('map.raidEnd')}
+          </button>
+        </div>
+      )}
+
+      <section className={`ovl float mside${collapsed ? ' closed min' : ''}`} aria-label={t('map.panel', { map: info.map.name })}>
+        <header>
+          <button type="button" className="mswitch" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label={t('map.choose')}>
+            <Ico n="map" />
+            <b>{info.map.name}</b>
+            <Ico n="down" className="sm" />
+          </button>
+          <button type="button" className="btn ghost ic" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? t('map.showPanel') : t('map.hidePanel')}>
+            <Ico n={collapsed ? (wide ? 'down' : 'up') : wide ? 'up' : 'down'} />
+          </button>
+        </header>
+        {!collapsed && (
+          <>
+            <div className="tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={tab === 'quests'} aria-pressed={tab === 'quests'} onClick={() => setTab('quests')}>
+                {t('nav.quests')} <span className="n">{info.quests.length}</span>
+              </button>
+              <button type="button" role="tab" aria-selected={tab === 'bring'} aria-pressed={tab === 'bring'} onClick={() => setTab('bring')}>
+                {t('map.bringTab')} <span className="n">{info.bring.length}</span>
+              </button>
+              <button type="button" role="tab" aria-selected={tab === 'items'} aria-pressed={tab === 'items'} onClick={() => setTab('items')}>
+                {t('nav.items')} <span className="n">{missingItems.length}</span>
+              </button>
+              <button type="button" role="tab" aria-selected={tab === 'about'} aria-pressed={tab === 'about'} onClick={() => setTab('about')}>
+                {t('map.aboutTab')}
+              </button>
+            </div>
+            <div className="mscroll">
+              {tab === 'quests' && (
+                <>
+                  {!info.quests.length && (
+                    <div className="empty">
+                      <h3>{t('map.noQuests')}</h3>
+                      <p>{t('map.noQuestsHint')}</p>
+                    </div>
+                  )}
+                  {info.quests.map((q) => {
+                    const on = focus === q.task.id;
+                    const maybe = m.states.get(q.task.id)?.status === 'maybe';
+                    const here = q.task.objectives.map((o, i) => ({ o, i })).filter(({ i }) => objectiveOn(q.task, i, mapId));
+                    const left = here.filter(({ o }) => !o.optional && !p.objectives[o.id]).length;
+                    return (
+                      <div className={`mq${on ? ' on' : ''}`} key={q.task.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = on ? null : q.task.id;
+                            setFocus(next);
+                            if (next) flyTo(q.pins);
+                          }}
+                          aria-expanded={on}
+                        >
+                          <Av trader={m.trader.get(q.task.traderId)} />
+                          <span className="grow">
+                            <b>{q.task.name}</b>
+                            <small>
+                              {maybe && `${t('status.maybe')} · `}
+                              {left ? t('map.objectivesLeft', { count: left }) : t('map.allTicked')} · {t('map.places', { count: q.pins.length })}
+                            </small>
+                          </span>
+                          <Ico n={on ? 'up' : 'down'} className="sm" />
+                        </button>
+                        {on && (
+                          <>
+                            <ul className="objs" lang="en">
+                              {here.map(({ o }) => (
+                                <li key={o.id} className={`obj${p.objectives[o.id] ? ' done' : ''}`}>
+                                  <Chk on={!!p.objectives[o.id]} onChange={() => toggleObjective(o.id)} label={t('detail.tick')} />
+                                  <span className="tx">
+                                    <Ico n={objectiveIcon(o.type)} className="sm" /> {o.description}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                            {q.pins.length > 0 && (
+                              <div className="places">
+                                {q.pins.map((pin, i) => (
+                                  <button
+                                    type="button"
+                                    key={i}
+                                    className="chip"
+                                    title={`${pin.title} (${t(`map.reason.${pin.reason}`)})`}
+                                    onClick={() => {
+                                      setSel({ type: 'pin', taskId: q.task.id, index: i });
+                                      flyTo([pin]);
+                                    }}
+                                  >
+                                    <Ico n="pin" />
+                                    {pin.title.length > 34 ? `${pin.title.slice(0, 32)}…` : pin.title}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            {!q.pins.length && <p className="mut small">{q.pictures.length ? t('map.noPinsPictures') : t('map.noPins')}</p>}
+                            {q.pictures.length > 0 && (
+                              <div className="gal">
+                                {q.pictures.map((x) => (
+                                  <button
+                                    type="button"
+                                    key={x.url}
+                                    onClick={() => ui.set({ lightbox: { src: wikiThumb(x.url, 1600), caption: x.caption } })}
+                                    aria-label={x.caption ?? t('map.showPicture')}
+                                  >
+                                    <img src={wikiThumb(x.url, 360)} alt={x.caption ?? ''} loading="lazy" />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <div className="foot">
+                              <a className="btn sm" href={href('quests', q.task.id)}>
+                                {t('map.details')}
+                              </a>
+                              <button type="button" className="btn sm ok" onClick={() => setTaskMark(m, q.task.id, 'done')}>
+                                <Ico n="check" className="sm" />
+                                {t('status.done')}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+              {tab === 'bring' && (
+                <div className="mbring">
+                  {!info.bring.length && <p className="mut">{t('map.nothingToBring')}</p>}
+                  {info.bring.map(({ item, count }) => (
+                    <div className="bringitem" key={item.id}>
+                      <ItemIcon item={item} size={30} />
+                      <span className="grow">{item.name}</span>
+                      {count > 1 && <span className="x">×{count}</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {tab === 'items' && (
+                <div className="mitems">
+                  <p className="mut small">{t('map.itemsHint')}</p>
+                  {items.map((n) => {
+                    const have = p.items[n.key] ?? 0;
+                    return (
+                      <div className={`need${have >= n.count ? ' full' : ''}`} key={n.key}>
+                        <ItemIcon item={n.item} size={30} />
+                        <div>
+                          <div className="nm">
+                            {n.item.shortName ?? n.item.name} {n.foundInRaid && <Fir />}
+                          </div>
+                        </div>
+                        <span className="cnt">
+                          <Step sm value={Math.min(have, n.count)} max={n.count} onChange={(v) => setCollected(n.key, v)} label={n.item.name} />
+                          <span className="of">
+                            {Math.min(have, n.count)}
+                            <small>/{n.count}</small>
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {tab === 'about' && <About map={info.map} />}
+            </div>
+          </>
+        )}
+      </section>
+
+      {picker && (
+        <div className="float mpick" role="dialog" aria-label={t('map.choose')}>
+          {m.maps.map((x) => (
+            <button
+              type="button"
+              key={x.map.id}
+              aria-current={x.map.id === mapId}
+              onClick={() => {
+                setPicker(false);
+                go('map', x.map.id);
+              }}
+            >
+              {x.plan ? <img src={wikiThumb(x.plan.image, 240)} alt="" loading="lazy" /> : <span className="noimg" />}
+              <span className="grow">
+                <b>{x.map.name}</b>
+                <small>{x.quests.length ? t('map.pickerQuests', { count: x.quests.length, open: x.open }) : t('map.pickerNone')}</small>
+              </span>
+              {x.quests.length > 0 && <span className="cnt">{x.quests.length}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {plan && (
+        <div className="ovl mtools">
+          <div className="float grp">
+            <button type="button" aria-pressed={layerPanel} onClick={() => setLayerPanel(!layerPanel)} title={t('map.layers')} aria-label={t('map.layers')}>
+              <Ico n="layers" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={raid}
+              onClick={() => (raid ? setRaid(false) : startRaid())}
+              title={t('map.raidTitle')}
+              aria-label={t('map.raidMode')}
+            >
+              <Ico n="raid" />
+            </button>
+            <button type="button" onClick={toggleFull} aria-pressed={full} title={full ? t('map.exitFull') : t('map.full')} aria-label={full ? t('map.exitFull') : t('map.full')}>
+              <Ico n={full ? 'shrink' : 'expand'} />
+            </button>
+            <button type="button" onClick={() => controls.current?.zoomIn()} title={t('map.zoomIn')} aria-label={t('map.zoomIn')}>
+              <Ico n="plus" />
+            </button>
+            <button type="button" onClick={() => controls.current?.zoomOut()} title={t('map.zoomOut')} aria-label={t('map.zoomOut')}>
+              <Ico n="minus" />
+            </button>
+            <button type="button" onClick={() => controls.current?.fit()} title={t('map.fitTitle')} aria-label={t('map.fitTitle')}>
+              <Ico n="target" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuality(quality === 'fast' ? 'sharp' : 'fast')}
+              title={quality === 'fast' ? t('map.qualityFast') : t('map.qualitySharp')}
+              aria-label={t('settings.quality')}
+            >
+              <span className="qual">{quality === 'fast' ? t('map.fastShort') : t('map.sharpShort')}</span>
+            </button>
+          </div>
+          {layerPanel && (
+            <div className="float layers">
+              <h4>
+                {t('map.layers')}
+                <button type="button" className="btn ghost ic sm" onClick={() => setLayerPanel(false)} aria-label={t('map.closeLayers')}>
+                  <Ico n="close" className="sm" />
+                </button>
+              </h4>
+              <div className="presets">
+                {PRESETS.map((pr) => (
+                  <button type="button" key={pr.id} onClick={() => setLayers(new Set(pr.layers))}>
+                    {t(`map.preset.${pr.id}`)}
+                  </button>
+                ))}
+              </div>
+              {LAYERS.map((l) => {
+                const n = l.id === 'quests' ? pins.length : plan.markers.filter((mk) => l.kinds.includes(mk.kind)).length;
+                if (!n && l.id !== 'quests') return null;
+                const on = layers.has(l.id);
+                return (
+                  <button
+                    type="button"
+                    key={l.id}
+                    className="lyr"
+                    role="checkbox"
+                    aria-checked={on}
+                    onClick={() => {
+                      const next = new Set(layers);
+                      if (on) next.delete(l.id);
+                      else next.add(l.id);
+                      setLayers(next);
+                    }}
+                  >
+                    <span dangerouslySetInnerHTML={{ __html: glyphSvg(l.glyph, l.color) }} style={{ display: 'contents' }} />
+                    <span className="grow">{t(`map.layer.${l.id}`)}</span>
+                    <span className="n">{n}</span>
+                  </button>
+                );
+              })}
+              {plan.cachesUnmarked && (
+                <p className="lnote">
+                  <Ico n="info" className="sm" />
+                  <span>{t('map.cachesUnmarked', { map: info.map.name })}</span>
+                </p>
+              )}
+              <p className="lnote">
+                <Ico n="info" className="sm" />
+                <span>{t('map.pinsNote')}</span>
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {selection && (
+        <div className="ovl float selcard" role="region" aria-label={selection.title}>
+          <button type="button" className="btn ghost ic sm x" onClick={() => setSel(null)} aria-label={t('common.close')}>
+            <Ico n="close" className="sm" />
+          </button>
+          <span className="lbl">{selection.kicker}</span>
+          <h4 lang="en">{selection.title}</h4>
+          {'reason' in selection && selection.reason && <span className="mut small">{t(`map.reason.${selection.reason}`)}</span>}
+          {selection.text && (
+            <p className="tx" lang="en">
+              {selection.text}
+            </p>
+          )}
+          {selection.image && (
+            <button type="button" className="selimg" onClick={() => ui.set({ lightbox: { src: wikiThumb(selection.image!, 1600), caption: selection.title } })}>
+              <img src={wikiThumb(selection.image, 480)} alt={selection.title} />
+            </button>
+          )}
+          {selection.taskId && (
+            <div className="acts">
+              {selection.objective && (
+                <button type="button" className={`btn sm${p.objectives[selection.objective.id] ? ' ok' : ''}`} onClick={() => toggleObjective(selection.objective!.id)}>
+                  <Ico n="check" className="sm" />
+                  {p.objectives[selection.objective.id] ? t('detail.ticked1') : t('detail.tick')}
+                </button>
+              )}
+              <a className="btn sm ghost" href={href('quests', selection.taskId)}>
+                {t('map.openQuest')}
+              </a>
+            </div>
+          )}
+        </div>
+      )}
+
+      {wide && !raid && plan && (
+        <div className="ovl float mbottom">
+          <span>
+            <b>{t('map.sumQuests', { count: info.quests.length })}</b> · {t('map.places', { count: pins.length })} · {t('map.sumBring', { count: info.bring.length })}
+          </span>
+          <button type="button" className="btn sm pri" onClick={startRaid}>
+            <Ico n="raid" className="sm" />
+            {t('map.startRaid')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What the wiki says about the map: players, extracts, transits, bosses, keys and links. */
+function About({ map }: { map: GameMap }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const m = useM();
+  const plan = m.b.plans.get(map.id);
+  const [picture, ...pictures] = map.pictures;
+  const extracts = (faction: string) => map.extracts.filter((e) => e.faction === faction).length;
+  const questKeys = map.keys.filter((k) => k.quest).length;
+  const simplePlayers = !!map.players && /^\d+\s*[-–]\s*\d+$/.test(map.players);
+  const questTotal = m.b.data.tasks.filter((task) => task.mapId === map.id || task.objectives.some((o) => o.mapIds.includes(map.id))).length;
+  const seasonal = (map.notes ?? []).filter((n) => n.kind === 'seasonalChange');
+  return (
+    <div className="mabout">
+      {picture && (
+        <button type="button" className="mpic" onClick={() => useUI.getState().set({ lightbox: { src: picture.url, caption: picture.title } })}>
+          <img src={picture.thumb} alt={t('map.pictureAlt', { title: picture.title, map: map.name })} loading="lazy" />
+        </button>
+      )}
+      <h3>{t('map.about', { map: map.name })}</h3>
+      {(simplePlayers || map.raidDuration) && (
+        <p className="mut small">
+          {[simplePlayers && t('map.players', { players: map.players }), map.raidDuration && t('map.duration', { minutes: map.raidDuration })]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
+      {map.description && (
+        <p className="mdesc" lang="en">
+          {map.description}
+        </p>
+      )}
+      <dl>
+        {map.players && !simplePlayers && (
+          <div>
+            <dt>{t('map.playersLabel')}</dt>
+            <dd lang="en">{map.players}</dd>
+          </div>
+        )}
+        <div>
+          <dt>{t('map.extracts')}</dt>
+          <dd>{`${t('map.pmc')} ${extracts('pmc')} · ${t('map.scav')} ${extracts('scav')} · ${t('map.shared')} ${extracts('shared')}`}</dd>
+        </div>
+        <div>
+          <dt>{t('map.transits')}</dt>
+          <dd>{map.transits.map((tr) => m.mapName(tr.toMapId) ?? tr.name.replace(/^transit to\s+/i, '')).join(', ') || t('map.none')}</dd>
+        </div>
+        <div>
+          <dt>{t('map.bosses')}</dt>
+          <dd lang="en">
+            {map.bosses.map((b) => (b.chance === undefined ? b.name : t('map.chance', { name: b.name, chance: format.percent(b.chance) }))).join(', ') ||
+              t('map.none')}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('map.keys')}</dt>
+          <dd>{map.keys.length ? t('map.keyCount', { count: map.keys.length, quests: questKeys }) : t('map.none')}</dd>
+        </div>
+        {map.interactive && (
+          <div>
+            <dt>{t('map.marked')}</dt>
+            <dd>{t('map.markedCounts', { locked: map.interactive.locked, caches: plan ? plan.markers.filter((mk) => mk.kind === 'cache').length : map.interactive.caches })}</dd>
+          </div>
+        )}
+      </dl>
+
+      {map.extracts.length + map.transits.length > 0 && (
+        <details className="mlist">
+          <summary>{t('map.exitList', { count: map.extracts.length + map.transits.length })}</summary>
+          <ul className="mxl">
+            {[...map.extracts, ...map.transits.map((tr) => ({ ...tr, faction: 'transit' as const }))].map((exit) => (
+              <li key={`${exit.faction}-${exit.name}`}>
+                <span className={`chip mfx ${exit.faction}`}>{t(`map.${exit.faction}`)}</span>
+                <span className="mxn" lang="en">
+                  {exit.image ? (
+                    <button type="button" className="lnk" onClick={() => useUI.getState().set({ lightbox: { src: exit.image!, caption: exit.name } })}>
+                      {exit.name}
+                    </button>
+                  ) : (
+                    exit.name
+                  )}
+                </span>
+                {(exit.singleUse || exit.always === false) && (
+                  <span className="mxf">{[exit.always === false && t('map.notAlways'), exit.singleUse && t('map.singleUse')].filter(Boolean).join(' · ')}</span>
+                )}
+                {exit.requirement && (
+                  <span className="mxr" lang="en">
+                    {exit.requirement}
+                  </span>
+                )}
+                {exit.note && (
+                  <span className="mxr mut" lang="en">
+                    {exit.note}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {map.keys.length > 0 && (
+        <details className="mlist">
+          <summary>{t('map.keyList', { count: map.keys.length })}</summary>
+          <ul className="mkl">
+            {map.keys.map((key) => (
+              <li key={key.id}>
+                <ItemIcon item={key} size={24} />
+                <a className="lnk" href={href('items', key.id)} lang="en">
+                  {key.name}
+                </a>
+                {key.quest && <span className="chip">{t('map.questKey')}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {seasonal.map((n) => (
+        <p key={n.text} className="note">
+          <Ico n="info" className="sm" />
+          <span>
+            <b>{t('wiki.seasonal')}</b> <span lang="en">{n.text.charAt(0).toUpperCase() + n.text.slice(1)}</span>
+          </span>
+        </p>
+      ))}
+
+      <p className="mlinks">
+        <span className="mut">{t('map.quests', { count: questTotal })}</span>
+        {(plan?.wiki ?? map.interactive?.url) && (
+          <a className="lnk" href={plan?.wiki ?? map.interactive?.url} target="_blank" rel="noreferrer">
+            {t('map.interactive')} <Ico n="external" className="sm" />
+          </a>
+        )}
+        {pictures.map((x) => (
+          <a key={x.url} className="lnk" href={x.url} target="_blank" rel="noreferrer" lang="en">
+            {x.title} <Ico n="external" className="sm" />
+          </a>
+        ))}
+        {map.wiki && (
+          <a className="lnk" href={map.wiki} target="_blank" rel="noreferrer">
+            {t('map.wikiPage')} <Ico n="external" className="sm" />
+          </a>
+        )}
+      </p>
+    </div>
+  );
+}

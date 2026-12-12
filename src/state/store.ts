@@ -12,6 +12,7 @@ import {
   emptyProfile,
   sanitizeState,
   type Lang,
+  type MapQuality,
   type Profile,
   type SavedState,
 } from './profile.ts';
@@ -20,6 +21,8 @@ export interface Store extends SavedState {
   setLang: (lang: Lang) => void;
   setTheme: (theme: ThemeId) => void;
   setMode: (mode: GameMode) => void;
+  setQuality: (quality: MapQuality) => void;
+  setOnboarded: (onboarded: boolean) => void;
   setFaction: (faction: Faction | null) => void;
   setLevel: (level: number) => void;
   /** Sets or clears marks for the active mode. `null` clears. */
@@ -32,6 +35,10 @@ export interface Store extends SavedState {
   /** The option taken in a story decision; `null` clears it. */
   setStoryChoice: (decisionId: string, optionId: string | null) => void;
   setStoryCheck: (key: string, on: boolean) => void;
+  /** Ticks or unticks an objective of the active mode. */
+  toggleObjective: (objectiveId: string) => void;
+  /** Replaces the progress of a mode (the active one by default), as a whole. */
+  replaceProfile: (profile: Profile, mode?: GameMode) => void;
   resetProfile: (mode: GameMode) => void;
   replaceState: (state: SavedState) => void;
 }
@@ -50,6 +57,8 @@ export const useStore = create<Store>()(
         setLang: (lang) => set((s) => ({ settings: { ...s.settings, lang } })),
         setTheme: (theme) => set((s) => ({ settings: { ...s.settings, theme } })),
         setMode: (mode) => set((s) => ({ settings: { ...s.settings, mode } })),
+        setQuality: (quality) => set((s) => ({ settings: { ...s.settings, quality } })),
+        setOnboarded: (onboarded) => set((s) => ({ settings: { ...s.settings, onboarded } })),
         setFaction: (faction) => update((p) => ({ ...p, faction })),
         setLevel: (level) => update((p) => ({ ...p, level: clampLevel(level) })),
         markTasks: (marks) =>
@@ -92,6 +101,14 @@ export const useStore = create<Store>()(
             else delete checks[key];
             return { ...p, story: { ...p.story, checks } };
           }),
+        toggleObjective: (objectiveId) =>
+          update((p) => {
+            const objectives = { ...p.objectives };
+            if (objectives[objectiveId]) delete objectives[objectiveId];
+            else objectives[objectiveId] = true;
+            return { ...p, objectives };
+          }),
+        replaceProfile: (profile, mode) => set((s) => ({ profiles: { ...s.profiles, [mode ?? s.settings.mode]: profile } })),
         resetProfile: (mode) => set((s) => ({ profiles: { ...s.profiles, [mode]: emptyProfile() } })),
         replaceState: (state) => set(() => state),
       };

@@ -1,4 +1,4 @@
-import type { MarkerKind, QuestPin } from '../../data/types.ts';
+import type { MarkerKind, QuestPin } from '../data/types.ts';
 
 /** The map's layers: the active quests' pins, and the wiki's markers grouped by what they show. */
 export type LayerId =
@@ -89,3 +89,7 @@ export const GLYPHS: Record<Glyph, string> = {
   photo:
     '<rect x="-10" y="-6" width="20" height="15" rx="3" fill="currentColor"/><path d="M-5-6L-3-9.5H3L5-6Z" fill="currentColor"/><circle cy="1.5" r="4.6" class="dk"/><circle cy="1.5" r="2.2" fill="currentColor"/>',
 };
+
+/** A layer's glyph on its dark disc, as in the map, for the layer list. Fixed strings only. */
+export const glyphSvg = (glyph: Glyph, color: string) =>
+  `<svg viewBox="-13 -13 26 26" style="color:${color}" aria-hidden="true"><circle r="12" fill="rgb(15 17 13 / 0.88)"/><g transform="scale(0.8)">${GLYPHS[glyph]}</g></svg>`;

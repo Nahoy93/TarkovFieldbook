@@ -47,7 +47,7 @@ describe('legacy ids', () => {
 
   it('migrate every mode of a saved state', async () => {
     const state: SavedState = {
-      settings: { lang: 'sv', theme: 'field', mode: 'pve' },
+      settings: { lang: 'sv', theme: 'field', mode: 'pve', quality: 'fast', onboarded: true },
       profiles: { pvp: { ...emptyProfile(), tasks: { [DEBUT]: 'done' } }, pve: { ...emptyProfile(), traders: { [PRAPOR]: 2 } }, seasonal: emptyProfile() },
     };
     const migrated = await migrateState(state);

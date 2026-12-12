@@ -1,21 +1,34 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
-import type { GameData, GameMode, MapData } from './data/types.ts';
 import App from './App.tsx';
+import { loadBundle } from './app/model.ts';
+import { useUI } from './app/ui.tsx';
+import type { GameData, GameMode, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
+import { useQuestFilters } from './pages/Quests.tsx';
 import { MODES } from './state/profile.ts';
 import { useStore } from './state/store.ts';
 
 const TODAY = '2026-11-28';
 
-beforeAll(() => {
+beforeAll(async () => {
+  // The parts the app loads when first needed, loaded first so that a busy machine does not time them out.
+  configure({ asyncUtilTimeout: 3000 });
+  await Promise.all([
+    import('./overlays/Onboarding.tsx'),
+    import('./overlays/Palette.tsx'),
+    import('./overlays/SettingsSheet.tsx'),
+    import('./pages/LMap.tsx'),
+    import('./pages/Story.tsx'),
+  ]);
   // Event dates count from today: the sample season ends on 7 December.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
   setupI18n('sv');
   useStore.getState().setLang('sv');
+  useStore.getState().setOnboarded(true);
   // The snapshots the sample wiki pages give, built once per mode.
   const built = new Map<GameMode, Promise<GameData>>();
   let maps: Promise<MapData> | undefined;
@@ -41,51 +54,97 @@ afterEach(() => {
   cleanup();
   window.location.hash = '';
   act(() => {
-    for (const mode of MODES) useStore.getState().resetProfile(mode);
-    useStore.getState().setMode('pvp');
-    useStore.getState().setLang('sv');
+    const s = useStore.getState();
+    for (const mode of MODES) s.resetProfile(mode);
+    s.setMode('pvp');
+    s.setLang('sv');
+    s.setOnboarded(true);
+    useUI.setState({ palette: false, sheet: false, tour: false, keys: false, lightbox: null, raid: false, focus: null, toasts: [] });
+    useQuestFilters.setState({ q: '', show: 'todo', trader: null, mapId: '', kappa: false, lk: false, sort: 'trader', event: null });
   });
 });
 
-const card = (name: string) => screen.getByRole('article', { name });
-/** A hideout station or map card, found by its heading. */
-const cardOf = (heading: string) => screen.getByRole('heading', { name: heading, level: 3 }).closest('article') as HTMLElement;
+/** A quest in the list, by its name. */
+const row = (name: string) => screen.getByRole('option', { name });
+/** The chosen quest's details beside the list. */
+const details = (name: string) => screen.findByRole('complementary', { name });
+/** The quests the list shows, in order. */
+const listed = () => screen.getAllByRole('listbox').flatMap((l) => within(l).queryAllByRole('option').map((o) => o.getAttribute('aria-label')));
+/** The undo toasts (steppers' outputs are status regions too). */
+const toasts = () => document.querySelector('.toasts') as HTMLElement;
+const show = (name: RegExp) => fireEvent.click(within(screen.getByRole('group', { name: 'Visa' })).getByRole('button', { name }));
+/**
+ * Renders the app at an address. The data arrives outside React's act scope; waiting for it inside
+ * act means that the render that shows it has run its effects (the keyboard shortcuts, the stores'
+ * listeners) before the test goes on, however busy the machine is.
+ */
+const open = async (hash: string) => {
+  window.location.hash = hash;
+  const view = render(<App />);
+  await act(() => loadBundle(useStore.getState().settings.mode));
+  return view;
+};
 
-describe('App', () => {
-  it('shows available quests and unlocks the next one when a quest is marked done', async () => {
-    render(<App />);
-    expect(await screen.findByRole('article', { name: 'Debut' })).toBeTruthy();
-    expect(screen.queryByRole('article', { name: 'Checking' })).toBeNull();
-
+describe('quests', () => {
+  it('opens the next quest when one is marked done, and the toast undoes it', async () => {
     act(() => useStore.getState().setLevel(2));
-    fireEvent.click(within(card('Debut')).getByRole('button', { name: 'Markera klar' }));
+    await open('#/quests');
+    expect(await screen.findByRole('option', { name: 'Debut' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Checking' })).toBeNull();
 
-    expect(await screen.findByRole('article', { name: 'Checking' })).toBeTruthy();
-    expect(screen.queryByRole('article', { name: 'Debut' })).toBeNull();
+    fireEvent.click(within(row('Debut')).getByRole('checkbox', { name: 'Markera Debut som klar' }));
+    expect(await screen.findByRole('option', { name: 'Checking' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Debut' })).toBeNull();
     expect(useStore.getState().profiles.pvp.tasks).toEqual({ debut: 'done' });
     expect(useStore.getState().profiles.pve.tasks).toEqual({});
+
+    const toast = toasts();
+    expect(within(toast).getByText('Klar: Debut')).toBeTruthy();
+    expect(within(toast).getByText('Nu öppen: Checking')).toBeTruthy();
+    fireEvent.click(within(toast).getByRole('button', { name: 'Ångra' }));
+    expect(await screen.findByRole('option', { name: 'Debut' })).toBeTruthy();
+    expect(useStore.getState().profiles.pvp.tasks).toEqual({});
   });
 
-  it('shows keys, quest items and rewards on the quest card', async () => {
-    act(() => useStore.getState().markTasks({ debut: 'done' }));
-    act(() => useStore.getState().setLevel(5));
-    render(<App />);
-    const checking = await screen.findByRole('article', { name: 'Checking' });
-    expect(within(checking).getByText('Machinery key')).toBeTruthy();
-    expect(within(checking).getByText(/2\s100 XP/)).toBeTruthy();
+  it('shows the objectives, what to bring and the rewards of the chosen quest', async () => {
+    act(() => {
+      useStore.getState().markTasks({ debut: 'done' });
+      useStore.getState().setLevel(5);
+    });
+    await open('#/quests');
+    fireEvent.click(await screen.findByRole('option', { name: 'Checking' }));
+    const checking = await details('Checking');
+    expect(window.location.hash).toBe('#/quests/checking');
     expect(within(checking).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
+    expect(within(checking).getByText('Machinery key').closest('.bringitem')?.textContent).toContain('Nyckel · Customs');
+    expect(within(within(checking).getByRole('region', { name: 'Belöningar' })).getByText(/^2\s100$/)).toBeTruthy();
+
+    // Ticking an objective is saved with the progress.
+    fireEvent.click(within(checking).getAllByRole('checkbox', { name: 'Bocka av målet' })[0]);
+    expect(Object.values(useStore.getState().profiles.pvp.objectives)).toEqual([true]);
+
     // A quest item is handed over, not collected: it stays off the item list.
+    expect(within(checking).getAllByText('Bronze pocket watch').length).toBeGreaterThan(0);
     cleanup();
-    window.location.hash = '#/items';
-    render(<App />);
-    await screen.findByRole('heading', { name: 'Föremål att samla', level: 2 });
+    await open('#/items');
+    await screen.findByRole('heading', { level: 2, name: /kvar att samla$/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Allt kvar' }));
     expect(screen.queryByText('Bronze pocket watch')).toBeNull();
+  });
+
+  it('marks a locked quest done with everything before it', async () => {
+    await open('#/quests/checking');
+    const checking = await details('Checking');
+    expect(within(checking).getByText('Efter Debut')).toBeTruthy();
+    fireEvent.click(within(checking).getByRole('button', { name: 'Jag har redan gjort den' }));
+    expect(useStore.getState().profiles.pvp.tasks).toEqual({ debut: 'done', checking: 'done' });
+    expect(within(toasts()).getByText('2 quests markerade som klara')).toBeTruthy();
   });
 
   it('shows what a Gunsmith weapon must have and the wiki’s example build', async () => {
     act(() => useStore.getState().setLevel(2));
-    render(<App />);
-    const gunsmith = await screen.findByRole('article', { name: 'Gunsmith - MP-133' });
+    await open('#/quests/gunsmith-mp-133');
+    const gunsmith = await details('Gunsmith - MP-133');
     const weapon = within(gunsmith).getByRole('region', { name: 'Vapenkrav' });
     expect(within(weapon).getByText('MP-133 12ga pump-action shotgun')).toBeTruthy();
     for (const text of ['Hållbarhet 60', 'Ergonomi ≥ 45', 'Rekyl ≤ 850', 'Storlek ≤ 4 rutor', 'Magasin ≥ 5 skott', 'Valfri taktisk enhet (laser eller lampa)']) {
@@ -97,9 +156,157 @@ describe('App', () => {
     expect(within(weapon).getByRole('img', { name: 'Bild på bygget 1' })).toBeTruthy();
   });
 
+  it('unlocks quests by trader level and by completed quests of the trader’s tier', async () => {
+    act(() => {
+      useStore.getState().setFaction('usec');
+      useStore.getState().setLevel(12);
+      useStore.getState().markTasks({ shortage: 'done' });
+    });
+    await open('#/quests');
+    expect(await screen.findByRole('option', { name: 'Sanitary Standards - Part 1' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Textile - Part 1' })).toBeNull();
+
+    show(/^Låsta/);
+    expect(row('Textile - Part 1').textContent).toContain('Ragman LL2');
+    fireEvent.click(screen.getByRole('button', { name: 'En till: Lojalitetsnivå hos Ragman' }));
+    expect(useStore.getState().profiles.pvp.traders).toEqual({ ragman: 2 });
+    show(/^Att göra/);
+    expect(await screen.findByRole('option', { name: 'Textile - Part 1' })).toBeTruthy();
+
+    // Operation Aquarius waits for two completed LL1 quests at Therapist (per the wiki); Shortage is one.
+    show(/^Låsta/);
+    fireEvent.click(row('Operation Aquarius - Part 1'));
+    const aquarius = await details('Operation Aquarius - Part 1');
+    const requirements = within(aquarius).getByRole('region', { name: 'Krav' });
+    expect(within(requirements).getByText('Klarade LL1-quests hos Therapist: 1 av 2').closest('.req')?.className).toBe('req no');
+
+    act(() => useStore.getState().markTasks({ 'sanitary-standards-part-1': 'done' }));
+    expect(within(requirements).getByText('Klarade LL1-quests hos Therapist: 2 av 2').closest('.req')?.className).toBe('req ok');
+  });
+
+  it('finds quests by what they ask for and sorts them', async () => {
+    act(() => useStore.getState().setLevel(10));
+    await open('#/quests');
+    await screen.findByRole('option', { name: 'Debut' });
+    show(/^Alla/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sök quests' }), { target: { value: 'pocket watch' } });
+    expect(listed()).toEqual(['Checking']);
+    fireEvent.click(screen.getByRole('button', { name: 'Rensa filtren' }));
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sortera' }), { target: { value: 'name' } });
+    const names = listed();
+    expect(names.length).toBeGreaterThan(5);
+    expect(names).toEqual([...names].sort((a, b) => (a ?? '').localeCompare(b ?? '')));
+    expect(localStorage.getItem('tarkovfieldbook.questSort')).toBe('name');
+  });
+});
+
+describe('game modes and events', () => {
+  it('uses what the wiki says for PvE, with progress of its own', async () => {
+    act(() => {
+      useStore.getState().setMode('pve');
+      useStore.getState().setLevel(8);
+      useStore.getState().markTasks({ debut: 'done', 'shootout-picnic': 'done' });
+    });
+    await open('#/quests/friend-from-the-west-part-1');
+    // Friend from the West needs level 8 in PvE and level 10 in PvP.
+    let friend = await details('Friend from the West - Part 1');
+    expect(within(friend).getByText('Nivå 8+')).toBeTruthy();
+    expect(within(friend).getByText('Tillgänglig')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Din profil' }));
+    fireEvent.click(within(await screen.findByRole('group', { name: 'Spelläge' })).getByRole('button', { name: 'PvP' }));
+    act(() => {
+      useStore.getState().setLevel(8);
+      useStore.getState().markTasks({ debut: 'done', 'shootout-picnic': 'done' });
+    });
+    await waitFor(() => expect(within(screen.getByRole('complementary', { name: 'Friend from the West - Part 1' })).queryByText('Nivå 10+')).toBeTruthy());
+    friend = screen.getByRole('complementary', { name: 'Friend from the West - Part 1' });
+    expect(within(friend).getByText('Låst')).toBeTruthy();
+    expect(useStore.getState().profiles.pve.level).toBe(8);
+  });
+
+  it('says on the overview when no event runs', async () => {
+    act(() => useStore.getState().setMode('pve'));
+    await open('#/');
+    expect(await screen.findByText('Inga event pågår just nu')).toBeTruthy();
+    expect(screen.getByText('När wikin listar ett event i PvE visas det här, med dess quests samlade.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Escape from Tarkov Wiki' })).toBeTruthy();
+  });
+
+  it('has a seasonal mode with its own progress, the running events and the season’s quests from the wiki', async () => {
+    act(() => {
+      useStore.getState().setMode('seasonal');
+      useStore.getState().setFaction('usec');
+    });
+    await open('#/quests');
+    const events = await screen.findByRole('group', { name: 'Event' });
+    expect(within(events).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Alla quests',
+      'Alla event',
+      'The Goons and Black Division Conflict',
+      'Season 1: KORD BREACH',
+    ]);
+
+    fireEvent.click(within(events).getByRole('button', { name: 'Season 1: KORD BREACH' }));
+    const season = screen.getByRole('region', { name: 'Season 1: KORD BREACH' });
+    expect(within(season).getByText('9 dagar kvar')).toBeTruthy();
+    expect(within(season).getByText(/^3 aug\..*7 dec\. 2026$/)).toBeTruthy();
+    expect(within(season).getByText('No Insurance')).toBeTruthy();
+    expect(within(season).getByText('3 quests · 2 dolda av filtren')).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Debut' })).toBeNull();
+
+    fireEvent.click(within(season).getByRole('option', { name: 'Uninvited Guests - Part 1' }));
+    const guests = await details('Uninvited Guests - Part 1');
+    // Reputation is not tracked, so it does not lock the quest.
+    expect(within(guests).getByText('Prapor rykte >= 0,2').closest('.req')?.className).toBe('req un');
+
+    fireEvent.click(within(season).getByRole('checkbox', { name: 'Markera Uninvited Guests - Part 1 som klar' }));
+    expect(useStore.getState().profiles.seasonal.tasks).toEqual({ 'uninvited-guests-part-1': 'done' });
+    expect(useStore.getState().profiles.pvp.tasks).toEqual({});
+  });
+
+  it('groups all running events and marks what it cannot check', async () => {
+    act(() => useStore.getState().setMode('seasonal'));
+    await open('#/quests');
+    fireEvent.click(await screen.findByRole('button', { name: 'Alla event' }));
+    expect(screen.getByRole('region', { name: 'Season 1: KORD BREACH' })).toBeTruthy();
+
+    // Keep Them in Line needs a quest of an event that is not running, so it may or may not be open.
+    const goons = screen.getByRole('region', { name: 'The Goons and Black Division Conflict' });
+    expect(within(goons).getByText(/Knight, Big Pipe, and Birdeye/)).toBeTruthy();
+    const keep = within(goons).getByRole('option', { name: 'Keep Them in Line' });
+    expect(within(keep).getByText('Troligen tillgänglig')).toBeTruthy();
+    fireEvent.click(keep);
+    const detail = await details('Keep Them in Line');
+    expect(within(detail).getByText('Saving the Mole (klar)').closest('.req')?.className).toBe('req un');
+    expect(within(detail).getByText('Låser upp köp: Ophthalmoscope (Mechanic LL2)')).toBeTruthy();
+
+    // The seasonal mode changes quests and the hideout.
+    act(() => {
+      window.location.hash = '#/quests/delivery-from-the-past';
+    });
+    expect(within(await details('Delivery from the Past')).getByText('The secure folder does not need to be found in raid.')).toBeTruthy();
+    cleanup();
+
+    await open('#/hideout');
+    expect(await screen.findByText('Säsongsläget: inga föremål till hideouten behöver vara hittade i raid.')).toBeTruthy();
+  });
+
+  it('shows the events on the overview, with their open quests', async () => {
+    act(() => useStore.getState().setMode('seasonal'));
+    await open('#/');
+    expect(await screen.findByRole('heading', { name: 'Event just nu', level: 3 })).toBeTruthy();
+    expect(screen.getByText(/^1 av 3 quests öppna · 9 dagar kvar$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Visa questen/ }));
+    expect(window.location.hash).toBe('#/quests');
+    expect(await screen.findByRole('region', { name: 'Season 1: KORD BREACH' })).toBeTruthy();
+  });
+});
+
+describe('story', () => {
   it('warns at the story choices that would close the chosen ending', async () => {
-    window.location.hash = '#/story';
-    render(<App />);
+    await open('#/story');
     expect(await screen.findByRole('heading', { name: 'Story', level: 2 })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Savior/ }));
     expect(useStore.getState().profiles.pvp.story.goal).toBe('savior');
@@ -117,156 +324,88 @@ describe('App', () => {
     const dirt = screen.getByRole('region', { name: 'Går du med på att gräva fram smuts om TerraGroup åt Kerman?' });
     expect((within(dirt).getByRole('button', { name: /^Ja, leta bevis/ }) as HTMLButtonElement).disabled).toBe(true);
   });
+});
 
-  it('switches language and counts hideout items', async () => {
-    window.location.hash = '#/hideout';
+describe('hideout and items', () => {
+  it('shows the hideout in English and builds a level with the items it takes', async () => {
     act(() => useStore.getState().setLang('en'));
-    render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Hideout', level: 2 })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Items' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Next level/ }).textContent).toContain('items left to find');
+    await open('#/hideout');
+    expect(await screen.findByRole('heading', { name: 'Hideout', level: 1 })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Items' }).length).toBeGreaterThan(0);
+    const filter = screen.getByRole('group', { name: 'Show stations' });
+    expect(within(filter).getAllByRole('button').map((b) => b.textContent)).toEqual(['0Ready to build', '4Needs items', '0Locked', '0Maxed']);
+
+    const generator = screen.getByText('Generator').closest('a') as HTMLElement;
+    expect(generator.textContent).toMatch(/items? left for level 1/);
+    fireEvent.click(generator);
+    const sheet = await screen.findByRole('dialog', { name: 'Generator' });
+    expect(window.location.hash).toBe('#/hideout/generator');
+    // Collect everything for level 1, then build it: the items are used up.
+    for (const more of within(sheet).getAllByRole('button', { name: /^One more: / })) {
+      while (!(more as HTMLButtonElement).disabled) fireEvent.click(more);
+    }
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Build level 1' }));
+    expect(useStore.getState().profiles.pvp.hideout).toEqual({ generator: 1 });
+    expect(useStore.getState().profiles.pvp.items).toEqual({});
+    expect(within(toasts()).getByText('Built: Generator level 1')).toBeTruthy();
   });
 
-  it('unlocks quests by trader level and by completed quests of the trader’s tier', async () => {
-    act(() => {
-      useStore.getState().setFaction('usec');
-      useStore.getState().setLevel(12);
-      useStore.getState().markTasks({ shortage: 'done' });
-    });
-    render(<App />);
-    expect(await screen.findByRole('article', { name: 'Sanitary Standards - Part 1' })).toBeTruthy();
-    expect(screen.queryByRole('article', { name: 'Textile - Part 1' })).toBeNull();
+  it('counts the items to collect and says what to keep', async () => {
+    act(() => useStore.getState().setLevel(10));
+    await open('#/items');
+    const heading = await screen.findByRole('heading', { level: 2, name: /kvar att samla$/ });
+    const before = heading.textContent;
+    const name = screen.getAllByRole('button', { name: /^Har samlat alla / })[0].getAttribute('aria-label') ?? '';
+    fireEvent.click(screen.getByRole('button', { name }));
+    // Collected, it moves down to the done ones.
+    expect(screen.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true');
+    expect(heading.textContent).not.toBe(before);
+    expect(Object.keys(useStore.getState().profiles.pvp.items)).toHaveLength(1);
 
-    fireEvent.click(within(screen.getByRole('group', { name: 'Lojalitetsnivå hos Ragman' })).getByRole('button', { name: '2' }));
-    expect(await screen.findByRole('article', { name: 'Textile - Part 1' })).toBeTruthy();
-    expect(useStore.getState().profiles.pvp.traders).toEqual({ ragman: 2 });
-
-    // Operation Aquarius waits for two completed LL1 quests at Therapist (per the wiki); Shortage is one.
-    expect(screen.queryByRole('article', { name: 'Operation Aquarius - Part 1' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Låsta/ }));
-    let aquarius = await screen.findByRole('article', { name: 'Operation Aquarius - Part 1' });
-    expect(within(aquarius).getByText('Klarade LL1-quests hos Therapist: 1 av 2').className).toBe('chip no');
-
-    act(() => useStore.getState().markTasks({ 'sanitary-standards-part-1': 'done' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Tillgängliga/ }));
-    aquarius = await screen.findByRole('article', { name: 'Operation Aquarius - Part 1' });
-    expect(within(aquarius).getByText('Klarade LL1-quests hos Therapist: 2 av 2').className).toBe('chip ok');
+    // Keep or sell: any item, and what still needs it.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Sök ett föremål' }), { target: { value: 'machinery' } });
+    const hit = await screen.findByRole('button', { name: /Machinery key/ });
+    expect(hit.textContent).toContain('Behåll (nyckel)');
+    fireEvent.click(hit);
+    expect(await screen.findByRole('heading', { name: 'Machinery key', level: 3 })).toBeTruthy();
+    expect(window.location.hash).toBe('#/items/machinery-key');
+    expect(screen.getByRole('link', { name: 'Checking' }).closest('li')?.textContent).toContain('nyckel till questen · låst än');
   });
+});
 
-  it('uses what the wiki says for PvE, with progress of its own', async () => {
-    const pickMode = (name: string) => fireEvent.click(within(screen.getByRole('group', { name: 'Spelläge' })).getByRole('button', { name }));
-    act(() => {
-      useStore.getState().setMode('pve');
-      useStore.getState().setLevel(8);
-      useStore.getState().markTasks({ debut: 'done', 'shootout-picnic': 'done' });
-    });
-    render(<App />);
-    // Friend from the West needs level 8 in PvE and level 10 in PvP.
-    const friend = await screen.findByRole('article', { name: 'Friend from the West - Part 1' });
-    expect(within(friend).getAllByText('Nivå 8').length).toBeGreaterThan(0);
-    expect(screen.getByText('Inga event pågår i PvE just nu, enligt wikin.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Escape from Tarkov Wiki' })).toBeTruthy();
-
-    pickMode('PvP');
-    expect(await screen.findByRole('article', { name: 'Debut' })).toBeTruthy();
-    act(() => {
-      useStore.getState().setLevel(8);
-      useStore.getState().markTasks({ debut: 'done', 'shootout-picnic': 'done' });
-    });
-    expect(screen.queryByRole('article', { name: 'Friend from the West - Part 1' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Låsta/ }));
-    expect(within(card('Friend from the West - Part 1')).getAllByText('Nivå 10').length).toBeGreaterThan(0);
-    expect(useStore.getState().profiles.pve.level).toBe(8);
-  });
-
-  it('has a seasonal mode with its own progress, the running events and the season’s quests from the wiki', async () => {
-    act(() => useStore.getState().setFaction('usec'));
-    render(<App />);
-    expect(await screen.findByText('Inga event pågår i PvP just nu, enligt wikin.')).toBeTruthy();
-
-    fireEvent.click(within(screen.getByRole('group', { name: 'Spelläge' })).getByRole('button', { name: 'Säsong' }));
-    const events = await screen.findByRole('group', { name: 'Event' });
-    // Counts of available quests at level 1: Keep Them in Line is only maybe (see below).
-    expect(within(events).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Alla quests3',
-      'Alla event1',
-      'EThe Goons and Black Division Conflict0',
-      'SSeason 1: KORD BREACH1',
-    ]);
-
-    fireEvent.click(within(events).getByRole('button', { name: /Season 1: KORD BREACH/ }));
-    const season = screen.getByRole('region', { name: 'Season 1: KORD BREACH' });
-    expect(within(season).getByText('9 dagar kvar')).toBeTruthy();
-    expect(within(season).getByText(/^3 aug\..*7 dec\. 2026$/)).toBeTruthy();
-    expect(within(season).getByText('No Insurance')).toBeTruthy();
-    expect(within(season).getByText('3 quests · 2 dolda av filtren')).toBeTruthy();
-    const guests = within(season).getByRole('article', { name: 'Uninvited Guests - Part 1' });
-    // Reputation is not tracked, so it does not lock the quest.
-    expect(within(guests).getByText('Prapor rykte >= 0,2').className).toBe('chip un');
-    expect(screen.queryByRole('article', { name: 'Debut' })).toBeNull();
-
-    fireEvent.click(within(guests).getByRole('button', { name: 'Markera klar' }));
-    expect(useStore.getState().profiles.seasonal.tasks).toEqual({ 'uninvited-guests-part-1': 'done' });
-    expect(useStore.getState().profiles.pvp.tasks).toEqual({});
-  });
-
-  it('groups all running events and marks what it cannot check', async () => {
-    act(() => useStore.getState().setMode('seasonal'));
-    render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Alla event/ }));
-    expect(screen.getByRole('region', { name: 'Season 1: KORD BREACH' })).toBeTruthy();
-
-    // Keep Them in Line needs a quest of an event that is not running, so it may or may not be open.
-    fireEvent.click(screen.getByRole('button', { name: /^Kanske/ }));
-    const goons = screen.getByRole('region', { name: 'The Goons and Black Division Conflict' });
-    const keep = within(goons).getByRole('article', { name: 'Keep Them in Line' });
-    expect(within(keep).getByText('Saving the Mole (klar)').className).toBe('chip un');
-    expect(within(keep).getByText('Låser upp köp: Ophthalmoscope (Mechanic LL2)')).toBeTruthy();
-    expect(within(goons).getByText(/Knight, Big Pipe, and Birdeye/)).toBeTruthy();
-
-    // The seasonal mode changes quests and the hideout.
-    fireEvent.click(screen.getByRole('button', { name: /^Alla quests/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Alla \d+$/ }));
-    expect(within(card('Delivery from the Past')).getByText('The secure folder does not need to be found in raid.')).toBeTruthy();
-    cleanup();
-
-    window.location.hash = '#/hideout';
-    render(<App />);
-    expect(await screen.findByText('Säsongsläget: inga föremål till hideouten behöver vara hittade i raid.')).toBeTruthy();
-  });
-
+describe('maps', () => {
   it('shows the chosen map and what the wiki says about it', async () => {
-    window.location.hash = '#/map';
-    render(<App />);
-    await screen.findByRole('heading', { name: 'Kartor', level: 2 });
-    // The first map until another is chosen.
-    expect(screen.getByRole('link', { name: /^Customs/ }).getAttribute('aria-current')).toBe('page');
-    const customs = cardOf('Customs');
-    expect(within(customs).getByText(/^An industrial area next to the factory/)).toBeTruthy();
-    expect(within(customs).getByText('PMC 3 · Scav 1 · Delade 2')).toBeTruthy();
-    expect(within(customs).getByText('Factory, Interchange')).toBeTruthy();
-    expect(within(customs).getByText('Reshala, Partisan')).toBeTruthy();
-    expect(within(customs).getByText('2 nycklar, 1 används i quests')).toBeTruthy();
-    expect(within(customs).getByText('2 låsta dörrar · 1 gömmor')).toBeTruthy();
-    expect(within(customs).getByRole('img', { name: '3D Map över Customs' })).toBeTruthy();
-    expect(within(customs).getByRole('link', { name: 'Interaktiv karta (wikin)' }).getAttribute('href')).toBe(
+    await open('#/map');
+    // The map with open quests until another is chosen.
+    await waitFor(() => expect(window.location.hash).toBe('#/map/customs'));
+    const panel = await screen.findByRole('region', { name: 'Quests på Customs' });
+    fireEvent.click(within(panel).getByRole('tab', { name: 'Om banan' }));
+    expect(within(panel).getByRole('heading', { name: 'Om Customs' })).toBeTruthy();
+    expect(within(panel).getByText(/^An industrial area next to the factory/)).toBeTruthy();
+    expect(within(panel).getByText('PMC 3 · Scav 1 · Delade 2')).toBeTruthy();
+    expect(within(panel).getByText('Factory, Interchange')).toBeTruthy();
+    expect(within(panel).getByText('Reshala, Partisan')).toBeTruthy();
+    expect(within(panel).getByText('2 nycklar, 1 används i quests')).toBeTruthy();
+    expect(within(panel).getByText('2 låsta dörrar · 1 gömmor')).toBeTruthy();
+    expect(within(panel).getByRole('img', { name: '3D Map över Customs' })).toBeTruthy();
+    expect(within(panel).getByRole('link', { name: 'Interaktiv karta (wikin)' }).getAttribute('href')).toBe(
       'https://escapefromtarkov.fandom.com/wiki/Map:Customs',
     );
 
     // The full list says which extracts are not always open, what they cost and which work once.
-    fireEvent.click(within(customs).getByText('Alla uttag och transiter (8)'));
-    const dorms = within(customs).getByRole('link', { name: 'Dorms V-Ex' }).closest('li') as HTMLElement;
+    fireEvent.click(within(panel).getByText('Alla uttag och transiter (8)'));
+    const dorms = within(panel).getByText('Dorms V-Ex').closest('li') as HTMLElement;
     expect(within(dorms).getByText('inte alltid öppet · kan användas en gång')).toBeTruthy();
     expect(within(dorms).getByText('5000 Roubles per player; Maximum of 4 players')).toBeTruthy();
-    fireEvent.click(within(customs).getByText('Alla nycklar (2)'));
-    expect(within(customs).getByText('Machinery key').closest('li')?.textContent).toBe('Machinery keyquest');
+    fireEvent.click(within(panel).getByText('Alla nycklar (2)'));
+    expect(within(panel).getByRole('link', { name: 'Machinery key' }).closest('li')?.textContent).toContain('quest');
 
-    act(() => {
-      window.location.hash = '#/map/woods';
-    });
+    // Another map from the picker; Woods has no map picture on the wiki.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Välj bana' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Välj bana' })).getByRole('button', { name: /^Woods/ }));
     expect(await screen.findByRole('heading', { name: 'Om Woods' })).toBeTruthy();
-    expect(within(cardOf('Woods')).queryByRole('img')).toBeNull();
     expect(screen.getByText('Wikin har ingen interaktiv karta över Woods.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Quests på Woods' })).queryByRole('img')).toBeNull();
   });
 
   it('shows the active quests on a map with their places and the pictures of their guides', async () => {
@@ -274,46 +413,41 @@ describe('App', () => {
       useStore.getState().setLevel(2);
       useStore.getState().markTasks({ debut: 'done' });
     });
-    window.location.hash = '#/map/customs';
-    render(<App />);
-    const list = (await screen.findByRole('heading', { name: '1 aktiv quest här' })).closest('section') as HTMLElement;
-    expect(screen.getByText(/^Inför raid på Customs:/).closest('p')?.textContent).toBe('Inför raid på Customs: 1 aktiv quest · ta med Machinery key');
-    // The wiki's markers and the quest's pin on the map, by layer.
+    await open('#/map/customs');
+    const panel = await screen.findByRole('region', { name: 'Quests på Customs' });
+    // The wiki's markers and the quest's pins on the map, by layer.
     await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Checking: Tanker Truck"]')).toBeTruthy());
     expect(document.querySelector('.leaflet-marker-icon[title="ZB-1011"]')).toBeTruthy();
     expect(document.querySelector('.leaflet-marker-icon[title="Dorm Room 114"]')).toBeNull();
-    const layers = screen.getByRole('heading', { name: 'Lager' }).closest('section') as HTMLElement;
-    expect(within(layers).getByRole('checkbox', { name: /Questplatser/ })).toHaveProperty('checked', true);
-    fireEvent.click(within(layers).getByRole('checkbox', { name: /Låsta dörrar/ }));
+    // The place its guide picture marks has a pin too, with the marked area drawn around it.
+    expect(document.querySelector('.leaflet-marker-icon[title="Checking: Truck location marked on map"]')).toBeTruthy();
+    expect(document.querySelector('path.mzone')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lager' }));
+    expect(screen.getByRole('checkbox', { name: /^Questplatser/ }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Låsta dörrar/ }));
     expect(document.querySelector('.leaflet-marker-icon[title="Dorm Room 114"]')).toBeTruthy();
 
-    // The place its guide picture marks has a pin too.
-    expect(document.querySelector('.leaflet-marker-icon[title="Checking: Truck location marked on map"]')).toBeTruthy();
+    // A quest opens with its objectives, places and pictures.
+    const quest = within(panel).getByRole('button', { name: /^Checking/ });
+    expect(quest.textContent).toContain('2 platser');
+    fireEvent.click(quest);
+    expect(within(panel).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Tanker Truck' }));
+    const place = screen.getByRole('region', { name: 'Tanker Truck' });
+    expect(within(place).getByText('dörr som nyckeln öppnar')).toBeTruthy();
+    expect(within(place).getByRole('link', { name: 'Öppna questen' }).getAttribute('href')).toBe('#/quests/checking');
 
-    fireEvent.click(within(list).getByRole('button', { name: /^Checking/ }));
-    const detail = screen.getByRole('region', { name: 'Checking' });
-    expect(within(detail).getByText('Quest · Prapor · nivå 2')).toBeTruthy();
-    const places = within(detail).getByRole('heading', { name: 'På kartan' }).closest('div') as HTMLElement;
-    expect(within(places).getByRole('button', { name: 'Tanker Truck' }).closest('li')?.textContent).toBe('Tanker Truckdörr som nyckeln öppnar');
-    expect(within(places).getByRole('button', { name: 'Truck location marked on map' }).closest('li')?.textContent).toBe(
-      'Truck location marked on mapmarkerad i guidens bild',
-    );
-    // The marked area is drawn around it.
-    expect(document.querySelector('path.mzone')).toBeTruthy();
-    expect(within(detail).getByText('Ta med:').textContent).toBe('Ta med: Machinery key');
-    const gallery = within(detail).getByRole('heading', { name: 'Bilder från wikin (2)' }).closest('div') as HTMLElement;
-    expect(within(gallery).getByText('Truck location marked on map')).toBeTruthy();
-    expect(within(gallery).getByText('The watch in the locked truck')).toBeTruthy();
-
-    // A picture opens large, Escape closes it; the marked place opens its picture too.
-    fireEvent.click(within(gallery).getByRole('button', { name: 'Truck location marked on map' }));
+    // A picture opens large, Escape closes it.
+    fireEvent.click(within(panel.querySelector('.gal') as HTMLElement).getByRole('button', { name: 'Truck location marked on map' }));
     const dialog = screen.getByRole('dialog', { name: 'Truck location marked on map' });
     expect(within(dialog).getByRole('img').getAttribute('src')).toMatch(/Checking_Map\.png\/revision\/latest\/scale-to-width-down\/1600$/);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(within(places).getByRole('button', { name: 'Visa bilden: Truck location marked on map' }));
-    expect(screen.getByRole('dialog', { name: 'Truck location marked on map' })).toBeTruthy();
-    fireEvent.keyDown(window, { key: 'Escape' });
+
+    // What to bring, in a tab of its own.
+    fireEvent.click(within(panel).getByRole('tab', { name: /^Ta med/ }));
+    expect(within(panel).getByText('Machinery key')).toBeTruthy();
 
     // A marker of the wiki tells what it is.
     fireEvent.click(document.querySelector('.leaflet-marker-icon[title="ZB-1011"]') as HTMLElement);
@@ -324,23 +458,109 @@ describe('App', () => {
     expect(screen.queryByRole('region', { name: 'ZB-1011' })).toBeNull();
   });
 
-  it('lists the quests that may be open on a map below the active ones', async () => {
+  it('opens a quest’s map from its details', async () => {
+    act(() => {
+      useStore.getState().setLevel(2);
+      useStore.getState().markTasks({ debut: 'done' });
+    });
+    await open('#/quests/checking');
+    fireEvent.click(within(await details('Checking')).getByRole('link', { name: 'Kartan' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/map/customs'));
+    // The quest is open in the map's panel.
+    const panel = await screen.findByRole('region', { name: 'Quests på Customs' });
+    expect(within(panel).getByRole('button', { name: /^Checking/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(useUI.getState().focus).toBeNull();
+  });
+
+  it('lists the quests that may be open on a map', async () => {
     act(() => useStore.getState().setMode('seasonal'));
-    window.location.hash = '#/map/woods';
-    render(<App />);
+    await open('#/map/woods');
+    const panel = await screen.findByRole('region', { name: 'Quests på Woods' });
+    fireEvent.click(within(panel).getByRole('tab', { name: /^Quests/ }));
     // Keep Them in Line waits for a quest the season does not have, so it may be open.
-    const list = (await screen.findByRole('heading', { name: '0 aktiva quests här' })).closest('section') as HTMLElement;
-    expect(within(list).getByText('Inga aktiva quests på Woods just nu.')).toBeTruthy();
-    expect(within(list).getByRole('heading', { name: '1 kanske aktiv' })).toBeTruthy();
-    expect(within(list).getByRole('button', { name: /^Keep Them in Line/ })).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: /^Keep Them in Line/ }).textContent).toContain('Troligen tillgänglig');
+  });
+});
+
+describe('search, settings and the first visit', () => {
+  it('searches everything and runs commands', async () => {
+    await open('#/');
+    await screen.findByRole('heading', { level: 2, name: /PMC på nivå 1$/ });
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const input = await screen.findByRole('combobox', { name: 'Sök överallt' });
+    fireEvent.change(input, { target: { value: 'nivå 25' } });
+    expect(screen.getByRole('option', { selected: true }).textContent).toContain('Sätt nivå till 25');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(useStore.getState().profiles.pvp.level).toBe(25);
+    expect(screen.queryByRole('dialog', { name: 'Sök överallt' })).toBeNull();
+
+    fireEvent.keyDown(window, { key: '/' });
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Sök överallt' }), { target: { value: 'checking' } });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Quests' })).getByRole('option', { name: /^Checking/ }));
+    expect(window.location.hash).toBe('#/quests/checking');
   });
 
   it('names the wiki as the source of the data', async () => {
-    window.location.hash = '#/settings';
-    render(<App />);
-    expect(await screen.findByText(/^Källa: Exempeldata \(inte riktig speldata\)/)).toBeTruthy();
-    expect(screen.getByText('14 quests, 7 handlare, 4 hideout-stationer, 3 kartor')).toBeTruthy();
+    await open('#/settings');
+    const sheet = await screen.findByRole('dialog', { name: 'Inställningar' });
+    expect(window.location.hash).toBe('#/');
+    expect(within(sheet).getByText(/^Källa: Exempeldata \(inte riktig speldata\)/)).toBeTruthy();
+    expect(within(sheet).getByText('14 quests, 7 handlare, 4 hideout-stationer, 3 kartor')).toBeTruthy();
     expect(screen.queryByText(/tarkov\.dev/)).toBeNull();
     expect(screen.getByText('Exempeldata: den riktiga speldatan hämtas från Escape from Tarkov Wiki när sidan byggs.')).toBeTruthy();
+  });
+
+  it('switches language and style in the settings', async () => {
+    await open('#/');
+    await screen.findByRole('heading', { level: 2, name: /PMC på nivå 1$/ });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Inställningar' })[0]);
+    const sheet = await screen.findByRole('dialog', { name: 'Inställningar' });
+    fireEvent.click(within(within(sheet).getByRole('group', { name: 'Språk' })).getByRole('button', { name: 'English' }));
+    expect(await screen.findByRole('dialog', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Overview' }).length).toBeGreaterThan(0);
+    expect(document.documentElement.lang).toBe('en');
+
+    fireEvent.click(screen.getByRole('button', { name: /^M90/ }));
+    expect(useStore.getState().settings.theme).toBe('m90');
+    expect(document.documentElement.dataset.theme).toBe('m90');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sets up a profile in three steps on the first visit', async () => {
+    act(() => useStore.getState().setOnboarded(false));
+    await open('#/');
+    const intro = await screen.findByRole('dialog', { name: 'Kom igång' });
+    fireEvent.click(within(intro).getByRole('button', { name: /^Min profil/ }));
+    fireEvent.click(within(within(intro).getByRole('group', { name: 'Spelläge' })).getByRole('button', { name: /^PvE/ }));
+    fireEvent.click(within(within(intro).getByRole('group', { name: 'Fraktion' })).getByRole('button', { name: /^BEAR/ }));
+    fireEvent.click(within(intro).getByRole('button', { name: /^Nästa/ }));
+    fireEvent.change(within(intro).getByRole('slider', { name: 'Nivå' }), { target: { value: '9' } });
+    fireEvent.click(within(intro).getByRole('button', { name: /^Nästa/ }));
+    fireEvent.change(within(intro).getAllByRole('combobox')[0], { target: { value: 'checking' } });
+    expect(within(intro).getByRole('status').textContent).toMatch(/^2 quests markeras som klara, \d+ blir tillgängliga?$/);
+    fireEvent.click(within(intro).getByRole('button', { name: /^Klar, visa min översikt/ }));
+
+    expect(screen.queryByRole('dialog', { name: 'Kom igång' })).toBeNull();
+    const { settings, profiles } = useStore.getState();
+    expect(settings).toMatchObject({ mode: 'pve', onboarded: true });
+    expect(profiles.pve).toMatchObject({ faction: 'bear', level: 9, tasks: { debut: 'done', checking: 'done' } });
+    expect(profiles.pvp.tasks).toEqual({});
+  });
+
+  it('starts from an example profile that can be undone on the first visit', async () => {
+    act(() => {
+      useStore.getState().setOnboarded(false);
+      useStore.getState().setLevel(7);
+    });
+    await open('#/');
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Kom igång' })).getByRole('button', { name: /^Utforska/ }));
+    expect(useStore.getState().profiles.pvp.source).toBe('demo');
+    expect(await screen.findByRole('button', { name: 'Exempelprofil · byt till din egen' })).toBeTruthy();
+    // The earlier profile had progress: the toast brings it back.
+    fireEvent.click(within(toasts()).getByRole('button', { name: 'Ångra' }));
+    expect(useStore.getState().profiles.pvp.level).toBe(7);
+    expect(useStore.getState().profiles.pvp.source).toBeUndefined();
+    expect(useStore.getState().settings.onboarded).toBe(true);
   });
 });

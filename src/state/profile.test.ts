@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { emptyProfile, exportState, parseImport, sanitizeProfile, type SavedState, type Settings } from './profile.ts';
+import { defaultSettings, emptyProfile, exportState, parseImport, sanitizeProfile, sanitizeSettings, type SavedState, type Settings } from './profile.ts';
 
-const settings: Settings = { lang: 'sv', theme: 'field', mode: 'pvp' };
+const settings: Settings = { lang: 'sv', theme: 'field', mode: 'pvp', quality: 'fast', onboarded: true };
 
 describe('sanitizeProfile', () => {
   it('keeps valid values and drops the rest', () => {
@@ -13,6 +13,9 @@ describe('sanitizeProfile', () => {
         hideout: { generator: 2.7, broken: 'x', negative: -1 },
         traders: { prapor: 3, therapist: 1, skier: 'x', jaeger: 40 },
         items: { salewa: 3, junk: Number.NaN },
+        objectives: { 'debut-1': true, 'debut-2': false, '<script>': true },
+        source: 'logs',
+        accountId: '1234567',
       }),
     ).toEqual({
       faction: 'usec',
@@ -22,17 +25,29 @@ describe('sanitizeProfile', () => {
       traders: { prapor: 3, jaeger: 10 },
       items: { salewa: 3 },
       story: { goal: null, choices: {}, checks: {} },
+      objectives: { 'debut-1': true },
+      source: 'logs',
+      accountId: '1234567',
     });
+    expect(sanitizeProfile({ source: 'tarkov.dev', accountId: 'abc' })).toEqual(emptyProfile());
     expect(sanitizeProfile('nonsense')).toEqual(emptyProfile());
     expect(sanitizeProfile({ faction: 'scav', level: 0 })).toMatchObject({ faction: null, level: 1 });
   });
 });
 
+describe('sanitizeSettings', () => {
+  it('counts settings saved before the introduction existed as a player who has seen it', () => {
+    expect(sanitizeSettings({ lang: 'en', theme: 'm90', mode: 'pve' }, defaultSettings())).toMatchObject({ lang: 'en', quality: 'fast', onboarded: true });
+    expect(sanitizeSettings(undefined, defaultSettings()).onboarded).toBe(false);
+    expect(sanitizeSettings({ onboarded: false, quality: 'huge' }, settings)).toMatchObject({ onboarded: false, quality: 'fast' });
+  });
+});
+
 describe('export and import', () => {
   const state: SavedState = {
-    settings: { lang: 'en', theme: 'm90', mode: 'pve' },
+    settings: { lang: 'en', theme: 'm90', mode: 'pve', quality: 'sharp', onboarded: true },
     profiles: {
-      pvp: { ...emptyProfile(), level: 42, tasks: { debut: 'done' }, traders: { prapor: 2 } },
+      pvp: { ...emptyProfile(), level: 42, tasks: { debut: 'done' }, traders: { prapor: 2 }, objectives: { 'checking-1': true } },
       pve: emptyProfile(),
       seasonal: { ...emptyProfile(), level: 7, tasks: { 'keep-them-in-line': 'done' } },
     },

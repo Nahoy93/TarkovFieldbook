@@ -1,0 +1,214 @@
+/**
+ * The wiki's map picture as a zoomable map (Leaflet, CRS.Simple: one unit is one pixel of the
+ * full-size picture), with the wiki's markers by layer and the open quests' places on top. Loaded
+ * on demand: Leaflet is only needed here.
+ */
+import * as L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type RefObject } from 'react';
+import { wikiThumb } from '../data/pictures.ts';
+import type { MapPlan, QuestPin } from '../data/types.ts';
+import { GLYPHS, LAYERS, PIN_GLYPH, layerOf, type Glyph, type LayerId } from '../map/layers.ts';
+import type { MapQuality } from '../state/profile.ts';
+
+export interface Placed {
+  taskId: string;
+  name: string;
+  pin: QuestPin;
+  index: number;
+  done: boolean;
+}
+
+export type Sel = { type: 'pin'; taskId: string; index: number } | { type: 'marker'; index: number };
+
+/** Buttons outside the map that move it. */
+export interface MapControls {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fit: () => void;
+}
+
+const SMALL = new Set(LAYERS.filter((l) => l.small).map((l) => l.id));
+/** The width of the picture for each quality, never wider than the picture itself. */
+const WIDTH: Record<MapQuality, number> = { fast: 2048, sharp: 4096 };
+
+function icon(glyph: Glyph, color: string, size: number, o: { sel?: boolean; dim?: boolean; quest?: boolean; done?: boolean } = {}) {
+  const cls = ['mk', o.quest && !o.done && 'mq', o.sel && 'sel', o.dim && 'dim', o.done && 'done'].filter(Boolean).join(' ');
+  return L.divIcon({
+    className: cls,
+    iconSize: [size, size],
+    html:
+      `<svg viewBox="-13 -13 26 26" width="${size}" height="${size}" style="color:${color}" aria-hidden="true">` +
+      `${o.sel ? '<circle class="ring" r="12.5"/>' : ''}<circle class="halo" r="12"/>` +
+      `<g transform="scale(0.8)">${GLYPHS[glyph]}</g>` +
+      `${o.done ? '<circle class="cb" cx="9" cy="-9" r="4"/>' : ''}</svg>`,
+  });
+}
+
+const at = (x: number, y: number) => L.latLng(-y, x);
+
+interface Props {
+  plan: MapPlan;
+  quality: MapQuality;
+  layers: Set<LayerId>;
+  pins: Placed[];
+  sel: Sel | null;
+  focus: string | null;
+  onSelect: (s: Sel | null) => void;
+  /** Changes when the map should fly: to these points. */
+  fly: { key: number; points: { x: number; y: number }[] } | null;
+  /** Room the side panel and the tools take, in pixels: [left, bottom, right]. */
+  room: [number, number, number];
+  controlsRef: RefObject<MapControls | null>;
+}
+
+export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect, fly, room, controlsRef }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const overlay = useRef<L.ImageOverlay | null>(null);
+  const group = useRef<L.LayerGroup | null>(null);
+  const select = useRef(onSelect);
+  const roomRef = useRef(room);
+  const fitRef = useRef<((animate?: boolean) => void) | null>(null);
+  useImperativeHandle(
+    controlsRef,
+    () => ({ zoomIn: () => mapRef.current?.zoomIn(0.75), zoomOut: () => mapRef.current?.zoomOut(0.75), fit: () => fitRef.current?.(true) }),
+    [],
+  );
+  useLayoutEffect(() => {
+    select.current = onSelect;
+    roomRef.current = room;
+  });
+  const bounds = L.latLngBounds([-plan.height, 0], [0, plan.width]);
+
+  useEffect(() => {
+    const map = L.map(box.current!, {
+      crs: L.CRS.Simple,
+      zoomControl: false,
+      attributionControl: false,
+      zoomSnap: 0,
+      zoomDelta: 0.5,
+      wheelPxPerZoomLevel: 100,
+      minZoom: -8,
+      maxZoom: 3,
+      maxBoundsViscosity: 0.8,
+    });
+    const b = L.latLngBounds([-plan.height, 0], [0, plan.width]);
+    const fit = (animate = false) => {
+      const [left, bottom, right] = roomRef.current;
+      map.invalidateSize();
+      map.setMinZoom(-8);
+      const topLeft = L.point(left + 12, 12);
+      const bottomRight = L.point(right + 12, bottom + 12);
+      // The room the panel takes is part of the view: the map may not be pulled back under the panel.
+      const scale = map.getZoomScale(map.getBoundsZoom(b, false, topLeft.add(bottomRight)), 0);
+      // A map without a size yet (hidden, or in tests) has no scale.
+      const unit = Number.isFinite(scale) && scale > 0 ? 1 / scale : 0;
+      map.setMaxBounds(
+        L.latLngBounds([b.getSouth() - bottom * unit, b.getWest() - left * unit], [b.getNorth(), b.getEast() + right * unit]).pad(0.35),
+      );
+      map.fitBounds(b, { paddingTopLeft: topLeft, paddingBottomRight: bottomRight, animate });
+      map.setMinZoom(map.getZoom() - 1);
+    };
+    fit();
+    const frame = requestAnimationFrame(() => fit());
+    group.current = L.layerGroup().addTo(map);
+    map.on('click', () => select.current(null));
+    mapRef.current = map;
+    fitRef.current = fit;
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => map.invalidateSize()) : null;
+    ro?.observe(box.current!);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro?.disconnect();
+      map.remove();
+      mapRef.current = null;
+      overlay.current = null;
+      fitRef.current = null;
+    };
+    // The room only matters for the first view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+
+  useEffect(() => {
+    const map = mapRef.current!;
+    const width = Math.min(plan.width, WIDTH[quality]);
+    const next = L.imageOverlay(wikiThumb(plan.image, width), L.latLngBounds([-plan.height, 0], [0, plan.width]), { className: 'mbase' });
+    next.addTo(map);
+    next.bringToBack();
+    const old = overlay.current;
+    overlay.current = next;
+    if (old) next.once('load', () => old.remove());
+  }, [plan, quality]);
+
+  useEffect(() => {
+    const g = group.current!;
+    g.clearLayers();
+    plan.markers.forEach((mk, index) => {
+      const layer = layerOf(mk.kind);
+      if (!layers.has(layer.id)) return;
+      const size = SMALL.has(layer.id) ? 16 : 24;
+      const isSel = sel?.type === 'marker' && sel.index === index;
+      const m = L.marker(at(mk.x, mk.y), {
+        icon: icon(layer.glyph, layer.color, isSel ? size + 6 : size, { sel: isSel, dim: !!focus }),
+        keyboard: false,
+        title: mk.title,
+      });
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        select.current({ type: 'marker', index });
+      });
+      m.bindTooltip(mk.title, { direction: 'top', offset: [0, -size / 2], className: 'mlabel' });
+      g.addLayer(m);
+    });
+    if (layers.has('quests')) {
+      for (const p of pins) {
+        const isSel = sel?.type === 'pin' && sel.taskId === p.taskId && sel.index === p.index;
+        const dim = !!focus && focus !== p.taskId;
+        const m = L.marker(at(p.pin.x, p.pin.y), {
+          icon: icon(PIN_GLYPH[p.pin.reason], 'var(--c-quest)', isSel ? 38 : 30, { sel: isSel, dim, quest: true, done: p.done }),
+          zIndexOffset: isSel ? 2000 : dim ? 500 : 1000,
+          keyboard: false,
+          title: `${p.name}: ${p.pin.title}`,
+        });
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          select.current({ type: 'pin', taskId: p.taskId, index: p.index });
+        });
+        m.bindTooltip(`${p.name}: ${p.pin.title}`, { direction: 'top', offset: [0, -16], className: 'mlabel' });
+        g.addLayer(m);
+        if (p.pin.r && !p.done) {
+          g.addLayer(
+            L.circle(at(p.pin.x, p.pin.y), {
+              radius: p.pin.r,
+              className: 'mzone',
+              color: 'var(--c-quest)',
+              weight: 1.5,
+              opacity: dim ? 0.25 : 0.8,
+              fillOpacity: dim ? 0.03 : 0.1,
+              interactive: false,
+            }),
+          );
+        }
+      }
+    }
+  }, [plan, layers, pins, sel, focus]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !fly || !fly.points.length) return;
+    const pts = fly.points.map((p) => at(p.x, p.y));
+    const target = L.latLngBounds(pts);
+    const full = map.getBoundsZoom(bounds);
+    map.flyToBounds(target.pad(0.25), {
+      paddingTopLeft: [room[0] + 30, 30],
+      paddingBottomRight: [room[2] + 30, room[1] + 30],
+      maxZoom: Math.min(map.getMaxZoom(), full + (pts.length > 1 ? 2.2 : 1.6)),
+      duration: 0.6,
+    });
+    // Only a new fly key flies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fly?.key]);
+
+  return <div ref={box} className="leaflet-host" style={{ position: 'absolute', inset: 0 }} />;
+}

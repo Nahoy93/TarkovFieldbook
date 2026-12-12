@@ -1,0 +1,1709 @@
+/* Additions to app.css: pieces the pages needed while being built. */
+.pic {
+  position: relative;
+}
+.pic .sprite {
+  display: block;
+  background-repeat: no-repeat;
+}
+.ringwrap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.ringval {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 12px/1 var(--f-ui);
+  color: var(--tx);
+}
+.btn.danger {
+  background: var(--bad-soft);
+  border-color: color-mix(in oklab, var(--bad) 50%, transparent);
+  color: var(--bad);
+}
+.boot-wrap {
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  color: var(--tx2);
+  text-align: center;
+  gap: 12px;
+}
+.boot-wrap .mark {
+  font: 400 30px/1 var(--f-mark);
+  color: var(--ac);
+  letter-spacing: 0.04em;
+}
+.mark {
+  font-family: var(--f-mark);
+}
+
+/* Overview: the map picture keeps its shape, so the quest dots sit where they belong. */
+.hero .mapimg {
+  container-type: size;
+}
+.hero .mapimg .mv {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100cqw, calc(100cqh * var(--ratio)));
+  aspect-ratio: var(--ratio);
+  transform: translate(-50%, -50%) scale(1.02);
+}
+.hero .mapimg .mv img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  transform: none;
+}
+.hero .mapimg::after {
+  z-index: 1;
+  pointer-events: none;
+}
+.hero .mapimg .dotpin {
+  z-index: 0;
+}
+.hero .mapimg .maptag {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+}
+.hero .kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ac);
+}
+.hero .others {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mrank[aria-pressed='true'] {
+  border-color: color-mix(in oklab, var(--ac) 55%, transparent);
+  background: var(--ac-soft);
+}
+.mrank .mt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  justify-content: space-between;
+}
+.mrank .mt em {
+  font-style: normal;
+  font: 600 18px/1 var(--f-head);
+  color: var(--ac);
+}
+.stat .ringwrap .ring {
+  width: 46px;
+  height: 46px;
+}
+.soon {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.soon .av {
+  width: 28px;
+  height: 28px;
+}
+.trgrid .tr .av {
+  width: 30px;
+  height: 30px;
+}
+.card .bd.tight {
+  padding-top: 8px;
+}
+.headrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.headrow .grow {
+  flex: 1;
+}
+.headrow h3 {
+  font-size: 19px;
+}
+.bringlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+}
+.bringitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--r2);
+  background: var(--s2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.bringitem .grow {
+  flex: 1;
+  line-height: 1.25;
+}
+.bringitem small {
+  display: block;
+  color: var(--tx2);
+  font-size: 12.5px;
+}
+.bringitem .x {
+  font-weight: 700;
+  color: var(--tx2);
+}
+
+/* Quests */
+.qrow .nm-wrap {
+  min-width: 0;
+}
+.qrow .kap,
+.qrow .lk {
+  display: inline-flex;
+}
+.qrow .lk {
+  color: var(--info);
+}
+.qrow .meta .xp {
+  font-weight: 600;
+  color: var(--tx2);
+}
+.qrow .ico.chev {
+  color: var(--tx3);
+}
+.qrow .chk.fail {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+.listcol .more {
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+}
+.qcount {
+  color: var(--tx2);
+  font-size: 13.5px;
+  padding: 2px 8px 0;
+}
+.ghead .ll {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.trll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tx2);
+  font-size: 13.5px;
+}
+.detail .dhead .back {
+  margin: -6px 0 6px -8px;
+}
+.dhead .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.obj .chk {
+  margin-top: 1px;
+}
+.obj .oi .ico {
+  width: 17px;
+  height: 17px;
+}
+.obj .tx {
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.obj .opt {
+  color: var(--tx3);
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.objitems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.objitems .chip {
+  height: 30px;
+  padding-left: 4px;
+}
+.objitems .chip .pic {
+  margin-left: 0;
+  width: 24px !important;
+  height: 24px !important;
+}
+.req .why {
+  color: var(--tx2);
+  font-size: 13px;
+}
+.req button.lnk {
+  font-weight: 600;
+}
+.rewxp {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.rewxp b {
+  font: 600 22px/1 var(--f-head);
+  display: block;
+}
+.rewxp span {
+  color: var(--tx2);
+  font-size: 13px;
+}
+.rew .chip {
+  height: 32px;
+  padding-left: 4px;
+}
+.rew .chip .pic {
+  margin-left: 0;
+  width: 26px !important;
+  height: 26px !important;
+}
+.gal figure {
+  margin: 0;
+}
+.gal figcaption {
+  font-size: 12.5px;
+  color: var(--tx2);
+  margin-top: 4px;
+  line-height: 1.3;
+}
+.note.box {
+  padding: 10px 12px;
+  border-radius: var(--r2);
+  background: var(--s2);
+}
+.maybebox {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--r2);
+  background: var(--info-soft);
+  color: color-mix(in oklab, var(--info) 70%, var(--tx));
+  font-size: 14px;
+}
+.keys-hint {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: var(--tx3);
+  font-size: 12.5px;
+  padding: 18px 8px 0;
+}
+.keys-hint span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.keys-hint kbd {
+  height: 20px;
+  min-width: 20px;
+  font-size: 11px;
+}
+
+/* Map */
+.mside .tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 10px 0;
+}
+.mside .tabs button {
+  flex: 1;
+  height: 34px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--tx2);
+  font-weight: 600;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.mside .tabs button[aria-pressed='true'] {
+  color: var(--tx);
+  border-bottom-color: var(--ac);
+}
+.mside .tabs .n {
+  color: var(--tx3);
+  font-weight: 500;
+  font-size: 13px;
+}
+.mq .av {
+  width: 28px;
+  height: 28px;
+}
+.mq .places button {
+  cursor: pointer;
+}
+.mq .places .chip:hover {
+  color: var(--tx);
+  background: var(--s3);
+}
+.mq .obj.done .tx {
+  color: var(--tx3);
+  text-decoration: line-through;
+}
+.mq .foot {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px 10px 44px;
+}
+.selcard {
+  right: 70px;
+  bottom: 14px;
+  width: 340px;
+  max-height: calc(100% - 28px);
+  overflow: auto;
+  padding: 14px;
+}
+.selcard h4 {
+  font-size: 20px;
+  margin: 6px 0 4px;
+}
+.selcard .tx {
+  color: var(--tx2);
+  font-size: 14px;
+  white-space: pre-line;
+}
+.selcard img {
+  width: 100%;
+  border-radius: 8px;
+  margin-top: 10px;
+  display: block;
+  cursor: zoom-in;
+}
+.selcard .x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.selcard .acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.mtools .qual {
+  font: 700 10.5px/1 var(--f-ui);
+  letter-spacing: 0.04em;
+}
+.raidbar {
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border-color: color-mix(in oklab, var(--ac) 60%, var(--ln2));
+  white-space: nowrap;
+}
+.raidbar .dotlive {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ac);
+  box-shadow: 0 0 0 4px var(--ac-soft);
+  animation: blink 1.6s ease-in-out infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+.mk.sel svg {
+  transform: scale(1.18);
+}
+.mk .cb {
+  fill: var(--ok);
+}
+.mk {
+  cursor: pointer;
+}
+.mbase {
+  image-rendering: auto;
+}
+.mitems .need {
+  padding: 6px 4px;
+}
+.mpick .cnt {
+  font: 600 16px/1 var(--f-head);
+  color: var(--ac);
+}
+
+/* Hideout */
+.hlay {
+  display: grid;
+  gap: 18px;
+}
+.stn .st .ico {
+  width: 15px;
+  height: 15px;
+}
+.stn .lvltxt {
+  color: var(--tx2);
+  font-size: 13px;
+}
+.lvlcard {
+  border-radius: var(--r3);
+  background: var(--s2);
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+.lvlcard.next {
+  background: color-mix(in oklab, var(--ac) 7%, var(--s2));
+  border: 1px solid color-mix(in oklab, var(--ac) 35%, transparent);
+}
+.lvlcard h4 {
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lvlcard h4 .grow {
+  flex: 1;
+}
+.lvlcard .need {
+  padding: 4px 0;
+  background: none;
+}
+.lvlcard .need:hover {
+  background: none;
+}
+
+/* Items */
+.irow .nm small {
+  color: var(--tx2);
+  font-weight: 500;
+}
+.irow .of {
+  font-weight: 700;
+  min-width: 56px;
+  text-align: right;
+}
+.irow .of small {
+  color: var(--tx3);
+  font-weight: 500;
+}
+.isec {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 10px 6px;
+}
+.isec h3 {
+  font-size: 17px;
+}
+.keep .fld {
+  margin-bottom: 10px;
+}
+.keep .res button.on {
+  box-shadow: inset 0 0 0 1px var(--ac);
+}
+.uses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.uses li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: var(--r1);
+  background: color-mix(in oklab, var(--s2) 70%, transparent);
+  font-size: 14px;
+}
+.uses li .grow {
+  flex: 1;
+  min-width: 0;
+}
+.uses li small {
+  display: block;
+  color: var(--tx2);
+  font-size: 12.5px;
+}
+.uses li .x {
+  font-weight: 700;
+}
+
+/* Profile and import */
+.pmc .who {
+  display: grid;
+  gap: 2px;
+}
+.pmc .who span {
+  color: var(--tx2);
+  font-size: 14px;
+}
+.side-badge {
+  font: 400 15px/1 var(--f-mark);
+  letter-spacing: 0.05em;
+}
+.trlist {
+  display: grid;
+  gap: 4px;
+}
+.trlist .row {
+  padding: 6px 4px;
+}
+.trlist .row .grow {
+  flex: 1;
+  font-weight: 600;
+}
+.impres {
+  display: grid;
+  gap: 10px;
+}
+.impres .nums {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.impres .nums b {
+  font: 600 26px/1 var(--f-head);
+  display: block;
+}
+.impres .nums span {
+  color: var(--tx2);
+  font-size: 13px;
+}
+.example {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font: 700 11.5px/1.2 var(--f-ui);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.skills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.skills div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--ln);
+  padding: 4px 0;
+}
+.skills b {
+  font-weight: 700;
+}
+.sheet .sec {
+  display: grid;
+  gap: 10px;
+}
+.sheet .sec > h3 {
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+textarea.paste {
+  width: 100%;
+  min-height: 90px;
+  border-radius: var(--r2);
+  border: 1px solid var(--ln2);
+  background: var(--s1);
+  padding: 10px;
+  font: 13px/1.4 ui-monospace, monospace;
+}
+.sheet .tabsrow {
+  padding: 0 18px;
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--ln);
+}
+.sheet .tabsrow button {
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--tx2);
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+}
+.sheet .tabsrow button[aria-pressed='true'] {
+  color: var(--tx);
+  border-bottom-color: var(--ac);
+}
+
+/* Onboarding */
+.onbcard .mark {
+  color: var(--ac);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+.onbcard .lead {
+  color: var(--tx2);
+  font-size: 16px;
+  max-width: 60ch;
+}
+.onbcard .start {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.onbcard .start .choice .ico {
+  width: 26px;
+  height: 26px;
+  color: var(--ac);
+}
+.chain-pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.chain-pick label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--r2);
+  background: var(--s2);
+}
+.chain-pick label .grow {
+  flex: 1;
+  min-width: 0;
+}
+.chain-pick label b {
+  display: block;
+  font-size: 14px;
+}
+.chain-pick .sel {
+  width: 100%;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Proposal guide and shortcuts */
+.tourcard .intro {
+  color: var(--tx2);
+  font-size: 14px;
+}
+.tourcard footer {
+  margin-top: 12px;
+  color: var(--tx3);
+  font-size: 12.5px;
+}
+.keysgrid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  padding: 18px 20px 22px;
+  align-items: center;
+}
+.keysgrid span {
+  display: inline-flex;
+  gap: 4px;
+}
+.modal > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 0 20px;
+}
+.modal > header h2 {
+  flex: 1;
+  font-size: 22px;
+}
+.rail .me {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--ln2);
+  background: var(--s2);
+  display: grid;
+  place-items: center;
+  color: var(--tx2);
+}
+.rail .me:hover {
+  color: var(--tx);
+  background: var(--s3);
+}
+.pchip .lv {
+  font: 600 15px/1 var(--f-head);
+  color: var(--tx2);
+}
+.pchip .side {
+  font: 400 13px/1 var(--f-mark);
+  letter-spacing: 0.05em;
+}
+.top .live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Story */
+.story-lay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+}
+.story-lay .aside {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 12px;
+}
+.end .open {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.end .open.yes {
+  color: var(--ok);
+}
+.end .open.no {
+  color: var(--bad);
+}
+.end[aria-disabled='true'] {
+  opacity: 0.5;
+}
+.chap .card .bd {
+  display: grid;
+  gap: 10px;
+}
+.chap .steps-list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: var(--tx2);
+  font-size: 14px;
+  display: grid;
+  gap: 4px;
+}
+.dec .q {
+  font-weight: 600;
+}
+.dec .opts .btn[aria-pressed='true'] {
+  background: var(--ac-soft);
+  border-color: color-mix(in oklab, var(--ac) 50%, transparent);
+  color: var(--ac);
+}
+.adv {
+  font-size: 13.5px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.adv.must,
+.adv.lost,
+.adv.risk {
+  color: var(--bad);
+}
+.adv.ok {
+  color: var(--ok);
+}
+.adv.tip,
+.adv.worse {
+  color: var(--warn);
+}
+.adv.free,
+.adv.skip {
+  color: var(--tx2);
+}
+
+@media (max-width: 1180px) {
+  .story-lay {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .story-lay .aside {
+    position: static;
+  }
+}
+@media (max-width: 900px) {
+  .selcard {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 60%;
+    z-index: 600;
+  }
+  .raidbar {
+    top: 8px;
+    left: 8px;
+    transform: none;
+    max-width: calc(100% - 70px);
+    overflow: hidden;
+  }
+  .onbcard .start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chain-pick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bringlist {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mside.min {
+    max-height: none;
+  }
+}
+.lyr .dk {
+  fill: rgb(15 17 13 / 0.9);
+}
+.lyr .dks {
+  fill: none;
+  stroke: rgb(15 17 13 / 0.9);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fld input:focus-visible,
+.pal-in input:focus-visible {
+  box-shadow: none;
+}
+a.chip {
+  text-decoration: none;
+}
+a.chip:hover {
+  color: var(--tx);
+  border-color: color-mix(in oklab, var(--ln2) 40%, var(--tx2));
+}
+
+.irow .nm.lnk {
+  text-align: left;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  font-size: 15px;
+}
+.hello > .hi {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .hello > .hi {
+    flex-basis: 100%;
+  }
+  .hello {
+    gap: 10px;
+  }
+  .hsum {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .kpi {
+    padding: 10px;
+  }
+  .kpi b {
+    font-size: 24px;
+  }
+  .kpi span {
+    font-size: 12px;
+    line-height: 1.2;
+    display: block;
+  }
+  .qtools {
+    position: static;
+  }
+  .qtools .fchips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -12px;
+    padding: 0 12px 2px;
+  }
+  .qtools .fchips > * {
+    flex: none;
+  }
+  .qtools .seg {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .qtools .sel {
+    flex: 1;
+  }
+  .irow .src {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+
+.fchip .av,
+.chip .av {
+  flex: none;
+}
+
+.layers .lnote {
+  display: flex;
+  gap: 8px;
+  margin: 8px 6px 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ln);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--tx2);
+}
+.layers .lnote .ico {
+  flex: none;
+  margin-top: 2px;
+  color: var(--info);
+}
+
+/* ---------- In the app: parts the prototype did not have ---------- */
+.skip {
+  position: fixed;
+  left: 12px;
+  top: -60px;
+  z-index: 2000;
+  padding: 10px 14px;
+  border-radius: var(--r2);
+  background: var(--ac);
+  color: var(--on-ac);
+  font-weight: 700;
+}
+.skip:focus {
+  top: 12px;
+}
+.main:focus {
+  outline: none;
+}
+.banner {
+  margin: 12px 28px 0;
+  padding: 10px 14px;
+  border-radius: var(--r2);
+  background: var(--warn-soft);
+  color: color-mix(in oklab, var(--warn) 70%, var(--tx));
+  font-size: 13.5px;
+}
+.main.fill .banner {
+  position: absolute;
+  z-index: 600;
+  left: 50%;
+  top: 8px;
+  margin: 0;
+  transform: translateX(-50%);
+  max-width: min(640px, 90%);
+}
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: center;
+  padding: 18px 28px 28px;
+  color: var(--tx3);
+  font-size: 12.5px;
+}
+.sheet .credit {
+  justify-content: flex-start;
+  padding: 0;
+}
+.credit a {
+  color: var(--tx2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.hint {
+  color: var(--tx2);
+  font-size: 13.5px;
+  margin: 4px 8px 0;
+}
+.small {
+  font-size: 13px;
+}
+p.small,
+span.small {
+  margin: 0;
+}
+.stack {
+  display: grid;
+  gap: 12px;
+}
+.stack.sm {
+  gap: 8px;
+}
+.stack.lg {
+  gap: 18px;
+}
+.stack h4 {
+  margin: 0 0 6px;
+  font: 700 13px/1.2 var(--f-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tx2);
+}
+.btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.impbox .btns {
+  margin-top: 10px;
+}
+.warnbox.bad {
+  background: var(--bad-soft);
+  color: color-mix(in oklab, var(--bad) 70%, var(--tx));
+}
+.warnbox .ico {
+  flex: none;
+  margin-top: 1px;
+}
+p.warnbox {
+  margin: 12px 0 0;
+}
+
+/* The top bar's live chip, while the game is followed. */
+.livechip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  border: 1px solid color-mix(in oklab, var(--ok) 45%, transparent);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.livechip .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: live 1.6s ease-in-out infinite;
+}
+@keyframes live {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Settings panel tabs */
+.seg.tabs {
+  justify-self: start;
+}
+.seg button[aria-selected='true'] {
+  background: var(--s3);
+  color: var(--tx);
+}
+.sheet .note.warn {
+  color: var(--warn);
+}
+
+/* Hideout */
+.pips .lvltxt {
+  margin-left: 6px;
+}
+a.stn {
+  color: inherit;
+  text-decoration: none;
+}
+.lvlrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lvlact {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.need .nm a {
+  color: inherit;
+  text-decoration: none;
+}
+.need .nm a:hover {
+  color: var(--ac);
+}
+.tags a.chip,
+.tags button.chip {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Items */
+.qtools.itools {
+  position: static;
+  margin: 0 0 8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  backdrop-filter: none;
+}
+.irow .iname {
+  min-width: 0;
+}
+.irow a.nm {
+  color: inherit;
+  text-decoration: none;
+}
+.irow .iname .fir {
+  margin-left: 6px;
+}
+.irow button.of {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  border-radius: var(--r1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.irow button.of:hover {
+  background: var(--s2);
+}
+.keep .res {
+  margin-bottom: 12px;
+}
+.verdict .vhead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.keep .counted {
+  margin-top: 8px;
+}
+.uses li a.lnk {
+  color: var(--tx);
+}
+
+/* Story */
+.story-lay {
+  margin-top: 18px;
+}
+.end .open {
+  text-transform: uppercase;
+}
+.dec.warn {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.dec.bad {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+.dec.good {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.dec .q {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dec .opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+.dec .opt {
+  height: auto;
+  min-height: 38px;
+  padding: 8px 12px;
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  text-align: left;
+  white-space: normal;
+}
+.dec .opt small {
+  color: var(--tx2);
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.dec .opt small.kp {
+  color: var(--tx3);
+}
+.dec .opt.pick {
+  border-color: color-mix(in oklab, var(--ok) 55%, transparent);
+}
+.dec .opt.closes:not([aria-pressed='true']) {
+  border-style: dashed;
+}
+.dec .opt[aria-pressed='true'] small {
+  color: inherit;
+}
+.chap details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--tx2);
+}
+.chap details[open] summary {
+  margin-bottom: 6px;
+}
+.warnlist {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.warnlist small {
+  display: block;
+  color: var(--tx2);
+}
+.req .why {
+  display: block;
+  font-size: 12.5px;
+}
+
+/* Search everything */
+.pal-it {
+  cursor: pointer;
+}
+.ic.mapic {
+  overflow: hidden;
+  padding: 0;
+}
+.ic.mapic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Onboarding */
+.onbtop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.onbtop .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ac);
+}
+.onbtop .brand .lg {
+  width: 34px;
+  height: 34px;
+  display: inline-grid;
+}
+.onbtop .brand .mark {
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+.side-badge.big {
+  font-size: 24px;
+}
+
+/* What's new */
+.tourrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.tourx {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ln2);
+  background: var(--s2);
+  color: var(--tx2);
+  box-shadow: var(--sh2);
+}
+.tourx:hover {
+  color: var(--tx);
+}
+
+/* Map: loading, no picture, the selected marker's picture, raid bar */
+.mload,
+.noplan {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: var(--tx2);
+  text-align: center;
+  padding: 24px;
+}
+.noplan p {
+  max-width: 420px;
+}
+.selimg {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+/* Map: about the map (wiki facts) */
+.mabout {
+  display: grid;
+  gap: 10px;
+  padding: 4px 2px 12px;
+  font-size: 14px;
+}
+.mabout h3 {
+  margin: 0;
+  font: 700 18px/1.2 var(--f-head);
+  letter-spacing: 0.02em;
+}
+.mpic {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r2);
+  overflow: hidden;
+  background: var(--s2);
+  cursor: zoom-in;
+}
+.mpic img {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: cover;
+}
+.mdesc {
+  margin: 0;
+  color: var(--tx2);
+  line-height: 1.45;
+}
+.mabout dl {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.mabout dl > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+}
+.mabout dt {
+  color: var(--tx2);
+}
+.mabout dd {
+  margin: 0;
+}
+.mlist summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+.mxl,
+.mkl {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.mxl li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: center;
+}
+.mxl li .mxf,
+.mxl li .mxr {
+  grid-column: 2;
+  font-size: 12.5px;
+  color: var(--tx2);
+}
+.mxl .mxn button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.chip.mfx {
+  justify-content: center;
+  min-width: 64px;
+}
+.chip.mfx.pmc {
+  color: var(--c-pmc);
+}
+.chip.mfx.scav {
+  color: var(--c-scav);
+}
+.chip.mfx.shared {
+  color: var(--c-shared);
+}
+.chip.mfx.transit {
+  color: var(--c-transit);
+}
+.mkl li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mlinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 13.5px;
+}
+
+/* Quests: what a Gunsmith weapon must have, and the wiki's example build */
+.gun {
+  display: grid;
+  gap: 10px;
+  background: var(--s1);
+  border: 1px solid var(--ln);
+  border-left: 3px solid var(--ac);
+}
+.gun + .gun {
+  margin-top: 10px;
+}
+.gun h4 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.gun h4 .mut {
+  font-size: 12.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.gun .specs {
+  margin: 0;
+}
+.gun .chip {
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.gun .chip.info {
+  white-space: normal;
+  height: auto;
+  padding: 4px 9px;
+}
+.gun h5 {
+  margin: 2px 0 -4px;
+  font: 600 12.5px var(--f-head);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--tx3);
+}
+.parts.must {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 2px 12px;
+}
+.parts.must li {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 3px 0;
+}
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.part .plus {
+  color: var(--tx3);
+  margin-right: 2px;
+}
+.gnotes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--tx2);
+  font-size: 13.5px;
+  display: grid;
+  gap: 4px;
+}
+.gx summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--ac);
+  font: 600 15px var(--f-head);
+}
+.gx summary:hover {
+  color: var(--tx);
+}
+.gx[open] summary {
+  margin-bottom: 6px;
+}
+.gx > p.mut {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+}
+.gx .gal {
+  margin-bottom: 8px;
+}
+.parts .sellers {
+  display: block;
+}
+.evh {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 8px;
+  padding: 12px 14px;
+  border-radius: var(--r3);
+  background: color-mix(in oklab, var(--warn) 7%, var(--s1));
+  border: 1px solid color-mix(in oklab, var(--warn) 25%, var(--ln));
+}
+.evh.season {
+  background: color-mix(in oklab, var(--info) 7%, var(--s1));
+  border-color: color-mix(in oklab, var(--info) 25%, var(--ln));
+}
+.evh p {
+  margin: 0;
+  font-size: 13.5px;
+}
+.evt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.evt h3 {
+  margin: 0;
+  font: 700 17px/1.2 var(--f-head);
+  letter-spacing: 0.02em;
+}
+.evc h4 {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tx2);
+}
+.evc ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  font-size: 13.5px;
+  color: var(--tx2);
+}
+.evc b {
+  color: var(--tx);
+}
+.fchip.ev .ico {
+  color: var(--warn);
+}
+.chip.ev {
+  color: color-mix(in oklab, var(--warn) 80%, var(--tx));
+  border-color: color-mix(in oklab, var(--warn) 35%, transparent);
+}
+.mpick .noimg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: var(--s2);
+}
+
+/* A page that is still loading (the story is loaded when first opened) */
+.pload {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--tx2);
+}
+
+/* Items: the name with its found-in-raid mark on one line */
+.irow .nl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.irow .iname .nl .fir {
+  margin-left: 0;
+}
+.verdict h3 {
+  font-size: 21px;
+  line-height: 1.15;
+}
+.verdict .vhead > div {
+  min-width: 0;
+}
+
+/* Range sliders in the accent colour */
+input[type='range'] {
+  accent-color: var(--ac);
+}
+
+/* The layer panel opens beside the map's buttons and scrolls when the screen is short */
+.mtools {
+  flex-direction: row-reverse;
+  align-items: flex-start;
+}
+.layers {
+  max-height: calc(100dvh - var(--top) - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 900px) {
+  .layers {
+    max-height: calc(100dvh - var(--top) - 200px);
+  }
+}
+
+/* On a phone the map's panel stays at the bottom when it is folded */
+@media (max-width: 900px) {
+  .mside.closed {
+    top: auto;
+    bottom: 8px;
+  }
+}
+
+/* Every page in the bottom menu on a phone, the story too */
+@media (max-width: 900px) {
+  .bnav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding-inline: 2px;
+  }
+  .bnav .nv {
+    font-size: 11px;
+    padding-inline: 0;
+  }
+}
+
+/* The four endings two by two on a phone */
+@media (max-width: 900px) {
+  .ends {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .end {
+    padding: 12px;
+  }
+  .end b {
+    font-size: 19px;
+  }
+  .end span {
+    font-size: 13px;
+  }
+}
