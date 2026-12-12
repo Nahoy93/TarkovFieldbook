@@ -12,8 +12,9 @@ import { ItemsView } from './views/ItemsView.tsx';
 import { MapView } from './views/MapView.tsx';
 import { QuestsView } from './views/QuestsView.tsx';
 import { SettingsView } from './views/SettingsView.tsx';
+import { StoryView } from './views/StoryView.tsx';
 
-const NAV: Route[] = ['quests', 'map', 'hideout', 'items', 'settings'];
+const NAV: Route[] = ['quests', 'story', 'map', 'hideout', 'items', 'settings'];
 
 function Header({ route }: { route: Route }) {
   const { t } = useTranslation();
@@ -102,6 +103,8 @@ export default function App() {
     );
   } else if (route === 'map') {
     view = <MapView data={data.data} lookups={lookups} />;
+  } else if (route === 'story') {
+    view = <StoryView data={data.data} lookups={lookups} />;
   } else if (route === 'hideout') {
     view = <HideoutView data={data.data} lookups={lookups} />;
   } else if (route === 'items') {

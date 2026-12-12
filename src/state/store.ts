@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Faction, GameMode } from '../data/types.ts';
 import type { TaskMark } from '../domain/quests.ts';
 import type { ThemeId } from '../theme/themes.ts';
+import type { EndingId } from '../data/story.ts';
 import { migrateState } from './legacy.ts';
 import {
   clampLevel,
@@ -27,6 +28,10 @@ export interface Store extends SavedState {
   /** Loyalty level with a trader; 1 (the start) is not stored. */
   setTraderLevel: (traderId: string, level: number) => void;
   setCollected: (key: string, count: number) => void;
+  setStoryGoal: (goal: EndingId | null) => void;
+  /** The option taken in a story decision; `null` clears it. */
+  setStoryChoice: (decisionId: string, optionId: string | null) => void;
+  setStoryCheck: (key: string, on: boolean) => void;
   resetProfile: (mode: GameMode) => void;
   replaceState: (state: SavedState) => void;
 }
@@ -71,6 +76,21 @@ export const useStore = create<Store>()(
             if (count > 0) items[key] = Math.floor(count);
             else delete items[key];
             return { ...p, items };
+          }),
+        setStoryGoal: (goal) => update((p) => ({ ...p, story: { ...p.story, goal } })),
+        setStoryChoice: (decisionId, optionId) =>
+          update((p) => {
+            const choices = { ...p.story.choices };
+            if (optionId) choices[decisionId] = optionId;
+            else delete choices[decisionId];
+            return { ...p, story: { ...p.story, choices } };
+          }),
+        setStoryCheck: (key, on) =>
+          update((p) => {
+            const checks = { ...p.story.checks };
+            if (on) checks[key] = true;
+            else delete checks[key];
+            return { ...p, story: { ...p.story, checks } };
           }),
         resetProfile: (mode) => set((s) => ({ profiles: { ...s.profiles, [mode]: emptyProfile() } })),
         replaceState: (state) => set(() => state),

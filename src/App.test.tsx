@@ -97,6 +97,27 @@ describe('App', () => {
     expect(within(weapon).getByRole('img', { name: 'Bild på bygget 1' })).toBeTruthy();
   });
 
+  it('warns at the story choices that would close the chosen ending', async () => {
+    window.location.hash = '#/story';
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Story', level: 2 })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Savior/ }));
+    expect(useStore.getState().profiles.pvp.story.goal).toBe('savior');
+
+    const kerman = screen.getByRole('region', { name: 'Tar du emot Mr. Kermans erbjudande?' });
+    expect(within(kerman).getByRole('alert').textContent).toContain('För Savior: välj ”Ta emot erbjudandet”');
+    // The warnings beside the chapters list the choice too.
+    expect(screen.getByRole('link', { name: 'The Ticket: Tar du emot Mr. Kermans erbjudande?' })).toBeTruthy();
+
+    fireEvent.click(within(kerman).getByRole('button', { name: /^Tacka nej/ }));
+    expect(useStore.getState().profiles.pvp.story.choices).toEqual({ kerman: 'refuse' });
+    expect(within(kerman).getByRole('alert').textContent).toContain('Savior stängs av det här valet');
+    expect(screen.getByText(/Savior går inte längre att nå med valen du markerat/)).toBeTruthy();
+    // Only asked after accepting Kerman's offer.
+    const dirt = screen.getByRole('region', { name: 'Går du med på att gräva fram smuts om TerraGroup åt Kerman?' });
+    expect((within(dirt).getByRole('button', { name: /^Ja, leta bevis/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('switches language and counts hideout items', async () => {
     window.location.hash = '#/hideout';
     act(() => useStore.getState().setLang('en'));

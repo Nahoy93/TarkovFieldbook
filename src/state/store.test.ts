@@ -25,6 +25,7 @@ describe('saved progress', () => {
       hideout: { workbench: 2 },
       traders: { prapor: 3 },
       items: { 'salewa-first-aid-kit:fir': 2 },
+      story: { goal: null, choices: {}, checks: {} },
     });
     expect(profiles.pve).toEqual(emptyProfile());
     // Saved again under the new version, so it is moved only once.

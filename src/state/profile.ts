@@ -1,5 +1,7 @@
 import type { Faction, GameMode } from '../data/types.ts';
 import type { TaskMark } from '../domain/quests.ts';
+import { DECISIONS, isEnding } from '../data/story.ts';
+import { emptyStory, type StoryProgress } from '../domain/story.ts';
 import { DEFAULT_THEME, isTheme, type ThemeId } from '../theme/themes.ts';
 import { migrateState } from './legacy.ts';
 
@@ -21,6 +23,8 @@ export interface Profile {
   traders: Record<string, number>;
   /** Collected count per item need key (see ItemNeed.key). */
   items: Record<string, number>;
+  /** The chosen ending, the story choices made and the boxes ticked on the Story page. */
+  story: StoryProgress;
 }
 
 export interface Settings {
@@ -38,7 +42,7 @@ export const EXPORT_APP = 'tarkovfieldbook';
 /** Version 1 used tarkov.dev's ids, version 2 the wiki's (see legacy.ts). Saved state has the same versions. */
 export const EXPORT_VERSION = 2;
 
-export const emptyProfile = (): Profile => ({ faction: null, level: 1, tasks: {}, hideout: {}, traders: {}, items: {} });
+export const emptyProfile = (): Profile => ({ faction: null, level: 1, tasks: {}, hideout: {}, traders: {}, items: {}, story: emptyStory() });
 
 export function defaultLang(): Lang {
   const language = typeof navigator === 'undefined' ? '' : navigator.language;
@@ -78,7 +82,24 @@ export function sanitizeProfile(value: unknown): Profile {
     hideout: counts(value.hideout, MAX_STATION_LEVEL),
     traders: Object.fromEntries(Object.entries(counts(value.traders, MAX_TRADER_LEVEL)).filter(([, level]) => level > 1)),
     items: counts(value.items, MAX_ITEM_COUNT),
+    story: sanitizeStory(value.story),
   };
+}
+
+export function sanitizeStory(value: unknown): StoryProgress {
+  if (!isObject(value)) return emptyStory();
+  const choices: Record<string, string> = {};
+  if (isObject(value.choices)) {
+    for (const d of DECISIONS) {
+      const option = value.choices[d.id];
+      if (d.options.some((o) => o.id === option)) choices[d.id] = option as string;
+    }
+  }
+  const checks: Record<string, true> = {};
+  if (isObject(value.checks)) {
+    for (const [key, on] of Object.entries(value.checks)) if (on === true && /^(ch|ev|rq):[\w:-]{1,80}$/.test(key)) checks[key] = true;
+  }
+  return { goal: isEnding(value.goal) ? value.goal : null, choices, checks };
 }
 
 export function sanitizeSettings(value: unknown, fallback: Settings): Settings {

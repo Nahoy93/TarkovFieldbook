@@ -21,6 +21,7 @@ describe('sanitizeProfile', () => {
       hideout: { generator: 2 },
       traders: { prapor: 3, jaeger: 10 },
       items: { salewa: 3 },
+      story: { goal: null, choices: {}, checks: {} },
     });
     expect(sanitizeProfile('nonsense')).toEqual(emptyProfile());
     expect(sanitizeProfile({ faction: 'scav', level: 0 })).toMatchObject({ faction: null, level: 1 });
