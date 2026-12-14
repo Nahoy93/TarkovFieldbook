@@ -647,7 +647,7 @@ describe('maps', () => {
     expect(screen.queryByRole('region', { name: 'ZB-1011' })).toBeNull();
   });
 
-  it('opens a quest in the list when its marker is chosen on the map, where the list shows', async () => {
+  it('opens a quest in the list when its marker is chosen on the map, where the list shows, and closes it from the free ground', async () => {
     act(() => {
       useStore.getState().setLevel(2);
       useStore.getState().markTasks({ debut: 'done' });
@@ -667,13 +667,23 @@ describe('maps', () => {
     expect(within(panel).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Tanker Truck' })).toBeTruthy();
 
-    // A marker of the wiki leaves the list as it is.
+    // A marker of the wiki leaves the list as it is, and closing its card leaves the quest open.
+    const dimmed = () => document.querySelectorAll('.leaflet-marker-icon.dim').length;
     fireEvent.click(document.querySelector('.leaflet-marker-icon[title="ZB-1011"]') as HTMLElement);
     expect(checking().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(within(screen.getByRole('region', { name: 'ZB-1011' })).getByRole('button', { name: 'Stäng' }));
+    expect(checking().getAttribute('aria-expanded')).toBe('true');
+    expect(dimmed()).toBeGreaterThan(0);
+
+    // A click on the map's free ground closes the quest and the card: every marker shows again.
+    fireEvent.click(marker());
+    expect(screen.getByRole('region', { name: 'Tanker Truck' })).toBeTruthy();
+    fireEvent.click(document.querySelector('.leaflet-container') as HTMLElement);
+    expect(checking().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('region', { name: 'Tanker Truck' })).toBeNull();
+    expect(dimmed()).toBe(0);
 
     // With the panel folded away, the marker shows its card and leaves the list alone.
-    fireEvent.click(checking());
-    expect(checking().getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(within(panel).getByRole('button', { name: 'Fäll ihop panelen' }));
     fireEvent.click(marker());
     expect(screen.getByRole('region', { name: 'Tanker Truck' })).toBeTruthy();

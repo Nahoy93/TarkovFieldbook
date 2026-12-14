@@ -199,9 +199,11 @@ function MapView({ info }: { info: MapInfo }) {
   };
 
   // A quest's marker chosen on the map also opens that quest in the list beside it, where the list
-  // shows (not folded away). The map stays where it is.
+  // shows (not folded away). The map stays where it is. A click on the map's free ground closes the
+  // open quest with the card, so every marker shows again.
   const selectOnMap = (next: Sel | null) => {
     setSel(next);
+    if (!next) setFocus(null);
     if (next?.type !== 'pin' || collapsed) return;
     setFocus(next.taskId);
     setTab('quests');
