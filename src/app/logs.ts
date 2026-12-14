@@ -9,6 +9,7 @@
  * The game writes neither the character's level nor its faction to the logs (TarkovMonitor says the
  * same of the level). What the quests give instead is in logHints.
  */
+import type { LogsFolder } from './logsFolder.ts';
 import type { Faction, GameMode, Task, Trader } from '../data/types.ts';
 
 /** The game's quest ids are tarkov.dev's old ids: the table that gives the wiki's is loaded when logs are read. */
@@ -247,17 +248,18 @@ export function logHints(seen: string[], tasks: ReadonlyMap<string, Task>, trade
 
 /* ---------- Following the game live (Chrome and Edge on a computer) ---------- */
 
-type Dir = FileSystemDirectoryHandle & { values: () => AsyncIterable<FileSystemHandle> };
+type Dir = LogsFolder;
 
 export const canFollow = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
 /**
- * Asks for the Logs folder, then reads the newest session's notification log every few seconds and
- * reports quest events that arrive after the start. Returns a stop function.
+ * Asks for the Logs folder (or uses the one remembered from before), then reads the newest session's
+ * notification log every few seconds and reports quest events that arrive after the start. Returns
+ * the folder and a stop function.
  */
-export async function followLogs(onEvent: (e: LogEvent) => void): Promise<() => void> {
+export async function followLogs(onEvent: (e: LogEvent) => void, folder?: Dir): Promise<{ root: Dir; stop: () => void }> {
   const pick = (window as unknown as { showDirectoryPicker: (o?: object) => Promise<Dir> }).showDirectoryPicker;
-  const root = await pick({ id: 'tarkov-logs', mode: 'read' });
+  const root = folder ?? (await pick({ id: 'tarkov-logs', mode: 'read' }));
   const tasks = await taskIds();
   const seen = new Set<string>();
   // The first read only learns what is already in the log; later reads report what is new.
@@ -283,8 +285,11 @@ export async function followLogs(onEvent: (e: LogEvent) => void): Promise<() => 
   };
   await tick();
   const timer = setInterval(() => !stopped && tick().catch(() => undefined), 4000);
-  return () => {
-    stopped = true;
-    clearInterval(timer);
+  return {
+    root,
+    stop: () => {
+      stopped = true;
+      clearInterval(timer);
+    },
   };
 }

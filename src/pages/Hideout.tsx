@@ -3,10 +3,10 @@
  * locked, max), filtered by those states; a station's panel counts the next level's items and
  * builds it in one click (the items are used up), with every later level below.
  */
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { buildLevel } from '../app/actions.ts';
+import { useHideoutFilter } from '../app/filters.ts';
 import { Ico, type IconName } from '../app/icons.tsx';
 import { needKey, type Blocker, type Model, type StationInfo, type StationStatus } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
@@ -31,7 +31,7 @@ const seasonNoFir = (m: Model) =>
 export default function Hideout({ id }: { id?: string }) {
   const { t } = useTranslation();
   const m = useM();
-  const [filter, setFilter] = useState<StationStatus | null>(null);
+  const { status: filter, set: setFilter } = useHideoutFilter();
   const counts: Record<StationStatus, number> = { ready: 0, items: 0, locked: 0, max: 0 };
   for (const s of m.stations) counts[s.status] += 1;
   const list = m.stations

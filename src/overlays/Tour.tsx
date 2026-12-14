@@ -1,14 +1,14 @@
 /**
  * What is new in the redesign, for players who used the app before: each part with a link that
- * shows it. A small button offers it until the card has been opened and closed once (or hidden);
- * the settings open it again.
+ * shows it. The top bar's news button opens it (with a dot until it has been read); the settings
+ * open it again.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { Ico } from '../app/icons.tsx';
-import { go, useRoute } from '../app/route.ts';
-import { markNewsSeen, newsSeen } from '../app/news.ts';
+import { go } from '../app/route.ts';
+import { closeTour } from '../app/news.ts';
 import { useUI } from '../app/ui.tsx';
 import { useFormat } from '../format.ts';
 
@@ -29,55 +29,45 @@ export default function Tour() {
   const { t } = useTranslation();
   const m = useM();
   const format = useFormat();
-  const route = useRoute();
   const open = useUI((s) => s.tour);
-  const set = useUI((s) => s.set);
   const [seen, setSeen] = useState<Set<NewsId>>(new Set());
-  const [offered, setOffered] = useState(() => !newsSeen());
-  const close = () => {
-    set({ tour: false });
-    markNewsSeen();
-    setOffered(false);
-  };
-  // The button would cover the map's own controls.
-  if (!open && (!offered || route.page === 'map')) return null;
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      const ui = useUI.getState();
+      if (e.key === 'Escape' && !ui.palette && !ui.sheet && !ui.lightbox && !ui.keys) closeTour();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [open]);
+  if (!open) return null;
   return (
-    <div className="tour">
-      {open && (
-        <div className="float tourcard" role="dialog" aria-label={t('tour.title')}>
-          <h3>{t('tour.title')}</h3>
-          <p className="intro">{t('tour.intro')}</p>
-          <ol>
-            {ITEMS.map((it, i) => (
-              <li key={it.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSeen(new Set(seen).add(it.id));
-                    it.run();
-                  }}
-                >
-                  <span className="n">{seen.has(it.id) ? <Ico n="check" className="sm" /> : i + 1}</span>
-                  <b>{t(`tour.items.${it.id}.title`)}</b>
-                  <small>{t(`tour.items.${it.id}.text`)}</small>
-                </button>
-              </li>
-            ))}
-          </ol>
-          <footer>{t('tour.footer', { date: format.date(m.b.data.meta.fetchedAt) })}</footer>
-        </div>
-      )}
-      <div className="tourrow">
-        <button type="button" className="tourbtn" onClick={() => (open ? close() : set({ tour: true }))} aria-expanded={open}>
-          <Ico n={open ? 'close' : 'sparkle'} />
-          <span>{open ? t('tour.close') : t('tour.title')}</span>
+    <div className="float tourcard" role="dialog" aria-labelledby="tour-title">
+      <div className="hd">
+        <h3 id="tour-title">{t('tour.title')}</h3>
+        <button type="button" className="btn ghost ic sm" onClick={closeTour} aria-label={t('tour.close')} title={t('tour.close')}>
+          <Ico n="close" className="sm" />
         </button>
-        {!open && (
-          <button type="button" className="tourx" onClick={close} aria-label={t('tour.dismiss')} title={t('tour.dismiss')}>
-            <Ico n="close" className="sm" />
-          </button>
-        )}
       </div>
+      <p className="intro">{t('tour.intro')}</p>
+      <ol>
+        {ITEMS.map((it, i) => (
+          <li key={it.id}>
+            <button
+              type="button"
+              onClick={() => {
+                setSeen(new Set(seen).add(it.id));
+                it.run();
+              }}
+            >
+              <span className="n">{seen.has(it.id) ? <Ico n="check" className="sm" /> : i + 1}</span>
+              <b>{t(`tour.items.${it.id}.title`)}</b>
+              <small>{t(`tour.items.${it.id}.text`)}</small>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <footer>{t('tour.footer', { date: format.date(m.b.data.meta.fetchedAt) })}</footer>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /** Small building blocks shared by the pages and the overlays: panels, toasts, pictures and controls. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
 import type { HideoutStation, ItemRef, Trader } from '../data/types.ts';
@@ -30,6 +30,8 @@ interface UI {
   raid: boolean;
   /** A quest to show on the map when it opens (from the quest's details). */
   focus: string | null;
+  /** What was typed while the search was still loading: the search starts with it. */
+  seed: string;
   toasts: Toast[];
   set: (patch: Partial<Omit<UI, 'set' | 'toast' | 'dismiss'>>) => void;
   toast: (t: Omit<Toast, 'id'>) => void;
@@ -45,6 +47,7 @@ export const useUI = create<UI>((set) => ({
   lightbox: null,
   raid: false,
   focus: null,
+  seed: '',
   toasts: [],
   set: (patch) => set(patch),
   toast: (t) => {
@@ -213,6 +216,59 @@ export function Seg<T extends string>({
   );
 }
 
+/**
+ * Tabs (the ARIA tab pattern): the arrow keys, Home and End move between them, and only the chosen
+ * tab is in the Tab order. The panel they control takes tabPanel(id, value) from tabs.ts.
+ */
+export function Tabs<T extends string>({
+  id,
+  value,
+  options,
+  onChange,
+  label,
+  className,
+}: {
+  id: string;
+  value: T;
+  options: { id: T; label: ReactNode }[];
+  onChange: (v: T) => void;
+  label: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const move = (e: ReactKeyboardEvent) => {
+    const at = options.findIndex((o) => o.id === value);
+    const next =
+      e.key === 'ArrowRight' ? (at + 1) % options.length
+      : e.key === 'ArrowLeft' ? (at - 1 + options.length) % options.length
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? options.length - 1
+      : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    onChange(options[next].id);
+    ref.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  };
+  return (
+    <div ref={ref} className={className} role="tablist" aria-label={label} onKeyDown={move}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          id={`${id}-tab-${o.id}`}
+          type="button"
+          role="tab"
+          aria-selected={o.id === value}
+          aria-controls={`${id}-panel`}
+          tabIndex={o.id === value ? 0 : -1}
+          onClick={() => onChange(o.id)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Ring({ p, color, children }: { p: number; color?: string; children?: ReactNode }) {
   return (
     <span className="ringwrap">
@@ -286,13 +342,13 @@ export function Sheet({ title, onClose, children, head }: { title: string; onClo
     <>
       <div className="scrim" onClick={onClose} />
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
-        <header>
+        <div className="hd">
           {head}
           <h2>{title}</h2>
           <button type="button" className="btn ghost ic" onClick={onClose} aria-label={t('common.close')}>
             <Ico n="close" />
           </button>
-        </header>
+        </div>
         <div className="sb">{children}</div>
       </div>
     </>

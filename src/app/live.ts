@@ -10,6 +10,7 @@ import i18n from '../i18n/index.ts';
 import { MAX_LEVEL, type Profile } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 import { useLive } from './liveFlag.ts';
+import { saveFolder, setFollowing, type LogsFolder } from './logsFolder.ts';
 import { followLogs, logHints, type LogEvent, type LogHints } from './logs.ts';
 import { loadBundle } from './model.ts';
 import { toast } from './ui.tsx';
@@ -78,15 +79,23 @@ export function applyLiveEvent(e: LogEvent) {
   );
 }
 
-/** Asks for the Logs folder and starts following it. Throws when the folder is not given. */
-export async function startLive(): Promise<void> {
+/**
+ * Starts following the game: in the folder remembered from before, or in one the player picks. Throws
+ * when no folder is given or it cannot be read. The folder and the following are remembered, so a
+ * reload picks up again.
+ */
+export async function startLive(folder?: LogsFolder): Promise<void> {
   if (stop) return;
-  stop = await followLogs(applyLiveEvent);
-  useLive.setState({ on: true });
+  const follow = await followLogs(applyLiveEvent, folder);
+  stop = follow.stop;
+  void saveFolder(follow.root);
+  setFollowing(true);
+  useLive.setState({ on: true, resume: null });
 }
 
 export function stopLive() {
   stop?.();
   stop = null;
-  useLive.setState({ on: false });
+  setFollowing(false);
+  useLive.setState({ on: false, resume: null });
 }

@@ -75,7 +75,7 @@ export default function Items({ id }: { id?: string }) {
             type="button"
             className="of"
             aria-pressed={done}
-            aria-label={t('items.collected', { name: n.item.name })}
+            aria-label={`${Math.min(have, n.count)}/${n.count} · ${t('items.collected', { name: n.item.name })}`}
             title={t('items.collectedTitle')}
             onClick={() => setCollected(n.key, done ? 0 : n.count)}
           >

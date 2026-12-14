@@ -71,7 +71,7 @@ export default function QuestDetail({ task }: { task: Task }) {
         <div className="who">
           <Av trader={trader} />
           <span>
-            {trader?.name} · LL{ll}
+            {trader?.name} · {t('detail.youHave', { level: ll })}
             {task.tier ? ` · ${t('detail.tier', { level: task.tier })}` : ''}
           </span>
           <span className="grow" style={{ flex: 1 }} />

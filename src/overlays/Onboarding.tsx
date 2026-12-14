@@ -74,7 +74,7 @@ export default function Onboarding() {
   return (
     <div className="onb" role="dialog" aria-modal="true" aria-label={t('onboarding.label')}>
       <div className="onbcard">
-        <header>
+        <div className="hd">
           <div className="onbtop">
             {step > 0 ? (
               <div className="steps" role="img" aria-label={t('onboarding.stepOf', { step })}>
@@ -109,7 +109,7 @@ export default function Onboarding() {
           {step === 1 && <h2>{t('onboarding.modeTitle')}</h2>}
           {step === 2 && <h2>{t('onboarding.levelTitle')}</h2>}
           {step === 3 && <h2>{t('onboarding.progressTitle')}</h2>}
-        </header>
+        </div>
         <div className="ob">
           {step === 0 && (
             <div className="start">

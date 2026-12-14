@@ -180,3 +180,46 @@ export async function parseImport(text: string, fallback: Settings): Promise<Imp
   const version = typeof value.version === 'number' ? value.version : 1;
   return { ok: true, state: version < 2 ? await migrateState(state) : state };
 }
+
+/* ---------- Undo one change at a time ---------- */
+
+/** The parts of a profile a mark changes, keyed by id. */
+const KEYED = ['tasks', 'hideout', 'traders', 'items', 'objectives'] as const;
+type Keyed = (typeof KEYED)[number];
+
+/** One value to put back: a keyed entry (`undefined` removes it) or the faction or level. */
+export type ProfilePatch =
+  | { field: Keyed; key: string; value: unknown }
+  | { field: 'faction'; value: Profile['faction'] }
+  | { field: 'level'; value: number };
+
+/**
+ * What undoes the change from `before` to `after`: only the entries that changed, so undoing an older
+ * change keeps everything done since then.
+ */
+export function undoPatches(before: Profile, after: Profile): ProfilePatch[] {
+  const out: ProfilePatch[] = [];
+  if (before.faction !== after.faction) out.push({ field: 'faction', value: before.faction });
+  if (before.level !== after.level) out.push({ field: 'level', value: before.level });
+  for (const field of KEYED) {
+    const a = before[field] as Record<string, unknown>;
+    const b = after[field] as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[key] !== b[key]) out.push({ field, key, value: a[key] });
+  }
+  return out;
+}
+
+export function applyPatches(profile: Profile, patches: ProfilePatch[]): Profile {
+  let next = profile;
+  for (const p of patches) {
+    if (p.field === 'faction') next = { ...next, faction: p.value };
+    else if (p.field === 'level') next = { ...next, level: p.value };
+    else {
+      const record: Record<string, unknown> = { ...next[p.field] };
+      if (p.value === undefined) delete record[p.key];
+      else record[p.key] = p.value;
+      next = { ...next, [p.field]: record };
+    }
+  }
+  return next;
+}

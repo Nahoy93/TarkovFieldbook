@@ -39,6 +39,19 @@ jobs:
         with:
           path: dist
 
+  # GitHub turns scheduled runs off in a public repository after 60 days without activity. Turning the
+  # workflow on again through the API restarts that count, so the nightly data never stops quietly
+  # (the app also warns when its data is more than three days old).
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   deploy:
     needs: build
     runs-on: ubuntu-latest

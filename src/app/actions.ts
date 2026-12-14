@@ -6,7 +6,7 @@ import { computeTaskStates, marksWithPrerequisites } from '../domain/quests.ts';
 import { isCurrency } from '../domain/items.ts';
 import { num } from '../format.ts';
 import i18n from '../i18n/index.ts';
-import type { Profile } from '../state/profile.ts';
+import { applyPatches, undoPatches, type Profile } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 import { isActive, needKey, type Model } from './model.ts';
 import { toast } from './ui.tsx';
@@ -15,7 +15,17 @@ const current = () => {
   const s = useStore.getState();
   return { mode: s.settings.mode, profile: s.profiles[s.settings.mode] };
 };
-const restore = ({ mode, profile }: ReturnType<typeof current>) => () => useStore.getState().replaceProfile(profile, mode);
+/**
+ * Undoes only what the action changed (`before` to the profile right after it), so an older toast's
+ * undo keeps the marks made since.
+ */
+const restore = ({ mode, profile }: ReturnType<typeof current>) => {
+  const patches = undoPatches(profile, useStore.getState().profiles[mode]);
+  return () => {
+    const s = useStore.getState();
+    s.replaceProfile(applyPatches(s.profiles[mode], patches), mode);
+  };
+};
 
 /** Quests that a change opens: not active before, active after. */
 function opened(m: Model, before: Profile, after: Profile): string[] {

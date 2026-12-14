@@ -1,10 +1,15 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { ErrorBoundary } from './app/ErrorBoundary.tsx';
 import { Ico, type IconName } from './app/icons.tsx';
 import { useLive } from './app/liveFlag.ts';
+import { permission, savedFolder, setFollowing, wasFollowing, type LogsFolder } from './app/logsFolder.ts';
+import { closeTour, useNews } from './app/news.ts';
 import { useBundle, useModel, type Model } from './app/model.ts';
 import { go, href, replace, useRoute, type Page } from './app/route.ts';
-import { Lightbox, Toasts, typing, useUI } from './app/ui.tsx';
+import { Lightbox, toast, Toasts, typing, useUI } from './app/ui.tsx';
+import { staleDays } from './data/freshness.ts';
+import { useFormat } from './format.ts';
 import i18n from './i18n/index.ts';
 import Tour from './overlays/Tour.tsx';
 import Hideout from './pages/Hideout.tsx';
@@ -19,9 +24,30 @@ import { useStore } from './state/store.ts';
 const loadOnboarding = () => import('./overlays/Onboarding.tsx');
 if (!useStore.getState().settings.onboarded) void loadOnboarding().catch(() => undefined);
 const Onboarding = lazy(loadOnboarding);
-const Palette = lazy(() => import('./overlays/Palette.tsx'));
+// The search loads when the browser is idle, so it is there at the first Ctrl K.
+const loadPalette = () => import('./overlays/Palette.tsx');
+const Palette = lazy(loadPalette);
 const SettingsSheet = lazy(() => import('./overlays/SettingsSheet.tsx'));
 const Story = lazy(() => import('./pages/Story.tsx'));
+
+/** Follows the game again in the remembered folder; `ask` lets the browser ask for its permission (a click). */
+async function resumeFollowing(folder: LogsFolder, ask: boolean) {
+  if ((await permission(folder, ask)) !== 'granted') {
+    if (ask) {
+      setFollowing(false);
+      useLive.setState({ resume: null });
+    } else useLive.setState({ resume: folder });
+    return;
+  }
+  try {
+    const { startLive } = await import('./app/live.ts');
+    await startLive(folder);
+  } catch {
+    setFollowing(false);
+    useLive.setState({ resume: null });
+    toast({ title: i18n.t('top.resumeFailed'), icon: 'alert' });
+  }
+}
 
 const Ctx = createContext<Model | null>(null);
 /** The model of the shown game mode: every page and overlay reads it. */
@@ -98,6 +124,12 @@ function Shell() {
     if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
   }, [route.page]);
 
+  // Following the game when the page closed: go on (one click if the browser asks again).
+  useEffect(() => {
+    if (!wasFollowing()) return;
+    void savedFolder().then((folder) => folder && resumeFollowing(folder, false));
+  }, []);
+
   // The old settings page opens the settings panel.
   useEffect(() => {
     if (!route.settings) return;
@@ -106,10 +138,30 @@ function Shell() {
   }, [route.settings]);
 
   useEffect(() => {
+    const load = () => void loadPalette().catch(() => undefined);
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(load, { timeout: 5000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(load, 2500);
+    return () => clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        useUI.getState().set({ palette: !useUI.getState().palette });
+        useUI.getState().set({ palette: !useUI.getState().palette, seed: '' });
+        return;
+      }
+      // The search is open but still loading: keep what is typed for it.
+      const open = useUI.getState();
+      if (open.palette && !document.querySelector('.pal-in input')) {
+        if (e.key === 'Escape') open.set({ palette: false, seed: '' });
+        else if (e.key === 'Backspace') open.set({ seed: open.seed.slice(0, -1) });
+        else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) open.set({ seed: open.seed + e.key });
+        else return;
+        e.preventDefault();
         return;
       }
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -131,7 +183,8 @@ function Shell() {
   }, []);
 
   const badge: Partial<Record<Page, number>> = {
-    quests: m.counts.available,
+    // The same figure as the quest list's "To do" tab.
+    quests: m.counts.todo,
     hideout: m.stations.filter((s) => s.status === 'ready').length,
   };
   const fill = route.page === 'quests' || route.page === 'map';
@@ -177,7 +230,10 @@ function Shell() {
 
       <main className={`main${fill ? ' fill' : ''}`} id="main" tabIndex={-1}>
         {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
-        <Suspense fallback={<p className="pload">{t('app.loading')}</p>}>{page}</Suspense>
+        <StaleData />
+        <ErrorBoundary resetKey={`${route.page}/${route.arg ?? ''}`}>
+          <Suspense fallback={<p className="pload">{t('app.loading')}</p>}>{page}</Suspense>
+        </ErrorBoundary>
         {!fill && <Credit />}
       </main>
 
@@ -191,16 +247,33 @@ function Shell() {
         ))}
       </nav>
 
-      <Suspense fallback={null}>
-        {ui.palette && <Palette />}
-        {ui.sheet && <SettingsSheet />}
-        {!onboarded && <Onboarding />}
-      </Suspense>
+      <ErrorBoundary compact resetKey={`${ui.palette}/${ui.sheet}`} onClose={() => ui.set({ palette: false, sheet: false })}>
+        <Suspense fallback={null}>
+          {ui.palette && <Palette />}
+          {ui.sheet && <SettingsSheet />}
+          {!onboarded && <Onboarding />}
+        </Suspense>
+      </ErrorBoundary>
       {ui.keys && <KeysHelp />}
       {onboarded && <Tour />}
       <Lightbox />
       <Toasts />
     </div>
+  );
+}
+
+/** Says so when the wiki data has not been refreshed for a few days (the nightly run has stopped). */
+function StaleData() {
+  const { t } = useTranslation();
+  const m = useM();
+  const format = useFormat();
+  const [now] = useState(() => Date.now());
+  const days = staleDays(m.b.data.meta, now);
+  if (days === null) return null;
+  return (
+    <p className="banner" role="status">
+      {t('app.staleData', { count: days, date: format.date(m.b.data.meta.fetchedAt) })}
+    </p>
   );
 }
 
@@ -231,6 +304,11 @@ function TopBar({ page }: { page: Page }) {
   const lang = useStore((s) => s.settings.lang);
   const set = useUI((s) => s.set);
   const live = useLive((s) => s.on);
+  const resume = useLive((s) => s.resume);
+  const side = p.faction ? p.faction.toUpperCase() : 'PMC';
+  const unseen = useNews((s) => s.unseen);
+  const tour = useUI((s) => s.tour);
+  const onboarded = useStore((s) => s.settings.onboarded);
   const [today] = useState(() => new Date());
   const crumb: Record<Page, string> = {
     overview: today.toLocaleDateString(lang === 'sv' ? 'sv-SE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
@@ -251,18 +329,38 @@ function TopBar({ page }: { page: Page }) {
           {t('top.live')}
         </button>
       )}
-      <button type="button" className="search" onClick={() => set({ palette: true })} aria-label={t('top.searchLabel')}>
+      {!live && resume && (
+        <button type="button" className="livechip off" onClick={() => void resumeFollowing(resume, true)} title={t('top.resumeTitle')}>
+          <Ico n="live" className="sm" />
+          {t('top.resume')}
+        </button>
+      )}
+      {onboarded && (unseen || tour) && (
+        <button
+          type="button"
+          className="newsbtn"
+          onClick={() => (tour ? closeTour() : set({ tour: true }))}
+          aria-expanded={tour}
+          aria-label={t('tour.title')}
+          title={t('tour.title')}
+        >
+          <Ico n="sparkle" />
+          {unseen && <span className="dot" aria-hidden="true" />}
+        </button>
+      )}
+      {/* Named by its visible text (hidden but read out on a phone). */}
+      <button type="button" className="search" onClick={() => set({ palette: true })} aria-keyshortcuts="Control+K">
         <Ico n="search" />
         <span>{t('top.search')}</span>
-        <kbd>Ctrl K</kbd>
+        <kbd aria-hidden="true">Ctrl K</kbd>
       </button>
-      <button type="button" className="pchip" onClick={() => set({ sheet: 'profile' })} aria-label={t('top.profile')}>
+      {/* Named by what it shows, after a hidden "Your profile:". */}
+      <button type="button" className="pchip" onClick={() => set({ sheet: 'profile' })}>
+        <span className="sr">{t('top.profile')}: </span>
         <span className="av">
           <Ico n="user" className="sm" />
         </span>
-        <span className="side">{p.faction ? p.faction.toUpperCase() : 'PMC'}</span>
-        <b>{p.level}</b>
-        <span className="mode">{t(`modes.${mode}`)}</span>
+        <span className="side">{side}</span> <b>{p.level}</b> <span className="mode">{t(`modes.${mode}`)}</span>
       </button>
     </header>
   );
@@ -289,12 +387,12 @@ function KeysHelp() {
     <>
       <div className="scrim" onClick={() => set({ keys: false })} />
       <div className="modal" role="dialog" aria-modal="true" aria-label={t('keys.title')}>
-        <header>
+        <div className="hd">
           <h2>{t('keys.title')}</h2>
           <button type="button" className="btn ghost ic" onClick={() => set({ keys: false })} aria-label={t('common.close')}>
             <Ico n="close" />
           </button>
-        </header>
+        </div>
         <div className="keysgrid">
           {rows.map(([keys, text]) => (
             <div key={text} style={{ display: 'contents' }}>

@@ -5,6 +5,8 @@ import { fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
 import App from './App.tsx';
 import { applyLiveEvent } from './app/live.ts';
 import { loadBundle } from './app/model.ts';
+import { useHideoutFilter } from './app/filters.ts';
+import { useNews } from './app/news.ts';
 import { useUI } from './app/ui.tsx';
 import type { GameData, GameMode, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
@@ -65,12 +67,18 @@ afterEach(() => {
   });
 });
 
-/** A quest in the list, by its name. */
-const row = (name: string) => screen.getByRole('option', { name });
+/** The quest list (the column beside the details). */
+const questList = () => within(document.querySelector('.listcol') as HTMLElement);
+/** A quest's link in the list, by its name (the details can link to the same quest). */
+const questLink = (name: string) => questList().getByRole('link', { name });
+const findQuestLink = (name: string) => questList().findByRole('link', { name });
+const noQuestLink = (name: string) => questList().queryByRole('link', { name });
+/** A quest's row in the list: its box and its link. */
+const row = (name: string) => questLink(name).closest('li') as HTMLElement;
 /** The chosen quest's details beside the list. */
 const details = (name: string) => screen.findByRole('complementary', { name });
 /** The quests the list shows, in order. */
-const listed = () => screen.getAllByRole('listbox').flatMap((l) => within(l).queryAllByRole('option').map((o) => o.getAttribute('aria-label')));
+const listed = () => [...document.querySelectorAll('.listcol .qlink')].map((a) => a.textContent);
 /** The undo toasts (steppers' outputs are status regions too). */
 const toasts = () => document.querySelector('.toasts') as HTMLElement;
 const show = (name: RegExp) => fireEvent.click(within(screen.getByRole('group', { name: 'Visa' })).getByRole('button', { name }));
@@ -90,12 +98,12 @@ describe('quests', () => {
   it('opens the next quest when one is marked done, and the toast undoes it', async () => {
     act(() => useStore.getState().setLevel(2));
     await open('#/quests');
-    expect(await screen.findByRole('option', { name: 'Debut' })).toBeTruthy();
-    expect(screen.queryByRole('option', { name: 'Checking' })).toBeNull();
+    expect(await findQuestLink('Debut')).toBeTruthy();
+    expect(noQuestLink('Checking')).toBeNull();
 
     fireEvent.click(within(row('Debut')).getByRole('checkbox', { name: 'Markera Debut som klar' }));
-    expect(await screen.findByRole('option', { name: 'Checking' })).toBeTruthy();
-    expect(screen.queryByRole('option', { name: 'Debut' })).toBeNull();
+    expect(await findQuestLink('Checking')).toBeTruthy();
+    expect(noQuestLink('Debut')).toBeNull();
     expect(useStore.getState().profiles.pvp.tasks).toEqual({ debut: 'done' });
     expect(useStore.getState().profiles.pve.tasks).toEqual({});
 
@@ -103,7 +111,7 @@ describe('quests', () => {
     expect(within(toast).getByText('Klar: Debut')).toBeTruthy();
     expect(within(toast).getByText('Nu öppen: Checking')).toBeTruthy();
     fireEvent.click(within(toast).getByRole('button', { name: 'Ångra' }));
-    expect(await screen.findByRole('option', { name: 'Debut' })).toBeTruthy();
+    expect(await findQuestLink('Debut')).toBeTruthy();
     expect(useStore.getState().profiles.pvp.tasks).toEqual({});
   });
 
@@ -113,7 +121,7 @@ describe('quests', () => {
       useStore.getState().setLevel(5);
     });
     await open('#/quests');
-    fireEvent.click(await screen.findByRole('option', { name: 'Checking' }));
+    fireEvent.click(await findQuestLink('Checking'));
     const checking = await details('Checking');
     expect(window.location.hash).toBe('#/quests/checking');
     expect(within(checking).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
@@ -164,19 +172,19 @@ describe('quests', () => {
       useStore.getState().markTasks({ shortage: 'done' });
     });
     await open('#/quests');
-    expect(await screen.findByRole('option', { name: 'Sanitary Standards - Part 1' })).toBeTruthy();
-    expect(screen.queryByRole('option', { name: 'Textile - Part 1' })).toBeNull();
+    expect(await findQuestLink('Sanitary Standards - Part 1')).toBeTruthy();
+    expect(noQuestLink('Textile - Part 1')).toBeNull();
 
     show(/^Låsta/);
     expect(row('Textile - Part 1').textContent).toContain('Ragman LL2');
     fireEvent.click(screen.getByRole('button', { name: 'En till: Lojalitetsnivå hos Ragman' }));
     expect(useStore.getState().profiles.pvp.traders).toEqual({ ragman: 2 });
     show(/^Att göra/);
-    expect(await screen.findByRole('option', { name: 'Textile - Part 1' })).toBeTruthy();
+    expect(await findQuestLink('Textile - Part 1')).toBeTruthy();
 
     // Operation Aquarius waits for two completed LL1 quests at Therapist (per the wiki); Shortage is one.
     show(/^Låsta/);
-    fireEvent.click(row('Operation Aquarius - Part 1'));
+    fireEvent.click(questLink('Operation Aquarius - Part 1'));
     const aquarius = await details('Operation Aquarius - Part 1');
     const requirements = within(aquarius).getByRole('region', { name: 'Krav' });
     expect(within(requirements).getByText('Klarade LL1-quests hos Therapist: 1 av 2').closest('.req')?.className).toBe('req no');
@@ -188,7 +196,7 @@ describe('quests', () => {
   it('finds quests by what they ask for and sorts them', async () => {
     act(() => useStore.getState().setLevel(10));
     await open('#/quests');
-    await screen.findByRole('option', { name: 'Debut' });
+    await findQuestLink('Debut');
     show(/^Alla/);
     fireEvent.change(screen.getByRole('textbox', { name: 'Sök quests' }), { target: { value: 'pocket watch' } });
     expect(listed()).toEqual(['Checking']);
@@ -215,7 +223,7 @@ describe('game modes and events', () => {
     expect(within(friend).getByText('Nivå 8+')).toBeTruthy();
     expect(within(friend).getByText('Tillgänglig')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Din profil' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Din profil/ }));
     fireEvent.click(within(await screen.findByRole('group', { name: 'Spelläge' })).getByRole('button', { name: 'PvP' }));
     act(() => {
       useStore.getState().setLevel(8);
@@ -255,9 +263,9 @@ describe('game modes and events', () => {
     expect(within(season).getByText(/^3 aug\..*7 dec\. 2026$/)).toBeTruthy();
     expect(within(season).getByText('No Insurance')).toBeTruthy();
     expect(within(season).getByText('3 quests · 2 dolda av filtren')).toBeTruthy();
-    expect(screen.queryByRole('option', { name: 'Debut' })).toBeNull();
+    expect(noQuestLink('Debut')).toBeNull();
 
-    fireEvent.click(within(season).getByRole('option', { name: 'Uninvited Guests - Part 1' }));
+    fireEvent.click(within(season).getByRole('link', { name: 'Uninvited Guests - Part 1' }));
     const guests = await details('Uninvited Guests - Part 1');
     // Reputation is not tracked, so it does not lock the quest.
     expect(within(guests).getByText('Prapor rykte >= 0,2').closest('.req')?.className).toBe('req un');
@@ -276,8 +284,8 @@ describe('game modes and events', () => {
     // Keep Them in Line needs a quest of an event that is not running, so it may or may not be open.
     const goons = screen.getByRole('region', { name: 'The Goons and Black Division Conflict' });
     expect(within(goons).getByText(/Knight, Big Pipe, and Birdeye/)).toBeTruthy();
-    const keep = within(goons).getByRole('option', { name: 'Keep Them in Line' });
-    expect(within(keep).getByText('Troligen tillgänglig')).toBeTruthy();
+    const keep = within(goons).getByRole('link', { name: 'Keep Them in Line' });
+    expect(within(keep.closest('li') as HTMLElement).getByText('Troligen tillgänglig')).toBeTruthy();
     fireEvent.click(keep);
     const detail = await details('Keep Them in Line');
     expect(within(detail).getByText('Saving the Mole (klar)').closest('.req')?.className).toBe('req un');
@@ -356,7 +364,10 @@ describe('hideout and items', () => {
     await open('#/items');
     const heading = await screen.findByRole('heading', { level: 2, name: /kvar att samla$/ });
     const before = heading.textContent;
-    const name = screen.getAllByRole('button', { name: /^Har samlat alla / })[0].getAttribute('aria-label') ?? '';
+    // The button is named by its count and the item ("0/2 · Har samlat alla …"); the count changes.
+    const label = screen.getAllByRole('button', { name: /Har samlat alla / })[0].getAttribute('aria-label') ?? '';
+    const item = label.slice(label.indexOf('Har samlat alla '));
+    const name = (text: string) => text.endsWith(item);
     fireEvent.click(screen.getByRole('button', { name }));
     // Collected, it moves down to the done ones.
     expect(screen.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true');
@@ -402,8 +413,8 @@ describe('maps', () => {
     expect(within(panel).getByRole('link', { name: 'Machinery key' }).closest('li')?.textContent).toContain('quest');
 
     // Another map from the picker; Woods has no map picture on the wiki.
-    fireEvent.click(within(panel).getByRole('button', { name: 'Välj bana' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Välj bana' })).getByRole('button', { name: /^Woods/ }));
+    fireEvent.click(within(panel).getByRole('button', { name: /^Välj bana/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: /^Välj bana/ })).getByRole('button', { name: /^Woods/ }));
     expect(await screen.findByRole('heading', { name: 'Om Woods' })).toBeTruthy();
     expect(screen.getByText('Wikin har ingen interaktiv karta över Woods.')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Quests på Woods' })).queryByRole('img')).toBeNull();
@@ -563,6 +574,108 @@ describe('search, settings and the first visit', () => {
     expect(useStore.getState().profiles.pvp.level).toBe(7);
     expect(useStore.getState().profiles.pvp.source).toBeUndefined();
     expect(useStore.getState().settings.onboarded).toBe(true);
+  });
+});
+
+describe('design and safety', () => {
+  it('opens the quests and stations that a figure on the overview counts', async () => {
+    await open('#/');
+    await screen.findByRole('heading', { level: 2, name: /PMC på nivå 1$/ });
+    act(() => useQuestFilters.setState({ trader: 'prapor', q: 'x' }));
+    fireEvent.click(screen.getByRole('button', { name: /Kappa$/ }));
+    expect(window.location.hash).toBe('#/quests');
+    expect(useQuestFilters.getState()).toMatchObject({ kappa: true, lk: false, show: 'all', trader: null, q: '' });
+    expect(await screen.findByRole('button', { name: /Kappa/, pressed: true })).toBeTruthy();
+
+    // The quest figure in the menu is the list's "To do" figure.
+    const todo = within(screen.getByRole('group', { name: 'Visa' })).getByRole('button', { name: /^Att göra/ });
+    const badge = screen.getAllByRole('link', { name: /^Quests/ })[0].querySelector('.bdg');
+    expect(badge?.textContent).toBe(todo.querySelector('.n')?.textContent);
+
+    // Nothing to build: the hideout figure opens every station.
+    act(() => {
+      window.location.hash = '#/';
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Hideout-nivåer$/ }));
+    expect(window.location.hash).toBe('#/hideout');
+    expect(useHideoutFilter.getState().status).toBeNull();
+  });
+
+  it('keeps what is typed while the search loads, and finds quests by what their objectives say', async () => {
+    await open('#/');
+    await screen.findByRole('heading', { level: 2, name: /PMC på nivå 1$/ });
+    // The keys arrive before React has drawn the search (as when it is still loading): outside act,
+    // so the render waits until the test awaits it.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    for (const key of 'bronze') window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    expect(document.querySelector('.pal-in input')).toBeNull();
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+    const input = (await screen.findByRole('combobox', { name: 'Sök överallt' })) as HTMLInputElement;
+    expect(input.value).toBe('bronze');
+    const quests = within(screen.getByRole('group', { name: 'Quests' }));
+    expect(quests.getByRole('option', { name: /^Checking/ }).textContent).toContain('Find the Bronze pocket watch on Customs');
+  });
+
+  it('starts a new season and keeps the old one to bring back', async () => {
+    localStorage.removeItem('tarkovfieldbook.archive');
+    act(() => {
+      useStore.getState().setMode('seasonal');
+      useStore.getState().setLevel(30);
+      useStore.getState().markTasks({ debut: 'done' });
+    });
+    await open('#/');
+    act(() => useUI.setState({ sheet: 'profile' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Din profil' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Börja ny säsong' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Ja, börja om säsongen' }));
+    expect(useStore.getState().profiles.seasonal).toMatchObject({ level: 1, tasks: {} });
+    expect(within(toasts()).getByText('Ny säsong påbörjad')).toBeTruthy();
+
+    const saved = within(sheet).getByRole('list', { name: 'Sparade säsonger' });
+    expect(within(saved).getByText('Nivå 30 · 1 quest klar')).toBeTruthy();
+    fireEvent.click(within(saved).getByRole('button', { name: 'Ta tillbaka' }));
+    fireEvent.click(within(saved).getByRole('button', { name: 'Ta tillbaka' }));
+    expect(useStore.getState().profiles.seasonal).toMatchObject({ level: 30, tasks: { debut: 'done' } });
+    expect(useStore.getState().profiles.pvp.tasks).toEqual({});
+    localStorage.removeItem('tarkovfieldbook.archive');
+  });
+
+  it('reminds now and then to save a copy of the progress', async () => {
+    // The last reminder was four weeks ago.
+    localStorage.setItem('tarkovfieldbook.backupSnooze', String(Date.parse(`${TODAY}T12:00:00`) - 28 * 86_400_000));
+    act(() => useStore.getState().markTasks({ debut: 'done' }));
+    await open('#/');
+    const nudge = await screen.findByRole('region', { name: 'Spara en kopia av dina framsteg' });
+    fireEvent.click(within(nudge).getByRole('button', { name: 'Påminn senare' }));
+    expect(screen.queryByRole('region', { name: 'Spara en kopia av dina framsteg' })).toBeNull();
+    expect(Number(localStorage.getItem('tarkovfieldbook.backupSnooze'))).toBe(Date.now());
+    localStorage.removeItem('tarkovfieldbook.backupSnooze');
+  });
+
+  it('shows what is new from the top bar until it has been read', async () => {
+    localStorage.removeItem('tarkovfieldbook.news');
+    useNews.setState({ unseen: true });
+    await open('#/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Det här är nytt' }));
+    const card = screen.getByRole('dialog', { name: 'Det här är nytt' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Stäng' }));
+    expect(screen.queryByRole('dialog', { name: 'Det här är nytt' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Det här är nytt' })).toBeNull();
+    expect(localStorage.getItem('tarkovfieldbook.news')).toBe('redesign-2026-12');
+  });
+
+  it('moves between the settings tabs with the arrow keys', async () => {
+    await open('#/');
+    act(() => useUI.setState({ sheet: 'profile' }));
+    const tabs = await screen.findByRole('tablist', { name: 'Profil och inställningar' });
+    fireEvent.keyDown(within(tabs).getByRole('tab', { selected: true }), { key: 'ArrowRight' });
+    expect(useUI.getState().sheet).toBe('import');
+    expect(document.activeElement?.textContent).toBe('Hämta från spelet');
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'End' });
+    expect(useUI.getState().sheet).toBe('settings');
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe('settings-tab-settings');
   });
 });
 

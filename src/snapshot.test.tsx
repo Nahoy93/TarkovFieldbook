@@ -163,7 +163,7 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
     for (const page of PAGES) {
       window.location.hash = `#/${page}`;
       render(<App />);
-      if (page === 'quests') expect(within((await screen.findAllByRole('listbox'))[0]).getAllByRole('option').length).toBeGreaterThan(0);
+      if (page === 'quests') expect(within((await screen.findAllByRole('list', { name: /^Quests from / }))[0]).getAllByRole('link').length).toBeGreaterThan(0);
       else if (page === 'map') expect(await screen.findByRole('region', { name: /^Quests on / })).toBeTruthy();
       else if (page === 'hideout') expect((await screen.findAllByRole('link', { name: /Level \d+ of \d+/ })).length).toBe(snapshots[mode]!.hideout.length);
       else expect(await screen.findByRole('heading', { level: 2 })).toBeTruthy();

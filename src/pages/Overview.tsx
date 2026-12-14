@@ -6,6 +6,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
+import { BACKUP_DAYS, backupDue, downloadBackup, savedState, snoozeBackup } from '../app/backup.ts';
+import { useHideoutFilter } from '../app/filters.ts';
 import { Ico } from '../app/icons.tsx';
 import type { MapInfo } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
@@ -16,6 +18,12 @@ import { daysLeft, localDay } from '../domain/events.ts';
 import { num } from '../format.ts';
 import { useStore } from '../state/store.ts';
 import { ALL_EVENTS, useQuestFilters } from './Quests.tsx';
+
+/** A figure opens the quests it counts: all of them, with the done ones struck through. */
+function showQuests(only: { kappa?: boolean; lk?: boolean }) {
+  useQuestFilters.getState().set({ q: '', show: 'all', trader: null, mapId: '', event: null, kappa: false, lk: false, ...only });
+  go('quests');
+}
 
 export default function Overview() {
   const { t } = useTranslation();
@@ -53,6 +61,8 @@ export default function Overview() {
           {t('overview.fromGame')}
         </button>
       </div>
+
+      <BackupNudge />
 
       <div className="ov">
         <div className="col">
@@ -115,15 +125,18 @@ export default function Overview() {
             </header>
             <div className="bd">
               <div className="stats">
-                <Stat label={t('overview.questsDone')} done={m.counts.done} total={m.tasks.length} onClick={() => go('quests')} />
-                <Stat label="Kappa" done={m.kappa.done} total={m.kappa.total} color="var(--warn)" onClick={() => go('quests')} />
-                <Stat label="Lightkeeper" done={m.lightkeeper.done} total={m.lightkeeper.total} color="var(--info)" onClick={() => go('quests')} />
+                <Stat label={t('overview.questsDone')} done={m.counts.done} total={m.tasks.length} onClick={() => showQuests({})} />
+                <Stat label="Kappa" done={m.kappa.done} total={m.kappa.total} color="var(--warn)" onClick={() => showQuests({ kappa: true })} />
+                <Stat label="Lightkeeper" done={m.lightkeeper.done} total={m.lightkeeper.total} color="var(--info)" onClick={() => showQuests({ lk: true })} />
                 <Stat
                   label={t('overview.hideoutLevels')}
                   done={m.hideoutLevels.built}
                   total={m.hideoutLevels.total}
                   color="var(--ok)"
-                  onClick={() => go('hideout')}
+                  onClick={() => {
+                    useHideoutFilter.getState().set(ready.length ? 'ready' : null);
+                    go('hideout');
+                  }}
                 />
               </div>
             </div>
@@ -203,6 +216,44 @@ export default function Overview() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Now and then, a reminder to save the progress as a file (the browser can lose it). */
+function BackupNudge() {
+  const { t } = useTranslation();
+  const [due, setDue] = useState(() => backupDue(savedState()));
+  if (!due) return null;
+  return (
+    <section className="nudge" aria-label={t('backup.nudgeTitle')}>
+      <Ico n="download" />
+      <div className="grow">
+        <b>{t('backup.nudgeTitle')}</b>
+        <p>{t('backup.nudgeText', { days: BACKUP_DAYS })}</p>
+      </div>
+      <div className="btns">
+        <button
+          type="button"
+          className="btn pri sm"
+          onClick={() => {
+            downloadBackup();
+            setDue(false);
+          }}
+        >
+          {t('backup.save')}
+        </button>
+        <button
+          type="button"
+          className="btn ghost sm"
+          onClick={() => {
+            snoozeBackup();
+            setDue(false);
+          }}
+        >
+          {t('backup.later')}
+        </button>
+      </div>
+    </section>
   );
 }
 
