@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "TarkovFieldbook Morse",
+  "version": "1.0.0",
+  "description": "Morse code keys for TarkovFieldbook's chat that work in the game: Ctrl+Shift+1 dot, Ctrl+Shift+2 dash, Ctrl+Shift+3 send.",
+  "icons": { "128": "icon.png" },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://nahoy93.github.io/TarkovFieldbook/*"], "js": ["content.js"] }],
+  "host_permissions": ["https://nahoy93.github.io/TarkovFieldbook/*"],
+  "commands": {
+    "dot": { "suggested_key": { "default": "Ctrl+Shift+1" }, "description": "Punkt / dot", "global": true },
+    "dash": { "suggested_key": { "default": "Ctrl+Shift+2" }, "description": "Streck / dash", "global": true },
+    "send": { "suggested_key": { "default": "Ctrl+Shift+3" }, "description": "Skicka / send", "global": true }
+  }
+}

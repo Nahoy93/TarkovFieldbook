@@ -36,9 +36,24 @@ interface Chat {
   /** The rooms the app listens to, and how many of them are connected now. */
   rooms: number;
   online: number;
+  /** What the player is writing: in the chat's box, or keyed in Morse code with the chat closed. */
+  draft: string;
+  /** The dots and dashes of the letter being keyed (morseKey.ts). */
+  keying: string;
+  /** The browser add-on's version, once it says it is there (extension/). */
+  addon: string | null;
 }
 
-export const useChat = create<Chat>(() => ({ messages: [], rooms: 0, online: 0 }));
+export const useChat = create<Chat>(() => ({ messages: [], rooms: 0, online: 0, draft: '', keying: '', addon: null }));
+
+/** A key the player chose: the key's place on the keyboard (`KeyboardEvent.code`) and its name to show. */
+export interface BoundKey {
+  code: string;
+  label: string;
+}
+
+/** The speeds to key at, in words a minute. */
+export const SPEEDS = [8, 12, 16] as const;
 
 export interface ChatPrefs {
   /** Friends' new messages play here as Morse code (unless the sender turned that off). */
@@ -49,11 +64,22 @@ export interface ChatPrefs {
   morseOut: boolean;
   /** The newest message read in each room: the friends' messages after it are new. */
   seen: Record<string, number>;
+  /** The key to write in Morse code with (a short press is a dot, a long one a dash), and the one that sends. */
+  morseKey: BoundKey | null;
+  sendKey: BoundKey | null;
+  /** How fast the player keys, in words a minute: it sets how long a dash and the pauses are. */
+  wpm: number;
 }
 
 export const CHAT_KEY = 'tarkovfieldbook.chat';
 
-const defaults = (): ChatPrefs => ({ morseIn: true, morseRaid: true, morseOut: true, seen: {} });
+const defaults = (): ChatPrefs => ({ morseIn: true, morseRaid: true, morseOut: true, seen: {}, morseKey: null, sendKey: null, wpm: 12 });
+
+const boundKey = (value: unknown): BoundKey | null => {
+  if (typeof value !== 'object' || value === null) return null;
+  const { code, label } = value as Record<string, unknown>;
+  return typeof code === 'string' && /^\w{1,32}$/.test(code) && typeof label === 'string' && label.length > 0 && label.length <= 32 ? { code, label } : null;
+};
 
 /** Saved choices with only valid values. */
 export function sanitizeChatPrefs(value: unknown): ChatPrefs {
@@ -66,6 +92,9 @@ export function sanitizeChatPrefs(value: unknown): ChatPrefs {
     morseRaid: v.morseRaid !== false,
     morseOut: v.morseOut !== false,
     seen: Object.fromEntries(seen.filter((e): e is [string, number] => /^[\w-]{22}$/.test(e[0]) && Number.isInteger(e[1]) && e[1] > 0).slice(-50)),
+    morseKey: boundKey(v.morseKey),
+    sendKey: boundKey(v.sendKey),
+    wpm: SPEEDS.includes(v.wpm as (typeof SPEEDS)[number]) ? (v.wpm as number) : d.wpm,
   };
 }
 

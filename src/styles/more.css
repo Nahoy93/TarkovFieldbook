@@ -2968,6 +2968,33 @@ details.newdata[open] > summary {
 .tgl:disabled {
   opacity: 0.5;
 }
+/* Writing in Morse code: the keys chosen, and the add-on. */
+.chatset h4 {
+  margin: 6px 0 0;
+}
+.chatset .keyrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+}
+.chatset .keyrow .grow {
+  flex: 1;
+}
+.chatset > p {
+  margin: 0;
+}
+.chatwait code,
+.toast.keyer small code {
+  color: var(--ac);
+  font: 600 13px/1.4 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+}
+.toast.keyer small code {
+  display: inline;
+  margin-left: 6px;
+}
 /* The top bar's chat button: the new messages counted on it. */
 .chatbtn .bdg {
   position: absolute;

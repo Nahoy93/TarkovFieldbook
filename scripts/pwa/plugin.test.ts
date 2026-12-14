@@ -34,4 +34,20 @@ describe('the service worker made at build time', () => {
   it('is a script the browser can run', () => {
     expect(() => new Function(workerSource(template, ['assets/index-abc.js']))).not.toThrow();
   });
+
+  it("leaves the browser add-on's zip to the network, also when the browser asks for it as a page", () => {
+    const listeners: Record<string, (event: unknown) => void> = {};
+    const self = { registration: { scope: 'https://x.test/app/' }, addEventListener: (type: string, on: (event: unknown) => void) => (listeners[type] = on) };
+    const caches = { match: async () => new Response('saved'), open: async () => ({ put: async () => undefined }) };
+    new Function('self', 'caches', workerSource(template, ['assets/index-abc.js']))(self, caches);
+    const answered = (url: string, mode: string) => {
+      let answer = false;
+      listeners.fetch({ request: { method: 'GET', url, mode }, respondWith: () => (answer = true) });
+      return answer;
+    };
+    expect(answered('https://x.test/app/tarkovfieldbook-morse.zip', 'navigate')).toBe(false);
+    expect(answered('https://x.test/app/tarkovfieldbook-morse.zip', 'no-cors')).toBe(false);
+    // The app's own files are answered from the save.
+    expect(answered('https://x.test/app/assets/index-abc.js', 'cors')).toBe(true);
+  });
 });

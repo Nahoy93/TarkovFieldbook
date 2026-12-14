@@ -11,6 +11,7 @@ import { go, href, replace, useRoute, type Page } from './app/route.ts';
 import { resumeShots } from './app/shots.ts';
 import { useTimerAlerts } from './app/timers.ts';
 import { Lightbox, toast, Toasts, typing, useUI } from './app/ui.tsx';
+import { clearDraft, isChoosing, keyDown, keyUp, listenAddon, sendDraft } from './app/morseKey.ts';
 import { loadNewer, useUpdates } from './app/updates.ts';
 import { staleDays } from './data/freshness.ts';
 import { useFormat } from './format.ts';
@@ -190,6 +191,47 @@ function Shell() {
     return () => clearTimeout(id);
   }, []);
 
+  // The chat's Morse key and send key, where the player chose them (morseKey.ts), before the shortcuts:
+  // a key that writes is left to a text field being typed in, and with Ctrl, Alt or Cmd to the shortcuts.
+  useEffect(() => {
+    const said = (result: 'sent' | 'empty' | 'unsent') => {
+      if (result === 'unsent' && document.visibilityState === 'visible') toast({ title: t('chat.keyNoRoom'), icon: 'info' });
+    };
+    const which = (e: KeyboardEvent) => {
+      if (isChoosing()) return null;
+      const { morseKey, sendKey } = useChatPrefs.getState();
+      const bound = e.code === morseKey?.code ? 'morse' : e.code === sendKey?.code ? 'send' : null;
+      if (!bound || (typing(e) && e.key.length === 1)) return null;
+      if (!/^(Control|Shift|Alt|Meta)/.test(e.code) && (e.ctrlKey || e.altKey || e.metaKey)) return null;
+      return bound;
+    };
+    const down = (e: KeyboardEvent) => {
+      const bound = which(e);
+      if (!bound) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      if (bound === 'morse') keyDown(performance.now());
+      else void sendDraft().then(said);
+    };
+    // Up whatever else is down, or the tone would sound on (a key that is not down does nothing).
+    const up = (e: KeyboardEvent) => {
+      if (e.code === useChatPrefs.getState().morseKey?.code) keyUp(performance.now());
+    };
+    // A key held down as the app loses focus would never come up here.
+    const blur = () => keyUp(performance.now());
+    addEventListener('keydown', down, true);
+    addEventListener('keyup', up, true);
+    addEventListener('blur', blur);
+    const stopAddon = listenAddon(said);
+    return () => {
+      removeEventListener('keydown', down, true);
+      removeEventListener('keyup', up, true);
+      removeEventListener('blur', blur);
+      stopAddon();
+    };
+  }, [t]);
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -314,6 +356,7 @@ function Shell() {
       <Lightbox />
       <Toasts>
         <MorseBar />
+        <KeyerBar />
       </Toasts>
     </div>
   );
@@ -369,6 +412,40 @@ function MorseBar() {
       <button type="button" className="btn sm ghost" onClick={stop}>
         <Ico n="stop" className="sm" />
         {t('chat.stopMorse')}
+      </button>
+    </div>
+  );
+}
+
+/** What the player keys in Morse code with the chat closed: the draft and the letter being keyed, to send or clear. */
+function KeyerBar() {
+  const { t } = useTranslation();
+  const draft = useChat((c) => c.draft);
+  const keying = useChat((c) => c.keying);
+  const chat = useUI((s) => s.chat);
+  if (chat || !(draft || keying)) return null;
+  const send = () =>
+    void sendDraft().then((result) => {
+      if (result === 'unsent') toast({ title: t('chat.keyNoRoom'), icon: 'info' });
+    });
+  return (
+    <div className="toast morse keyer" role="status">
+      <span className="ti">
+        <Ico n="chat" className="sm" />
+      </span>
+      <div className="grow">
+        <b>{t('chat.keyed')}</b>
+        <small>
+          {draft}
+          {keying && <code>{keying}</code>}
+        </small>
+      </div>
+      <button type="button" className="btn sm" onClick={send}>
+        <Ico n="send" className="sm" />
+        {t('chat.send')}
+      </button>
+      <button type="button" className="btn sm ghost ic" onClick={clearDraft} aria-label={t('chat.clearDraft')} title={t('chat.clearDraft')}>
+        <Ico n="close" className="sm" />
       </button>
     </div>
   );

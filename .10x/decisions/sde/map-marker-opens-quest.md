@@ -14,3 +14,7 @@ The owner's ask of 14 Dec 2026: "Kan du ändra på kartan att när man klickar p
 - On a phone with the panel open, the place's card lies over the panel, as before: the opened quest shows once the card is closed.
 - Opening the quest dims the other quests' markers until the quest is closed in the list, as when it is opened there.
 - Tests: 413 in 59 files. New app test: from the "Ta med" tab, a quest's marker brings the quests tab back with the quest open beside its card; a wiki marker leaves it; with the panel folded away the marker leaves the list alone. It fails without `selectOnMap` and without the folded-panel check. In Chromium with the built app: a computer, a short window with a long list (the row comes to the top from below and from above), and a phone with the panel folded and open; no console errors.
+
+## Later changes
+
+- **A click on the free ground closes it** (the owner's ask of 14 Dec 2026: "när jag har valt en questmarkör så questen öppnas vill jag att den stängs igen om jag klickar på en fri yta på kartan så alla markeringar syns igen"): the map's click on its free ground (`onSelect(null)`) now also closes the open quest, with the place's card, so no markers are dimmed. It applies to a quest opened from the list too, and with the panel folded away. Dragging the map is no click (Leaflet), so it leaves the quest open; the card's own ✕ closes only the card. The app test fails without it; in Chromium, a computer (click, and a drag first) and a phone (tap) both closed it, with no console errors.

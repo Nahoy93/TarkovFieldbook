@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { FIXTURE_GAME_TASKS, fixtureGameIds, fixtureItemData, fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
 import App from './App.tsx';
 import { applyLiveEvent } from './app/live.ts';
+import { ADDON, resetKeyer } from './app/morseKey.ts';
 import { loadBundle } from './app/model.ts';
 import { useHideoutFilter } from './app/filters.ts';
 import { useNews } from './app/news.ts';
@@ -18,6 +19,7 @@ import legacyIds from './state/legacy-ids.json';
 import { emptyProfile, MODES } from './state/profile.ts';
 import { useStore } from './state/store.ts';
 import { setSyncServer } from './sync/api.ts';
+import { useChat, useChatPrefs } from './sync/chatState.ts';
 import { forFriends, type FriendPayload } from './sync/merge.ts';
 import { emptySync, useSync } from './sync/state.ts';
 import { fakeServer } from './sync/testing.ts';
@@ -645,7 +647,7 @@ describe('maps', () => {
     expect(screen.queryByRole('region', { name: 'ZB-1011' })).toBeNull();
   });
 
-  it('opens a quest in the list when its marker is chosen on the map, where the list shows', async () => {
+  it('opens a quest in the list when its marker is chosen on the map, where the list shows, and closes it from the free ground', async () => {
     act(() => {
       useStore.getState().setLevel(2);
       useStore.getState().markTasks({ debut: 'done' });
@@ -665,13 +667,23 @@ describe('maps', () => {
     expect(within(panel).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Tanker Truck' })).toBeTruthy();
 
-    // A marker of the wiki leaves the list as it is.
+    // A marker of the wiki leaves the list as it is, and closing its card leaves the quest open.
+    const dimmed = () => document.querySelectorAll('.leaflet-marker-icon.dim').length;
     fireEvent.click(document.querySelector('.leaflet-marker-icon[title="ZB-1011"]') as HTMLElement);
     expect(checking().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(within(screen.getByRole('region', { name: 'ZB-1011' })).getByRole('button', { name: 'Stäng' }));
+    expect(checking().getAttribute('aria-expanded')).toBe('true');
+    expect(dimmed()).toBeGreaterThan(0);
+
+    // A click on the map's free ground closes the quest and the card: every marker shows again.
+    fireEvent.click(marker());
+    expect(screen.getByRole('region', { name: 'Tanker Truck' })).toBeTruthy();
+    fireEvent.click(document.querySelector('.leaflet-container') as HTMLElement);
+    expect(checking().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('region', { name: 'Tanker Truck' })).toBeNull();
+    expect(dimmed()).toBe(0);
 
     // With the panel folded away, the marker shows its card and leaves the list alone.
-    fireEvent.click(checking());
-    expect(checking().getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(within(panel).getByRole('button', { name: 'Fäll ihop panelen' }));
     fireEvent.click(marker());
     expect(screen.getByRole('region', { name: 'Tanker Truck' })).toBeTruthy();
@@ -1643,6 +1655,124 @@ describe('sharing with friends', () => {
         useSync.setState(emptySync(), true);
         useUI.setState({ link: null, chat: false, sheet: false });
       });
+    }
+  });
+
+  it('writes in Morse code with keys the player chooses, with the chat closed too, and with the browser add-on', async () => {
+    const SYNC = 'https://sync.test';
+    const server = fakeServer(SYNC);
+    const data = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).startsWith(SYNC) ? server.fetch(url, init) : data(url, init))));
+    vi.stubGlobal('WebSocket', server.WebSocket);
+    setSyncServer(SYNC);
+    let now = 10_000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    /** A key pressed at `at` for `ms`, where the player is (a text field, or the app). */
+    const press = (code: string, at: number, ms = 0, where: Element | Window = window) => {
+      now = at;
+      fireEvent.keyDown(where, { code, key: code });
+      now = at + ms;
+      fireEvent.keyUp(where, { code, key: code });
+    };
+    const keyer = () => document.querySelector<HTMLElement>('.toast.keyer');
+    try {
+      await open('#/');
+      fireEvent.click(await screen.findByRole('button', { name: 'Chatt' }));
+      const chat = within(await screen.findByRole('dialog', { name: 'Chatt' }));
+      const morseKey = within(chat.getByRole('group', { name: 'Morsetangent' }));
+      const sendKey = within(chat.getByRole('group', { name: 'Skicka-tangent' }));
+
+      // A key is chosen by pressing it; Escape leaves it as it was (and the chat open), and one key is not both.
+      fireEvent.click(morseKey.getByRole('button', { name: 'Välj tangent' }));
+      expect(morseKey.getByRole('status').textContent).toBe('Tryck på en tangent…');
+      press('F8', 0, 0, document.activeElement!);
+      expect(morseKey.getByText('F8').tagName).toBe('KBD');
+      fireEvent.click(sendKey.getByRole('button', { name: 'Välj tangent' }));
+      fireEvent.keyDown(document.activeElement!, { code: 'Escape', key: 'Escape' });
+      expect(sendKey.getByRole('button', { name: 'Välj tangent' }).getAttribute('aria-pressed')).toBe('false');
+      expect(screen.getByRole('dialog', { name: 'Chatt' })).toBeTruthy();
+      fireEvent.click(sendKey.getByRole('button', { name: 'Välj tangent' }));
+      press('F8', 0);
+      expect(await within(toasts()).findByText('Den tangenten används redan till det andra valet.')).toBeTruthy();
+      press('F9', 0);
+      expect(sendKey.getByText('F9').tagName).toBe('KBD');
+      expect(sendKey.getByRole('button', { name: 'Byt' })).toBeTruthy();
+      // Slow: a dot is 150 ms. Kept with the keys.
+      fireEvent.click(within(chat.getByRole('group', { name: 'Tempo' })).getByRole('button', { name: 'Långsamt' }));
+      expect(JSON.parse(localStorage.getItem('tarkovfieldbook.chat')!).state).toMatchObject({
+        morseKey: { code: 'F8', label: 'F8' },
+        sendKey: { code: 'F9', label: 'F9' },
+        wpm: 8,
+      });
+
+      // With the chat closed, what is keyed shows above the app: a press of 250 ms is a dot at this speed.
+      fireEvent.click(chat.getByRole('button', { name: 'Stäng' }));
+      press('F8', 20_000, 250);
+      expect(keyer()?.querySelector('code')?.textContent).toBe('.');
+      // Sent with the send key, which ends the letter; it stays, with a word, while the player shares with no one.
+      press('F9', 21_000);
+      expect(await within(toasts()).findByText('Dela med en vän först, så kan du skicka.')).toBeTruthy();
+      expect(keyer()?.textContent).toContain('E');
+      act(() => useUI.setState({ sheet: 'sync' }));
+      const panel = await screen.findByRole('tabpanel');
+      fireEvent.change(within(panel).getByRole('textbox', { name: 'Vem delar du med?' }), { target: { value: 'Erik' } });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Skapa länk' }));
+      await waitFor(() => expect(useSync.getState().room).not.toBeNull());
+      act(() => useUI.setState({ sheet: false }));
+      // A long press is a dash, and the long pause before it a space.
+      press('F8', 30_000, 500);
+      expect(keyer()?.querySelector('code')?.textContent).toBe('-');
+      press('F9', 31_000);
+      await waitFor(() => expect(keyer()).toBeNull());
+      act(() => useUI.getState().set({ chat: true }));
+      // Shown as the player's once the server has it.
+      await waitFor(() => expect(screen.getByText('E T').closest('li')?.className).toBe('cmsg me'));
+
+      // In the chat's box, a key that types nothing keys there too, and a key that types writes.
+      const box = screen.getByRole('textbox', { name: 'Meddelande' });
+      press('F8', 40_000, 100, box);
+      expect(screen.getByRole('dialog', { name: 'Chatt' }).querySelector('.chatwait code')?.textContent).toBe('.');
+      // The chat shows it, not the bar above the app.
+      expect(keyer()).toBeNull();
+      await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe('E'));
+      const dialog = within(screen.getByRole('dialog', { name: 'Chatt' }));
+      fireEvent.click(within(dialog.getByRole('group', { name: 'Morsetangent' })).getByRole('button', { name: 'Byt' }));
+      fireEvent.keyDown(document.activeElement!, { code: 'KeyM', key: 'm' });
+      expect(within(dialog.getByRole('group', { name: 'Morsetangent' })).getByText('M').tagName).toBe('KBD');
+      expect(fireEvent.keyDown(box, { code: 'KeyM', key: 'm' })).toBe(true);
+      expect(fireEvent.keyDown(window, { code: 'KeyM', key: 'm', ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(window, { code: 'KeyM', key: 'm' })).toBe(false);
+      fireEvent.keyUp(window, { code: 'KeyM', key: 'm', ctrlKey: true });
+      expect(useChat.getState().keying).toBe('.');
+
+      // The add-on says it is there, and its keys write with the chat closed too, to send or clear.
+      expect(dialog.getByText('Tillägget är inte installerat i den här webbläsaren.')).toBeTruthy();
+      const download = dialog.getByRole('link', { name: 'Ladda ner tillägget' });
+      expect([download.getAttribute('href'), download.hasAttribute('download')]).toEqual(['/tarkovfieldbook-morse.zip', true]);
+      const addon = (type: string, extra = {}) =>
+        act(() => void window.dispatchEvent(new MessageEvent('message', { data: { source: ADDON, type, ...extra }, origin: location.origin, source: window })));
+      addon('hello', { version: '1.0.0' });
+      expect(dialog.getByText('Tillägget är installerat (version 1.0.0).')).toBeTruthy();
+      fireEvent.click(dialog.getByRole('button', { name: 'Stäng' }));
+      now = 60_000;
+      addon('dash');
+      expect(keyer()?.textContent).toContain('E');
+      expect(keyer()?.querySelector('code')?.textContent).toBe('-');
+      fireEvent.click(within(keyer()!).getByRole('button', { name: 'Rensa texten' }));
+      expect(keyer()).toBeNull();
+      expect(useChat.getState()).toMatchObject({ draft: '', keying: '' });
+    } finally {
+      clock.mockRestore();
+      setSyncServer('');
+      vi.stubGlobal('fetch', data);
+      vi.stubGlobal('WebSocket', socket);
+      act(() => {
+        useSync.setState(emptySync(), true);
+        useUI.setState({ link: null, chat: false, sheet: false });
+        useChatPrefs.setState({ morseKey: null, sendKey: null, wpm: 12 });
+        useChat.setState({ draft: '', keying: '', addon: null });
+      });
+      resetKeyer();
     }
   });
 });
