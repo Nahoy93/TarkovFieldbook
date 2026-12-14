@@ -1509,6 +1509,49 @@ describe('sharing with friends', () => {
     }
   });
 
+  it('shows the chat wherever the site has a sync server, and says what it takes to chat', async () => {
+    const SYNC = 'https://sync.test';
+    const server = fakeServer(SYNC);
+    const data = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).startsWith(SYNC) ? server.fetch(url, init) : data(url, init))));
+    vi.stubGlobal('WebSocket', server.WebSocket);
+    setSyncServer(SYNC);
+    try {
+      // No one to chat with yet: the button is there all the same, and the chat says how.
+      await open('#/');
+      fireEvent.click(await screen.findByRole('button', { name: 'Chatt' }));
+      const chat = await screen.findByRole('dialog', { name: 'Chatt' });
+      expect(within(chat).getByText('Ingen att chatta med än.')).toBeTruthy();
+      expect(within(chat).getByText(/^Chatten är för vänner som delar med varandra\./)).toBeTruthy();
+      expect(within(chat).queryByRole('textbox', { name: 'Meddelande' })).toBeNull();
+
+      // It leads to sharing, where Anna's link is pasted: her app has no chat yet, so she is named.
+      const anna = await server.share('Anna', { level: 3 });
+      fireEvent.click(within(chat).getByRole('button', { name: 'Dela med en vän' }));
+      const panel = await screen.findByRole('tabpanel');
+      const field = within(panel).getByRole('textbox', { name: 'Klistra in en länk' });
+      fireEvent.change(field, { target: { value: `https://nahoy93.github.io/TarkovFieldbook/#/friend/${anna.id}.${anna.key}` } });
+      fireEvent.click(within(field.closest('form') as HTMLElement).getByRole('button', { name: 'Lägg till' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Lägg till en vän' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }));
+      fireEvent.click(await within(dialog).findByRole('button', { name: 'Inte nu' }));
+      await waitFor(() => expect(useSync.getState().friends[0]?.data).toBeTruthy());
+      act(() => useUI.getState().set({ chat: true }));
+      const again = await screen.findByRole('dialog', { name: 'Chatt' });
+      expect(within(again).getByText('Anna behöver den senaste versionen av appen för att chatta.')).toBeTruthy();
+      expect(within(again).getByText('Ingen att chatta med än.')).toBeTruthy();
+      expect(within(again).getByText(/^Chatten är för vänner som delar med varandra\./)).toBeTruthy();
+    } finally {
+      setSyncServer('');
+      vi.stubGlobal('fetch', data);
+      vi.stubGlobal('WebSocket', socket);
+      act(() => {
+        useSync.setState(emptySync(), true);
+        useUI.setState({ link: null, chat: false, sheet: false });
+      });
+    }
+  });
+
   it('chats with friends: reads theirs, says to share first, then sends once the player shares', async () => {
     const SYNC = 'https://sync.test';
     const server = fakeServer(SYNC);

@@ -2916,8 +2916,21 @@ details.newdata[open] > summary {
   display: grid;
   gap: 10px;
 }
-.chatfoot > .chatnote {
+.chatfoot > .chatnote,
+.chatwait {
   margin: 0;
+}
+/* A long note puts its button on a line of its own where the panel is narrow, as on a phone. */
+.chatfoot > .chatnote {
+  flex-wrap: wrap;
+}
+.chatfoot > .chatnote > .grow {
+  flex: 1 1 0;
+  min-width: 60%;
+}
+.chatfoot > .chatnote > .btn {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 .chatin {
   display: flex;

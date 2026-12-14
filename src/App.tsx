@@ -24,7 +24,6 @@ import Quests from './pages/Quests.tsx';
 import { useStore } from './state/store.ts';
 import { syncServer } from './sync/api.ts';
 import { unread, useChat, useChatPrefs, useMorse } from './sync/chatState.ts';
-import { useSync } from './sync/state.ts';
 
 // Loaded when first needed: the story, and the panels that open on request. The intro starts
 // loading at once for a first visit, alongside the game data.
@@ -320,14 +319,16 @@ function Shell() {
   );
 }
 
-/** The chat, where there is someone to chat with, with the friends' new messages counted on it. */
+/**
+ * The chat, wherever the site has a sync server, with the friends' new messages counted on it. With
+ * no one to chat with yet, the chat says what it takes.
+ */
 function ChatButton() {
   const { t } = useTranslation();
-  const on = useSync((s) => !!s.room || s.friends.some((f) => !!f.data?.room && !f.gone));
   const open = useUI((s) => s.chat);
   const messages = useChat((c) => c.messages);
   const seen = useChatPrefs((p) => p.seen);
-  if (!on || !syncServer()) return null;
+  if (!syncServer()) return null;
   const count = unread(messages, seen);
   return (
     <button
