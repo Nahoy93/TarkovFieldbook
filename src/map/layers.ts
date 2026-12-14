@@ -3,6 +3,7 @@ import type { MarkerKind, QuestPin } from '../data/types.ts';
 /** The map's layers: the active quests' pins, and the wiki's markers grouped by what they show. */
 export type LayerId =
   | 'quests'
+  | 'friends'
   | 'pmc'
   | 'scav'
   | 'shared'
@@ -35,6 +36,7 @@ export interface Layer {
 
 export const LAYERS: Layer[] = [
   { id: 'quests', kinds: [], glyph: 'quest', color: 'var(--c-quest)', on: true },
+  { id: 'friends', kinds: [], glyph: 'quest', color: 'var(--fr0)', on: true },
   { id: 'pmc', kinds: ['exit'], glyph: 'exit', color: 'var(--c-pmc)', on: true },
   { id: 'scav', kinds: ['scavExit'], glyph: 'exit', color: 'var(--c-scav)', on: true },
   { id: 'shared', kinds: ['sharedExit'], glyph: 'exit', color: 'var(--c-shared)', on: true },

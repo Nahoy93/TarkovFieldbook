@@ -1,0 +1,21 @@
+// The sync server's settings for Cloudflare (see sync/README.md). Deployed by .github/workflows/sync.yml.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tarkovfieldbook-sync",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // One Durable Object per shared profile, kept in SQLite (the kind the free plan has). Declared in
+  // "exports", which Cloudflare asks new Workers to use instead of the older "migrations" list.
+  "durable_objects": {
+    "bindings": [{ "name": "PROFILES", "class_name": "Profile" }]
+  },
+  "exports": {
+    "Profile": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "vars": {
+    // The sites whose pages may call the server.
+    "ORIGINS": "https://nahoy93.github.io"
+  },
+  "observability": { "enabled": false }
+}

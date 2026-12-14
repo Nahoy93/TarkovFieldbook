@@ -6,6 +6,7 @@ import type { HideoutStation, ItemRef, Trader } from '../data/types.ts';
 import { isTextItem } from '../domain/items.ts';
 import type { TaskStatus } from '../domain/quests.ts';
 import { Ico, type IconName } from './icons.tsx';
+import type { SyncLink } from './route.ts';
 
 /* ---------- Passing UI state: overlays and toasts ---------- */
 
@@ -19,7 +20,7 @@ export interface Toast {
 }
 
 /** The tabs of the settings panel. */
-export type SheetTab = 'profile' | 'import' | 'settings';
+export type SheetTab = 'profile' | 'import' | 'sync' | 'settings';
 
 interface UI {
   palette: boolean;
@@ -33,6 +34,8 @@ interface UI {
   focus: string | null;
   /** What was typed while the search was still loading: the search starts with it. */
   seed: string;
+  /** A sync or friend link to confirm (opened, or pasted in the settings). */
+  link: SyncLink | null;
   toasts: Toast[];
   set: (patch: Partial<Omit<UI, 'set' | 'toast' | 'dismiss'>>) => void;
   toast: (t: Omit<Toast, 'id'>) => void;
@@ -49,6 +52,7 @@ export const useUI = create<UI>((set) => ({
   raid: false,
   focus: null,
   seed: '',
+  link: null,
   toasts: [],
   set: (patch) => set(patch),
   toast: (t) => {
@@ -342,7 +346,7 @@ export function Sheet({ title, onClose, children, head }: { title: string; onClo
   });
   useEffect(() => {
     ref.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && !useUI.getState().lightbox && close.current();
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && !useUI.getState().lightbox && !useUI.getState().link && close.current();
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);

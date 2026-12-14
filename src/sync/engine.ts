@@ -1,0 +1,380 @@
+/**
+ * Keeps the progress in step with the sync server. A change on this device is sent a moment after it
+ * is made; the other devices' changes are read every minute and when the app shows; what friends see
+ * is written to each share when it changes; the friends' shares are read every few minutes. Nothing
+ * is sent before the player turns sync on or shares with a friend, and nothing when the site has no
+ * sync server.
+ */
+import type { GameMode } from '../data/types.ts';
+import i18n from '../i18n/index.ts';
+import { MODES, type Profile } from '../state/profile.ts';
+import { useStore } from '../state/store.ts';
+import { deleteRecord, OfflineError, readRecord, syncServer, writeRecord, type ServerError } from './api.ts';
+import { newKey, randomText, seal, unseal } from './crypto.ts';
+import { FRIEND_COLORS, forFriends, MAX_NAME, mergePayload, readDevicePayload, readFriendPayload, type DevicePayload, type FriendLink, type Share } from './merge.ts';
+import { useSync, type Friend, type SyncStatus } from './state.ts';
+
+/** How long after a change it is sent, and how often the other devices and the friends are read. */
+export const PUSH_DELAY = 2000;
+export const PULL_EVERY = 60_000;
+export const FRIENDS_EVERY = 180_000;
+
+/** The changes made on this device, counted, so a change made while sending stays to send. */
+let edits = 0;
+/** Progress being put in from the server: not a change of this device. */
+let applying = false;
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let running: Promise<void> | null = null;
+let again = false;
+
+const setStatus = (status: SyncStatus) => useSync.setState({ status });
+
+/** Everything this device's own record holds. */
+export function devicePayload(): DevicePayload {
+  const s = useSync.getState();
+  return {
+    v: 1,
+    name: s.name,
+    updatedAt: new Date().toISOString(),
+    profiles: useStore.getState().profiles,
+    shares: s.shares,
+    friends: s.friends.map(({ id, key, name, added, color, hidden }) => ({ id, key, name, added, color, ...(hidden && { hidden }) })),
+    removed: s.removed,
+  };
+}
+
+/** Changes the progress without it counting as a change on this device (it came from the server). */
+export function quietly(fn: () => void) {
+  applying = true;
+  try {
+    fn();
+  } finally {
+    applying = false;
+  }
+}
+
+/** Takes the server's payload as this device's: the progress, the name, the shares and the friends. */
+function adopt(p: DevicePayload) {
+  const mine = useStore.getState().profiles;
+  // The game account the log named stays on the device that read it.
+  const profiles = Object.fromEntries(
+    MODES.map((m) => [m, { ...p.profiles[m], ...(!p.profiles[m].accountId && mine[m].accountId && { accountId: mine[m].accountId }) }]),
+  ) as Record<GameMode, Profile>;
+  quietly(() => useStore.setState({ profiles }));
+  const s = useSync.getState();
+  const known = new Map(s.friends.map((f) => [f.id, f]));
+  // A share another device stopped: deleted here too, in case this device wrote it again meanwhile.
+  for (const share of s.shares) if (p.removed[share.id]) void deleteRecord(share.id, share.token).catch(() => undefined);
+  useSync.setState({
+    name: p.name,
+    shares: p.shares,
+    friends: p.friends.map((f) => ({ ...known.get(f.id), ...f })),
+    removed: p.removed,
+  });
+}
+
+/** Something on this device changed: it is sent in a moment. */
+export function changed() {
+  edits += 1;
+  useSync.setState({ dirty: true });
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    void syncNow();
+  }, PUSH_DELAY);
+}
+
+function failed(error: unknown) {
+  setStatus(error instanceof OfflineError ? 'offline' : 'error');
+  if (!(error instanceof OfflineError)) console.error('sync:', error);
+}
+
+/** A short fingerprint of a text (FNV-1a), to see whether a share's view changed. */
+function fingerprint(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36) + text.length.toString(36);
+}
+
+/** Writes what friends see to each share whose view changed since it was last written. */
+async function pushShares() {
+  const s = useSync.getState();
+  if (!s.shares.length) return;
+  const profiles = useStore.getState().profiles;
+  const view = { name: s.name, profiles: Object.fromEntries(MODES.map((m) => [m, forFriends(profiles[m])])) };
+  const print = fingerprint(JSON.stringify(view));
+  for (const share of s.shares) {
+    if (useSync.getState().sent[share.id] === print) continue;
+    const data = await seal(share.key, { v: 1, updatedAt: new Date().toISOString(), ...view });
+    await writeRecord(share.id, share.token, data, null);
+    useSync.setState((x) => ({ sent: { ...x.sent, [share.id]: print } }));
+  }
+}
+
+/** Sends this device's record; on a newer one at the server, merges the two and sends again. */
+async function push() {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const me = useSync.getState().me;
+    if (!me) return;
+    const counted = edits;
+    const result = await writeRecord(me.id, me.token, await seal(me.key, devicePayload()), me.version);
+    if (result.ok) {
+      useSync.setState({ me: { ...me, version: result.version, syncedAt: result.updatedAt }, dirty: edits !== counted });
+      return;
+    }
+    if (!result.current) {
+      setStatus('gone');
+      return;
+    }
+    const theirs = readDevicePayload(await unseal(me.key, result.current.data));
+    if (!theirs) throw new Error('unreadable record');
+    adopt(mergePayload(devicePayload(), theirs));
+    useSync.setState({ me: { ...me, version: result.current.version } });
+  }
+}
+
+/** One round: read the own record, take or merge what is new there, send what is new here, then the shares. */
+async function round() {
+  const me = useSync.getState().me;
+  if (me) {
+    // A new record (version 0) is not on the server yet: nothing to read.
+    const record = me.version > 0 ? await readRecord(me.id) : null;
+    if (!record && me.version > 0) {
+      setStatus('gone');
+      return;
+    }
+    if (record && record.version !== me.version) {
+      const theirs = readDevicePayload(await unseal(me.key, record.data));
+      if (!theirs) throw new Error('unreadable record');
+      adopt(useSync.getState().dirty ? mergePayload(devicePayload(), theirs) : theirs);
+      useSync.setState((x) => ({ me: x.me && { ...x.me, version: record.version, syncedAt: record.updatedAt } }));
+    }
+    if (useSync.getState().dirty) await push();
+    if (useSync.getState().status === 'gone') return;
+  } else if (useSync.getState().dirty) useSync.setState({ dirty: false });
+  await pushShares();
+  setStatus(useSync.getState().me || useSync.getState().shares.length ? 'ok' : 'off');
+}
+
+/** Syncs now, one round at a time; a call during a round runs one more after it. */
+export function syncNow(): Promise<void> {
+  if (!syncServer()) return Promise.resolve();
+  const s = useSync.getState();
+  if (s.status === 'gone' || (!s.me && !s.shares.length)) return Promise.resolve();
+  if (running) {
+    again = true;
+    return running;
+  }
+  setStatus('busy');
+  running = (async () => {
+    try {
+      do {
+        again = false;
+        await round();
+      } while (again);
+    } catch (error) {
+      failed(error);
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+/** Reads the friends' shares (each at most every FRIENDS_EVERY, unless `all`). */
+export async function refreshFriends(all = false): Promise<void> {
+  if (!syncServer()) return;
+  const now = Date.now();
+  for (const friend of useSync.getState().friends) {
+    if (!all && friend.fetchedAt && now - Date.parse(friend.fetchedAt) < FRIENDS_EVERY - 5000) continue;
+    try {
+      const record = await readRecord(friend.id);
+      const data = record ? readFriendPayload(await unseal(friend.key, record.data)) : null;
+      const fetchedAt = new Date().toISOString();
+      useSync.setState((x) => ({
+        friends: x.friends.map((f) =>
+          f.id !== friend.id ? f : record ? { ...f, ...(data && { data, name: data.name || f.name }), fetchedAt, gone: undefined } : { ...f, fetchedAt, gone: true },
+        ),
+      }));
+    } catch {
+      // No network, or a damaged share: what it said last stays.
+    }
+  }
+}
+
+let watching = false;
+let started = false;
+
+/** Counts every change of the progress on this device as one to send. */
+export function watchProgress() {
+  if (watching) return;
+  watching = true;
+  useStore.subscribe((s, before) => {
+    if (s.profiles !== before.profiles && !applying) changed();
+  });
+}
+
+/** Starts syncing for the app's life: called once at the start. */
+export function startSync() {
+  if (started || !syncServer()) return;
+  started = true;
+  watchProgress();
+  const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  setInterval(() => visible() && void syncNow(), PULL_EVERY);
+  setInterval(() => visible() && void refreshFriends(), FRIENDS_EVERY);
+  document.addEventListener('visibilitychange', () => {
+    if (!visible()) return;
+    void syncNow();
+    void refreshFriends();
+  });
+  addEventListener('online', () => void syncNow());
+  void syncNow();
+  void refreshFriends(true);
+}
+
+/* ---------- What the player does ---------- */
+
+/** Turns sync on for this device: a new own record with all its progress. */
+export function turnOn() {
+  useSync.setState({ me: { id: randomText(), token: randomText(24), key: newKey(), version: 0 }, status: 'ok' });
+  changed();
+}
+
+/** This device stops syncing; the others go on, and go on writing the shares (this device no longer does). */
+export function leave() {
+  useSync.setState({ me: null, shares: [], sent: {}, status: 'off', dirty: false });
+}
+
+/** Deletes the own record and every share from the server: all devices stop, and no friend sees anything. */
+export async function deleteAll(): Promise<void> {
+  const s = useSync.getState();
+  if (s.me) await deleteRecord(s.me.id, s.me.token);
+  for (const share of s.shares) await deleteRecord(share.id, share.token);
+  const at = new Date().toISOString();
+  useSync.setState((x) => ({ me: null, shares: [], sent: {}, removed: { ...x.removed, ...Object.fromEntries(s.shares.map((sh) => [sh.id, at])) }, status: 'off', dirty: false }));
+}
+
+/**
+ * After the own record went missing (deleted, or unused for too long): sends this device's progress as
+ * a new start, with the same link. The shares stay stopped; friends get new links if the player wants.
+ */
+export function restart() {
+  const at = new Date().toISOString();
+  useSync.setState((x) => ({
+    me: x.me && { ...x.me, version: 0 },
+    shares: [],
+    sent: {},
+    removed: { ...x.removed, ...Object.fromEntries(x.shares.map((sh) => [sh.id, at])) },
+    status: 'ok',
+  }));
+  changed();
+}
+
+export type JoinResult = 'ok' | 'missing' | 'offline' | 'error';
+
+/**
+ * Joins this device to the record a pairing link names. `merge` keeps this device's progress too;
+ * otherwise the record's progress replaces it.
+ */
+export async function join(link: { id: string; token: string; key: string }, merge: boolean): Promise<JoinResult> {
+  try {
+    const record = await readRecord(link.id);
+    if (!record) return 'missing';
+    const theirs = readDevicePayload(await unseal(link.key, record.data));
+    if (!theirs) return 'error';
+    adopt(merge ? mergePayload(devicePayload(), theirs) : theirs);
+    useSync.setState({ me: { ...link, version: record.version, syncedAt: record.updatedAt }, status: 'ok' });
+    if (merge) changed();
+    else useSync.setState({ dirty: false });
+    return 'ok';
+  } catch (error) {
+    return error instanceof OfflineError ? 'offline' : 'error';
+  }
+}
+
+/** The name friends see. */
+export function setName(name: string) {
+  useSync.setState({ name: name.slice(0, MAX_NAME) });
+  changed();
+}
+
+/** A new link for one friend. */
+export function addShare(label: string): Share {
+  const share: Share = { id: randomText(), token: randomText(24), key: newKey(), label: label.trim().slice(0, MAX_NAME), created: new Date().toISOString() };
+  useSync.setState((x) => ({ shares: [...x.shares, share] }));
+  changed();
+  return share;
+}
+
+/** Stops sharing with one friend: their link no longer works. */
+export async function removeShare(id: string): Promise<void> {
+  const share = useSync.getState().shares.find((s) => s.id === id);
+  useSync.setState((x) => {
+    const { [id]: _sent, ...sent } = x.sent;
+    return { shares: x.shares.filter((s) => s.id !== id), removed: { ...x.removed, [id]: new Date().toISOString() }, sent };
+  });
+  changed();
+  if (share) await deleteRecord(share.id, share.token).catch(() => undefined);
+}
+
+export type AddFriendResult = { ok: true; friend: Friend } | { ok: false; why: 'missing' | 'offline' | 'error' | 'self' | 'known' };
+
+/** Adds a friend from their link, with what their share says now. */
+export async function addFriend(link: { id: string; key: string }): Promise<AddFriendResult> {
+  const s = useSync.getState();
+  if (s.shares.some((x) => x.id === link.id)) return { ok: false, why: 'self' };
+  if (s.friends.some((x) => x.id === link.id)) return { ok: false, why: 'known' };
+  try {
+    const record = await readRecord(link.id);
+    if (!record) return { ok: false, why: 'missing' };
+    const data = readFriendPayload(await unseal(link.key, record.data));
+    if (!data) return { ok: false, why: 'error' };
+    const used = new Set(s.friends.map((f) => f.color));
+    const color = [...Array(FRIEND_COLORS).keys()].find((c) => !used.has(c)) ?? s.friends.length % FRIEND_COLORS;
+    const friend: Friend = {
+      id: link.id,
+      key: link.key,
+      name: data.name || i18n.t('sync.friendNoName'),
+      added: new Date().toISOString(),
+      color,
+      data,
+      fetchedAt: new Date().toISOString(),
+    };
+    useSync.setState((x) => ({ friends: [...x.friends, friend] }));
+    changed();
+    return { ok: true, friend };
+  } catch (error) {
+    return { ok: false, why: error instanceof OfflineError ? 'offline' : 'error' };
+  }
+}
+
+export function removeFriend(id: string) {
+  useSync.setState((x) => ({ friends: x.friends.filter((f) => f.id !== id), removed: { ...x.removed, [id]: new Date().toISOString() } }));
+  changed();
+}
+
+/** Brings a removed friend back (the undo of removeFriend): added again now, so the removal no longer counts. */
+export function restoreFriend(friend: Friend) {
+  useSync.setState((x) => ({
+    friends: x.friends.some((f) => f.id === friend.id) ? x.friends : [...x.friends, { ...friend, added: new Date().toISOString() }],
+  }));
+  changed();
+}
+
+/** Shows a friend on the map, or not. */
+export function toggleFriend(id: string) {
+  useSync.setState((x) => ({ friends: x.friends.map((f) => (f.id === id ? { ...f, hidden: f.hidden ? undefined : true } : f)) }));
+  changed();
+}
+
+/** For the tests: the engine as if the app had just started. */
+export function resetEngine() {
+  edits = 0;
+  applying = false;
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = null;
+  running = null;
+  again = false;
+}
+
+export type { FriendLink, ServerError };

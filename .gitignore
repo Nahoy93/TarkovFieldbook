@@ -26,5 +26,8 @@ dist-ssr
 # Game data snapshots, built by scripts/fetch-data.ts
 public/data/
 
+# The sync server's local state (wrangler dev)
+.wrangler/
+
 # Python bytecode of scripts/guide-places
 __pycache__/

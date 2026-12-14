@@ -20,6 +20,7 @@ import MapPage from './pages/MapPage.tsx';
 import Overview from './pages/Overview.tsx';
 import Quests from './pages/Quests.tsx';
 import { useStore } from './state/store.ts';
+import { syncServer } from './sync/api.ts';
 
 // Loaded when first needed: the story, and the panels that open on request. The intro starts
 // loading at once for a first visit, alongside the game data.
@@ -30,6 +31,7 @@ const Onboarding = lazy(loadOnboarding);
 const loadPalette = () => import('./overlays/Palette.tsx');
 const Palette = lazy(loadPalette);
 const SettingsSheet = lazy(() => import('./overlays/SettingsSheet.tsx'));
+const LinkDialog = lazy(() => import('./overlays/LinkDialog.tsx'));
 const Story = lazy(() => import('./pages/Story.tsx'));
 const Goals = lazy(() => import('./pages/Goals.tsx'));
 
@@ -146,6 +148,20 @@ function Shell() {
     replace('overview');
   }, [route.settings]);
 
+  // Sharing and sync, where the site has a sync server: the engine loads and keeps the progress in step.
+  useEffect(() => {
+    if (syncServer()) void import('./sync/engine.ts').then((engine) => engine.startSync(), () => undefined);
+  }, []);
+
+  // A sync or friend link is asked about in a dialog; the address loses it at once, as it holds a key.
+  useEffect(() => {
+    if (route.link === undefined) return;
+    if (!route.link) toast({ title: t('link.broken'), icon: 'alert' });
+    else if (!syncServer()) toast({ title: t('link.noServer'), icon: 'alert' });
+    else useUI.getState().set({ link: route.link, sheet: false, palette: false });
+    replace('overview');
+  }, [route.link, t]);
+
   useEffect(() => {
     const load = () => void loadPalette().catch(() => undefined);
     if (typeof requestIdleCallback === 'function') {
@@ -175,7 +191,7 @@ function Shell() {
       }
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       const s = useUI.getState();
-      if (s.palette || s.sheet || s.lightbox) return;
+      if (s.palette || s.sheet || s.lightbox || s.link) return;
       if (e.key === '/') {
         e.preventDefault();
         s.set({ palette: true });
@@ -258,11 +274,12 @@ function Shell() {
         ))}
       </nav>
 
-      <ErrorBoundary compact resetKey={`${ui.palette}/${ui.sheet}`} onClose={() => ui.set({ palette: false, sheet: false })}>
+      <ErrorBoundary compact resetKey={`${ui.palette}/${ui.sheet}/${!!ui.link}`} onClose={() => ui.set({ palette: false, sheet: false, link: null })}>
         <Suspense fallback={null}>
           {ui.palette && <Palette />}
           {ui.sheet && <SettingsSheet />}
           {!onboarded && <Onboarding />}
+          {ui.link && <LinkDialog link={ui.link} />}
         </Suspense>
       </ErrorBoundary>
       {ui.keys && <KeysHelp />}

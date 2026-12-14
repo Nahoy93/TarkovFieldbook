@@ -2276,3 +2276,228 @@ details.newdata[open] > summary {
   font-size: 13px;
   white-space: nowrap;
 }
+
+/* Sharing and sync: the settings tab, the dialog that asks before a link is used, friends on the map */
+.syncstat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--tx2);
+}
+.syncstat.ok .ico {
+  color: var(--ok);
+}
+.syncstat.error,
+.syncstat.gone {
+  color: var(--warn);
+}
+.syncstat.busy .ico {
+  animation: spin 1.2s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .syncstat.busy .ico {
+    animation: none;
+  }
+}
+.syncstat .lnk {
+  font-size: inherit;
+}
+.addrow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.addrow .fld {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.addev {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--r2);
+  background: var(--s2);
+}
+.lnktools {
+  display: grid;
+  gap: 10px;
+}
+.qrbox {
+  justify-self: start;
+  padding: 10px;
+  border-radius: var(--r2);
+  background: #fff;
+  line-height: 0;
+}
+.qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.archive li.sharerow {
+  display: grid;
+  gap: 10px;
+}
+.srow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.srow .grow,
+.archive li .grow {
+  flex: 1;
+  min-width: 0;
+}
+.archive small.warn,
+.note.warn {
+  color: var(--warn);
+}
+.note.ok {
+  color: var(--ok);
+}
+.fdot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--s1);
+}
+.fdots {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.fdots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+/* The dialog for a link: above the settings panel and the intro */
+.scrim.top {
+  z-index: 969;
+}
+.modal.lnkd {
+  z-index: 970;
+  width: min(460px, calc(100vw - 24px));
+  overflow: auto;
+}
+.modal.lnkd:focus {
+  outline: none;
+}
+.lnkb {
+  display: grid;
+  gap: 12px;
+  padding: 12px 20px 20px;
+}
+.choices {
+  display: grid;
+  gap: 8px;
+}
+.choice {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--r2);
+  border: 1px solid var(--ln2);
+  background: var(--s2);
+}
+.choice:hover:not(:disabled) {
+  border-color: var(--ac);
+}
+.choice.pri {
+  border-color: color-mix(in oklab, var(--ac) 55%, var(--ln2));
+  background: var(--ac-soft);
+}
+.choice small {
+  color: var(--tx2);
+  font-size: 13px;
+}
+.choice:disabled {
+  opacity: 0.6;
+}
+
+/* Friends on the map: who has a quest too, and their quests here */
+.mq > button small.mates {
+  display: flex;
+  align-items: center;
+  margin-top: 2px;
+}
+.frq {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ln);
+}
+.frq > .lbl {
+  margin: 0 10px;
+}
+.frq > p {
+  margin: 4px 10px 0;
+}
+.mq.fr.on {
+  border-color: color-mix(in oklab, var(--fr0) 45%, transparent);
+}
+.mk .fd {
+  stroke: rgb(15 17 13 / 0.9);
+  stroke-width: 1.6;
+}
+
+/* The overview's friends card */
+.frwho {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.frwho li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.frmaps {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.frmap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--r2);
+  background: var(--s2);
+  color: inherit;
+  text-decoration: none;
+}
+.frmap:hover {
+  background: var(--s3);
+}
+.frmap .grow {
+  flex: 1;
+  color: var(--tx2);
+  font-size: 13.5px;
+}
+
+/* The settings panel's tabs on a phone: two by two, so none is cut off */
+@media (max-width: 560px) {
+  .sheet .seg.tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    justify-self: stretch;
+  }
+  .sheet .seg.tabs button {
+    justify-content: center;
+  }
+}

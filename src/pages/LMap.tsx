@@ -17,6 +17,11 @@ export interface Placed {
   pin: QuestPin;
   index: number;
   done: boolean;
+  /** A friends' quest (their layer): who has it, and the pin's colour (the first friend's). */
+  who?: string;
+  color?: string;
+  /** Small dots for the friends who have this quest too (their colours). */
+  dots?: string[];
 }
 
 export type Sel = { type: 'pin'; taskId: string; index: number } | { type: 'marker'; index: number };
@@ -32,7 +37,14 @@ const SMALL = new Set(LAYERS.filter((l) => l.small).map((l) => l.id));
 /** The width of the picture for each quality, never wider than the picture itself. */
 const WIDTH: Record<MapQuality, number> = { fast: 2048, sharp: 4096 };
 
-function icon(glyph: Glyph, color: string, size: number, o: { sel?: boolean; dim?: boolean; quest?: boolean; done?: boolean } = {}) {
+/** Up to three dots along a marker's lower edge, in the friends' colours. */
+const friendDots = (dots: string[] = []) =>
+  dots
+    .slice(0, 3)
+    .map((c, i, all) => `<circle class="fd" cx="${(i - (all.length - 1) / 2) * 7}" cy="11" r="3.4" style="fill:${c}"/>`)
+    .join('');
+
+function icon(glyph: Glyph, color: string, size: number, o: { sel?: boolean; dim?: boolean; quest?: boolean; done?: boolean; dots?: string[] } = {}) {
   const cls = ['mk', o.quest && !o.done && 'mq', o.sel && 'sel', o.dim && 'dim', o.done && 'done'].filter(Boolean).join(' ');
   return L.divIcon({
     className: cls,
@@ -41,7 +53,7 @@ function icon(glyph: Glyph, color: string, size: number, o: { sel?: boolean; dim
       `<svg viewBox="-13 -13 26 26" width="${size}" height="${size}" style="color:${color}" aria-hidden="true">` +
       `${o.sel ? '<circle class="ring" r="12.5"/>' : ''}<circle class="halo" r="12"/>` +
       `<g transform="scale(0.8)">${GLYPHS[glyph]}</g>` +
-      `${o.done ? '<circle class="cb" cx="9" cy="-9" r="4"/>' : ''}</svg>`,
+      `${o.done ? '<circle class="cb" cx="9" cy="-9" r="4"/>' : ''}${friendDots(o.dots)}</svg>`,
   });
 }
 
@@ -147,8 +159,10 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
       const cover = Math.log2(Math.max(free.x / plan.width, free.y / plan.height));
       const zoom = Math.min(Math.max(cover, contain), contain + COVER_MAX);
       if (zoom - contain < 0.05) return;
-      const open = pinsRef.current.filter((p) => !p.done);
-      const spots = (open.length ? open : pinsRef.current).map((p) => at(p.pin.x, p.pin.y));
+      // Around the player's own open places (not the friends').
+      const own = pinsRef.current.filter((p) => !p.color);
+      const open = own.filter((p) => !p.done);
+      const spots = (open.length ? open : own).map((p) => at(p.pin.x, p.pin.y));
       const center = spots.length ? L.latLngBounds(spots).getCenter() : b.getCenter();
       // The free part of the screen is above the panel (and beside the tools): centre it there.
       const point = map.project(center, zoom).add(L.point((right - left) / 2, bottom / 2));
@@ -206,40 +220,45 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
       m.bindTooltip(text(mk.title), { direction: 'top', offset: [0, -size / 2], className: 'mlabel' });
       g.addLayer(m);
     });
-    if (layers.has('quests')) {
-      for (const p of pins) {
-        const isSel = sel?.type === 'pin' && sel.taskId === p.taskId && sel.index === p.index;
-        const dim = !!focus && focus !== p.taskId;
-        const m = L.marker(at(p.pin.x, p.pin.y), {
-          icon: icon(PIN_GLYPH[p.pin.reason], 'var(--c-quest)', Math.round((isSel ? 38 : 30) * (compact ? COMPACT : 1)), {
-            sel: isSel,
-            dim,
-            quest: true,
-            done: p.done,
+    for (const p of pins) {
+      // The player's quests on their layer; the friends' quests (with a colour) on theirs.
+      if (!layers.has(p.color ? 'friends' : 'quests')) continue;
+      const isSel = sel?.type === 'pin' && sel.taskId === p.taskId && sel.index === p.index;
+      const dim = !!focus && focus !== p.taskId;
+      const color = p.color ?? 'var(--c-quest)';
+      const label = `${p.who ? `${p.who} · ` : ''}${p.name}: ${p.pin.title}`;
+      // A friends' quest is smaller and below the player's own.
+      const size = (isSel ? 38 : p.color ? 26 : 30) * (compact ? COMPACT : 1);
+      const m = L.marker(at(p.pin.x, p.pin.y), {
+        icon: icon(PIN_GLYPH[p.pin.reason], color, Math.round(size), {
+          sel: isSel,
+          dim,
+          quest: true,
+          done: p.done,
+          dots: p.dots,
+        }),
+        zIndexOffset: isSel ? 2000 : dim ? 500 : p.color ? 900 : 1000,
+        keyboard: false,
+        title: label,
+      });
+      m.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        select.current({ type: 'pin', taskId: p.taskId, index: p.index });
+      });
+      m.bindTooltip(text(label), { direction: 'top', offset: [0, -16], className: 'mlabel' });
+      g.addLayer(m);
+      if (p.pin.r && !p.done) {
+        g.addLayer(
+          L.circle(at(p.pin.x, p.pin.y), {
+            radius: p.pin.r,
+            className: 'mzone',
+            color,
+            weight: 1.5,
+            opacity: dim ? 0.25 : 0.8,
+            fillOpacity: dim ? 0.03 : 0.1,
+            interactive: false,
           }),
-          zIndexOffset: isSel ? 2000 : dim ? 500 : 1000,
-          keyboard: false,
-          title: `${p.name}: ${p.pin.title}`,
-        });
-        m.on('click', (e) => {
-          L.DomEvent.stopPropagation(e);
-          select.current({ type: 'pin', taskId: p.taskId, index: p.index });
-        });
-        m.bindTooltip(text(`${p.name}: ${p.pin.title}`), { direction: 'top', offset: [0, -16], className: 'mlabel' });
-        g.addLayer(m);
-        if (p.pin.r && !p.done) {
-          g.addLayer(
-            L.circle(at(p.pin.x, p.pin.y), {
-              radius: p.pin.r,
-              className: 'mzone',
-              color: 'var(--c-quest)',
-              weight: 1.5,
-              opacity: dim ? 0.25 : 0.8,
-              fillOpacity: dim ? 0.03 : 0.1,
-              interactive: false,
-            }),
-          );
-        }
+        );
       }
     }
   }, [plan, layers, boxes, pins, sel, focus, compact]);
