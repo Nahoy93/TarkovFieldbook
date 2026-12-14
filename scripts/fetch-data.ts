@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { ChangedQuest, DataMeta, GameData, GameMode } from '../src/data/types.ts';
 import { buildItemData } from './data/build-items.ts';
-import { addPositions, buildMapData, type CachePlaces, type GuidePlaces, type MapPositions } from './data/build-maps.ts';
+import { addCultists, addPositions, buildMapData, type CachePlaces, type CultistFile, type GuidePlaces, type MapPositions } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
 import type { ObjectivePlaces } from './data/objective-places.ts';
 import { FIXTURE_GAME_TASKS, FIXTURE_GUIDE_MADE, FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
@@ -44,6 +44,8 @@ const readCachePlaces = (): CachePlaces => JSON.parse(readFileSync(join(ROOT, 's
 const readObjectivePlaces = (): ObjectivePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'objective-places.json'), 'utf8')).quests;
 /** How a position in the game becomes a point on each map's picture, made once from tarkov.dev's extracts (see the file). */
 const readPositions = (): MapPositions => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'map-positions.json'), 'utf8')).maps;
+/** Where cultists appear, from the wiki's page Cultists, read once (see the file). */
+const readCultists = (): CultistFile => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'cultist-areas.json'), 'utf8'));
 /** The game ids made once from tarkov.dev, which the app also uses for progress saved before the wiki. */
 const readIdTable = (): Record<string, string> => JSON.parse(readFileSync(join(ROOT, 'src', 'state', 'legacy-ids.json'), 'utf8')).tasks;
 
@@ -157,6 +159,7 @@ async function main() {
   const places = fixtures ? {} : readObjectivePlaces();
   const maps = mapsWanted ? buildMapData(read.wiki, read.source, guide.pictures, fixtures ? {} : readCachePlaces(), guide.made, places) : undefined;
   const movedPictures = maps ? addPositions(maps.plans, readPositions()) : [];
+  const movedCultists = maps ? addCultists(maps.plans, readCultists()) : [];
   const items = itemsWanted ? buildItemData(read.wiki, read.source) : undefined;
 
   // 2. The data online now (the deploy passes its address): what changed, and whether much would be lost.
@@ -217,6 +220,11 @@ async function main() {
     warn(
       'Map pictures changed',
       `${movedPictures.join(', ')}: the wiki uses another picture than the one the positions from screenshots were made for (scripts/data/map-positions.json). These maps show no position until they are made again.`,
+    );
+  if (movedCultists.length)
+    warn(
+      'Cultist areas left out',
+      `${movedCultists.join(', ')}: the wiki uses another picture than the one the cultists' areas were placed on (scripts/data/cultist-areas.json). These maps show no cultist circles until they are placed again.`,
     );
   if (maps) {
     const check = guideCheck(maps, [...built.values()], guide.pictures, fixtures ? undefined : published?.maps, changed);

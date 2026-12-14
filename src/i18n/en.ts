@@ -432,6 +432,7 @@ const en = {
       containers: 'Containers',
     },
     cachesUnmarked: 'The wiki lists hidden caches on {{map}} but does not mark where they are. They show up here once the wiki has them.',
+    cultistsWiki: 'The wiki on cultists here:',
     pinsNote:
       'Pins mark the doors, keys, bosses and extracts an active quest names that the wiki’s map marks, and the places its guide pictures mark (matched with the map, so they can be a little off). A white dot means there are pictures.',
     reason: {

@@ -1,0 +1,54 @@
+{
+ "about": "Where cultists appear, from the wiki's page Cultists: its Location section (edited 11 Dec 2026) and the three map pictures it shows, read once on 14 Dec 2026 in a temporary run in Actions, with the owner's go-ahead. Texts are the page's words, joined into sentences (English). Areas are circles in the interactive map's units (x, y and r), for the picture and size given: when the wiki changes a map's picture, the data step warns and leaves that map's circles out until they are placed again. A map without areas has cultists anywhere on it.",
+ "made": "2026-12-14",
+ "source": "https://escapefromtarkov.fandom.com/wiki/Cultists",
+ "when": "Cultists appear between 22:00 and 7:00.",
+ "maps": {
+  "factory": {
+   "text": "Only on Night Factory: a cultist priest with 2-3 warriors. Due to the small size of the location they have to be expected everywhere.",
+   "areas": []
+  },
+  "customs": {
+   "picture": "Customs Interactive Map Base.png",
+   "width": 4097,
+   "height": 2142,
+   "from": "https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/8/8b/CustomsCultistMap.png/revision/latest?cb=20260831203625",
+   "how": "The page's picture (re3mr's drawn 3D map, uploaded 31 Aug 2026) does not match the interactive map's picture, so it was placed by hand: six landmarks (the dorms, the old gas station, the big unfinished building, Warehouse 4, the building west of the cranes, the dead end by the railroad passage), then its edges aligned with the interactive map's picture. The outline it marks in red is covered by three circles; the wiki's two cultist markers lie inside.",
+   "text": "A cultist priest with 4 warriors, in the construction area around the Scav base and the laboratory.",
+   "areas": [
+    { "x": 1700, "y": 870, "r": 300, "title": "Construction area around the Scav base and the laboratory" },
+    { "x": 2025, "y": 645, "r": 395, "title": "Construction area around the Scav base and the laboratory" },
+    { "x": 2525, "y": 460, "r": 215, "title": "Construction area around the Scav base and the laboratory" }
+   ]
+  },
+  "woods": {
+   "picture": "Woods Interactive Map Base.png",
+   "width": 6994,
+   "height": 6843,
+   "from": "https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/2/2a/WoodsCultistMap.png/revision/latest?cb=20260122222033",
+   "how": "The page's picture is the interactive map's picture with red rings: matched (2578 points) and its rings read as circles. Each holds one of the wiki's three cultist markers.",
+   "text": "A cultist priest with 4 warriors, at the dilapidated village in the north or near the checkpoint west of the sawmill.",
+   "areas": [
+    { "x": 3636, "y": 1127, "r": 503, "title": "Dilapidated village in the north" },
+    { "x": 3949, "y": 1646, "r": 176, "title": "South-east of the village in the north" },
+    { "x": 1899, "y": 4169, "r": 535, "title": "Checkpoint west of the sawmill" }
+   ]
+  },
+  "shoreline": {
+   "picture": "Shoreline Interactive Map Base.png",
+   "width": 6668,
+   "height": 4567,
+   "from": "https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/2/28/ShorelineCultistMap.png/revision/latest?cb=20240204190840",
+   "how": "The page's picture is the interactive map's picture with a red ring and a red rectangle: matched (3962 points), the ring read as a circle and the rectangle around the health resort's buildings as the circle around it. They hold the wiki's three cultist markers.",
+   "text": "A cultist priest with 3-4 warriors, at the health resort or at the roadblock northeast of the swamp village.",
+   "areas": [
+    { "x": 1264, "y": 1556, "r": 159, "title": "Roadblock northeast of the swamp village" },
+    { "x": 2664, "y": 2125, "r": 445, "title": "Health resort" }
+   ]
+  },
+  "ground-zero": {
+   "text": "Only in level 21+ matchmaking: a cultist priest with 3-4 warriors, who have to be expected everywhere.",
+   "areas": []
+  }
+ }
+}

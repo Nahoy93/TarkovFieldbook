@@ -430,6 +430,7 @@ const sv: Messages = {
       containers: 'Behållare',
     },
     cachesUnmarked: 'Gömmor finns på {{map}} enligt wikin, men den har inte märkt ut var. De dyker upp här när wikin har dem.',
+    cultistsWiki: 'Wikin om kultisterna här:',
     pinsNote:
       'Nålarna visar dörrar, nycklar, bossar och uttag som en aktiv quest nämner och som wikins karta har markerat, och platser som är markerade i questens guidebilder (inpassade mot kartan, så de kan hamna lite fel). En vit prick betyder att det finns bilder.',
     reason: {

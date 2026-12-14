@@ -24,7 +24,8 @@ export interface Placed {
   dots?: string[];
 }
 
-export type Sel = { type: 'pin'; taskId: string; index: number } | { type: 'marker'; index: number };
+/** A quest's pin, a marker of the wiki's, or one of the circles where cultists appear (`plan.cultists.areas`). */
+export type Sel = { type: 'pin'; taskId: string; index: number } | { type: 'marker'; index: number } | { type: 'area'; index: number };
 
 /** The player, from a screenshot: a point on the picture, where they look, and a key that changes with each screenshot. */
 export interface Me {
@@ -237,6 +238,27 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
   useEffect(() => {
     const g = group.current!;
     g.clearLayers();
+    // Where cultists appear: circles below every marker (Leaflet draws shapes under the markers).
+    if (layers.has('cultists')) {
+      plan.cultists?.areas.forEach((area, index) => {
+        const isSel = sel?.type === 'area' && sel.index === index;
+        const c = L.circle(at(area.x, area.y), {
+          radius: area.r,
+          className: 'mcult',
+          color: 'var(--c-cult)',
+          weight: isSel ? 3 : 2,
+          ...(isSel ? {} : { dashArray: '6 5' }),
+          opacity: focus ? 0.35 : 0.9,
+          fillOpacity: isSel ? 0.22 : focus ? 0.04 : 0.12,
+        });
+        c.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          select.current({ type: 'area', index });
+        });
+        c.bindTooltip(text(area.title), { direction: 'top', sticky: true, className: 'mlabel' });
+        g.addLayer(c);
+      });
+    }
     plan.markers.forEach((mk, index) => {
       const layer = layerOf(mk.kind);
       if (!layers.has(layer.id)) return;

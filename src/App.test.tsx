@@ -745,6 +745,46 @@ describe('maps', () => {
     }
   });
 
+  it('shows where cultists appear, from the wiki', async () => {
+    const b = await loadBundle('pvp');
+    const plan = b.plans.get('customs')!;
+    const title = 'Construction area';
+    // The sample Customs has no cultist markers. One area, covered by two circles.
+    plan.cultists = {
+      text: 'A cultist priest with 4 warriors, in the construction area.',
+      when: 'Cultists appear between 22:00 and 7:00.',
+      areas: [
+        { x: 1700, y: 870, r: 300, title },
+        { x: 2025, y: 645, r: 395, title },
+      ],
+      picture: 'https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images/8/8b/CustomsCultistMap.png/revision/latest',
+    };
+    try {
+      await open('#/map/customs');
+      await screen.findByRole('region', { name: 'Quests på Customs' });
+      expect(document.querySelector('path.mcult')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Lager' }));
+      const layer = screen.getByRole('checkbox', { name: /^Kultister/ });
+      expect(layer.textContent).toMatch(/1$/);
+      fireEvent.click(layer);
+      await waitFor(() => expect(document.querySelectorAll('path.mcult').length).toBe(2));
+      expect(screen.getByText('Wikin om kultisterna här:')).toBeTruthy();
+
+      // A circle says what the wiki says, with the wiki's picture that marks the area.
+      fireEvent.click(document.querySelector('path.mcult') as Element);
+      const card = screen.getByRole('region', { name: title });
+      expect(within(card).getByText('Kultister')).toBeTruthy();
+      expect(within(card).getByText('A cultist priest with 4 warriors, in the construction area. Cultists appear between 22:00 and 7:00.')).toBeTruthy();
+      expect(within(card).getByRole('img', { name: title }).getAttribute('src')).toContain('CustomsCultistMap.png/revision/latest/scale-to-width-down/480');
+
+      fireEvent.click(screen.getByRole('checkbox', { name: /^Kultister/ }));
+      await waitFor(() => expect(document.querySelector('path.mcult')).toBeNull());
+      expect(screen.queryByText('Wikin om kultisterna här:')).toBeNull();
+    } finally {
+      delete plan.cultists;
+    }
+  });
+
   it('shows where the player is from their screenshots in the game', async () => {
     const b = await loadBundle('pvp');
     const plan = b.plans.get('customs')!;

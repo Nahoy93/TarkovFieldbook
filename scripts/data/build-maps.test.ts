@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addCaches, addPositions, buildMapData, CACHE_TEXT, type GuidePlaces, type MapPositions, markedPins, mentions, namedDoors, namesPlace, questPins } from './build-maps.ts';
+import { addCaches, addCultists, addPositions, buildMapData, CACHE_TEXT, type CultistFile, type GuidePlaces, type MapPositions, markedPins, mentions, namedDoors, namesPlace, questPins } from './build-maps.ts';
 import type { MapPlan } from '../../src/data/types.ts';
 import { toPicture } from '../../src/map/position.ts';
 import { FIXTURE_GUIDE_PLACES, fixtureBundle } from './fixtures.ts';
@@ -143,6 +143,72 @@ describe('addPositions', () => {
     };
     expect(metres([310.71, -174.95], [1455, 378])).toBeLessThan(10); // Old Gas Station
     expect(metres([-336.33, -86.39], [3975, 742])).toBeLessThan(10); // Crossroads
+  });
+});
+
+describe('addCultists', () => {
+  const base = 'https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images';
+  const plan = (mapId: string, image: string, width = 4097, height = 2142): MapPlan => ({ mapId, image: `${base}/${image}/revision/latest`, width, height, wiki: 'w', markers: [] });
+  const area = { x: 1700.4, y: 869.6, r: 300, title: 'Construction area' };
+  const file: CultistFile = {
+    when: 'Cultists appear between 22:00 and 7:00.',
+    maps: {
+      customs: { text: 'A priest with 4 warriors.', picture: 'Customs Interactive Map Base.png', width: 4097, height: 2142, from: `${base}/8/8b/CustomsCultistMap.png/revision/latest`, areas: [area] },
+      woods: { text: 'At the village.', picture: 'Woods Interactive Map Base.png', width: 6994, height: 6843, areas: [area] },
+      factory: { text: 'Everywhere.', areas: [] },
+    },
+  };
+
+  it('gives a map where its cultists appear, and the circles only on the picture they were placed on', () => {
+    const plans = [
+      plan('customs', 'a/a4/Customs_Interactive_Map_Base.png'),
+      // A new picture: the circles no longer fit, the text still does.
+      plan('woods', 'b/b1/Woods_Interactive_Map_Base_v2.png', 6994, 6843),
+      // No circles: anywhere on the map, whatever its picture.
+      plan('factory', 'd/d0/Factory_Interactive_Map_Base.jpg', 13440, 6656),
+      plan('lighthouse', 'e/e1/Lighthouse_Interactive_Map_Base.png'),
+    ];
+    expect(addCultists(plans, file)).toEqual(['woods']);
+    expect(plans.map((p) => p.cultists)).toEqual([
+      {
+        text: 'A priest with 4 warriors.',
+        when: 'Cultists appear between 22:00 and 7:00.',
+        areas: [{ x: 1700, y: 870, r: 300, title: 'Construction area' }],
+        picture: `${base}/8/8b/CustomsCultistMap.png/revision/latest`,
+      },
+      { text: 'At the village.', when: 'Cultists appear between 22:00 and 7:00.', areas: [] },
+      { text: 'Everywhere.', when: 'Cultists appear between 22:00 and 7:00.', areas: [] },
+      undefined,
+    ]);
+  });
+
+  it('has circles inside their maps, around the wiki\'s cultist markers', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const cultists = JSON.parse(await readFile(new URL('./cultist-areas.json', import.meta.url), 'utf8')) as CultistFile;
+    expect(Object.keys(cultists.maps).sort()).toEqual(['customs', 'factory', 'ground-zero', 'shoreline', 'woods']);
+    for (const [mapId, c] of Object.entries(cultists.maps)) {
+      expect(c.text, mapId).toMatch(/^[A-Z].+\.$/);
+      for (const a of c.areas) {
+        expect(a.title, mapId).toBeTruthy();
+        expect(a.r, mapId).toBeGreaterThan(0);
+        expect(a.x > 0 && a.x < c.width! && a.y > 0 && a.y < c.height!, `${mapId} ${a.title}`).toBe(true);
+      }
+      if (c.areas.length) expect([c.picture, c.from], mapId).not.toContain(undefined);
+    }
+    // The wiki's cultist markers (12 Dec 2026) each lie in a circle.
+    const markers: [string, number, number][] = [
+      ['customs', 1699, 717],
+      ['customs', 2258, 557],
+      ['woods', 3611, 1138],
+      ['woods', 1827, 4067],
+      ['woods', 3943, 1616],
+      ['shoreline', 1278, 1561],
+      ['shoreline', 2419, 2240],
+      ['shoreline', 2905, 2240],
+    ];
+    for (const [mapId, x, y] of markers) {
+      expect(cultists.maps[mapId].areas.some((a) => Math.hypot(a.x - x, a.y - y) <= a.r), `${mapId} ${x}, ${y}`).toBe(true);
+    }
   });
 });
 

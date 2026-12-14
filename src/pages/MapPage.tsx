@@ -233,6 +233,22 @@ function MapView({ info }: { info: MapInfo }) {
 
   const selection = (() => {
     if (!sel || !plan) return null;
+    if (sel.type === 'area') {
+      const area = plan.cultists?.areas[sel.index];
+      if (!area || !plan.cultists) return null;
+      return {
+        kicker: t('map.layer.cultists'),
+        title: area.title,
+        text: `${plan.cultists.text} ${plan.cultists.when}`,
+        image: plan.cultists.picture,
+        taskId: undefined,
+        objective: undefined,
+        which: undefined,
+        choices: [],
+        shared: false,
+        loot: [] as ItemNeed[],
+      };
+    }
     if (sel.type === 'marker') {
       const mk = plan.markers[sel.index];
       if (!mk) return null;
@@ -666,8 +682,11 @@ function MapView({ info }: { info: MapInfo }) {
               {LAYERS.map((l) => {
                 const all = plan.markers.filter((mk) => l.kinds.includes(mk.kind));
                 const shownHere = l.id === 'containers' && boxes.size ? all.filter((mk) => boxes.has(boxType(mk))) : all;
-                const n = l.id === 'quests' ? pins.length : l.id === 'friends' ? friendPins.length : shownHere.length;
-                if (l.id === 'friends' ? !friendPins.length : !all.length && l.id !== 'quests') return null;
+                // The cultists' areas count once each, however many circles cover one.
+                const areas = l.id === 'cultists' ? new Set(plan.cultists?.areas.map((a) => a.title)).size : 0;
+                const n = l.id === 'quests' ? pins.length : l.id === 'friends' ? friendPins.length : shownHere.length + areas;
+                const here = all.length > 0 || l.id === 'quests' || (l.id === 'cultists' && !!plan.cultists);
+                if (l.id === 'friends' ? !friendPins.length : !here) return null;
                 const on = layers.has(l.id);
                 // The containers' types, the most common first, to show only some of them.
                 const types =
@@ -746,6 +765,17 @@ function MapView({ info }: { info: MapInfo }) {
                   </div>
                 );
               })}
+              {plan.cultists && layers.has('cultists') && (
+                <p className="lnote">
+                  <Ico n="info" className="sm" />
+                  <span>
+                    {t('map.cultistsWiki')}{' '}
+                    <span lang="en">
+                      {plan.cultists.text} {plan.cultists.when}
+                    </span>
+                  </span>
+                </p>
+              )}
               {plan.cachesUnmarked && (
                 <p className="lnote">
                   <Ico n="info" className="sm" />

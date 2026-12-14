@@ -10,9 +10,10 @@
  * map (see markedPins). Which pin an objective goes to where the words do not say, and places no
  * marker or picture gives, were approved by hand (scripts/data/objective-places.json, see
  * applyPlaces). Hidden caches that only another map of the wiki shows come from
- * scripts/data/cache-places.json (see addCaches).
+ * scripts/data/cache-places.json (see addCaches), and where cultists appear from
+ * scripts/data/cultist-areas.json (see addCultists).
  */
-import type { MapData, MapMarker, MapPlan, MapPosition, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
+import type { CultistArea, MapData, MapMarker, MapPlan, MapPosition, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
 import { isKeyItem, mapLookup, objectiveType, questName, slug } from './build.ts';
 import { applyPlaces, type ObjectivePlaces } from './objective-places.ts';
 import type { WikiQuest } from './wiki-pages.ts';
@@ -157,6 +158,47 @@ export function addPositions(plans: MapPlan[], positions: MapPositions): string[
       continue;
     }
     plan.position = { flip: p.flip, a: p.a, b: p.b, tx: p.tx, ty: p.ty, error: p.error };
+  }
+  return changed;
+}
+
+/**
+ * Where cultists appear, by map, from the wiki's page Cultists (scripts/data/cultist-areas.json). A
+ * map's areas are in the units of the picture and size given; a map without areas has them anywhere.
+ */
+export interface CultistFile {
+  when: string;
+  maps: {
+    [mapId: string]: {
+      text: string;
+      areas: CultistArea[];
+      /** The interactive map's picture the areas were placed on (as the wiki names it), and its size. */
+      picture?: string;
+      width?: number;
+      height?: number;
+      /** The page's picture that marks the areas. */
+      from?: string;
+    };
+  };
+}
+
+/**
+ * Gives each map where its cultists appear. The areas are kept only for the picture they were placed
+ * on. Returns the maps whose picture changed since: they keep the text, without their areas.
+ */
+export function addCultists(plans: MapPlan[], file: CultistFile): string[] {
+  const changed: string[] = [];
+  for (const plan of plans) {
+    const c = file.maps[plan.mapId];
+    if (!c) continue;
+    const fits = !c.areas.length || (fileName(plan.image) === c.picture && plan.width === c.width && plan.height === c.height);
+    if (!fits) changed.push(plan.mapId);
+    plan.cultists = {
+      text: c.text,
+      when: file.when,
+      areas: fits ? c.areas.map(({ x, y, r, title }) => ({ x: Math.round(x), y: Math.round(y), r: Math.round(r), title })) : [],
+      ...(fits && c.from ? { picture: c.from } : {}),
+    };
   }
   return changed;
 }
