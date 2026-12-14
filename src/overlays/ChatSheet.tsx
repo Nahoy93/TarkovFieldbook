@@ -1,7 +1,7 @@
 /**
  * The chat between friends: what the player and the friends they follow wrote this past week, newest
  * at the bottom; a box to write in, once the player shares with a friend (what they write goes to
- * everyone they share with); and the choices for the Morse code.
+ * everyone they share with), or what it takes to chat; and the choices for the Morse code.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,11 +11,11 @@ import { Sheet, toast, useUI } from '../app/ui.tsx';
 import { useFormat } from '../format.ts';
 import { discard, resend, send } from '../sync/chat.ts';
 import { markRead, MAX_TEXT, useChat, useChatPrefs, useMorse, type ChatMessage, type ChatPrefs } from '../sync/chatState.ts';
-import { friendColor } from '../sync/friends.ts';
+import { friendColor, nameList } from '../sync/friends.ts';
 import { useSync } from '../sync/state.ts';
 
 export default function ChatSheet() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const format = useFormat();
   const set = useUI((s) => s.set);
   const messages = useChat((c) => c.messages);
@@ -25,6 +25,9 @@ export default function ChatSheet() {
   const room = useSync((s) => s.room);
   const sharing = useSync((s) => s.shares.length > 0);
   const friends = useSync((s) => s.friends);
+  // The friends whose chat the app follows, and those whose share has no chat room: their app is older.
+  const chatting = friends.filter((f) => f.data?.room && !f.gone);
+  const behind = friends.filter((f) => f.data && !f.data.room && !f.gone);
   const playing = useMorse((m) => m.playing);
   const stopMorse = useMorse((m) => m.stop);
   const [text, setText] = useState('');
@@ -71,7 +74,7 @@ export default function ChatSheet() {
         </p>
       )}
       <ol className="chatlist" ref={list} aria-label={t('chat.messages')} tabIndex={0}>
-        {messages.length === 0 && <li className="mut small chatempty">{room || friends.length ? t('chat.empty') : t('chat.nobody')}</li>}
+        {messages.length === 0 && <li className="mut small chatempty">{room || chatting.length ? t('chat.empty') : t('chat.nobody')}</li>}
         {messages.map((m) => (
           <li key={m.id ? `${m.room}:${m.id}` : m.n} className={`cmsg${m.from === 'me' ? ' me' : ''}${m.id ? '' : m.failed ? ' bad' : ' wait'}`}>
             <div className="cmeta">
@@ -114,6 +117,11 @@ export default function ChatSheet() {
             </button>
           </div>
         )}
+        {behind.length > 0 && (
+          <p className="mut small chatwait">
+            {t('chat.notYet', { count: behind.length, names: nameList(i18n.language, behind.map((f) => f.name || t('sync.friendNoName'))) })}
+          </p>
+        )}
         {room ? (
           <form className="chatin" onSubmit={submit}>
             <textarea
@@ -133,7 +141,7 @@ export default function ChatSheet() {
         ) : (
           <div className="note chatnote">
             <Ico n="info" className="sm" />
-            <span className="grow">{sharing ? t('chat.making') : t('chat.shareFirst')}</span>
+            <span className="grow">{sharing ? t('chat.making') : chatting.length ? t('chat.shareFirst') : t('chat.howTo')}</span>
             {!sharing && (
               <button type="button" className="btn sm" onClick={() => set({ chat: false, sheet: 'sync' })}>
                 {t('chat.toSync')}
