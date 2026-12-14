@@ -467,6 +467,18 @@ describe('maps', () => {
     expect(within(place).getByText('dörr som nyckeln öppnar')).toBeTruthy();
     expect(within(place).getByRole('link', { name: 'Öppna questen' }).getAttribute('href')).toBe('#/quests/checking');
 
+    // The guide's place belongs to the only objective on the map that sends you to a place: the
+    // objective shows it, the card names the objective, and ticking it there marks the place done.
+    expect(within(panel.querySelector('.places') as HTMLElement).queryByRole('button', { name: /^Truck location/ })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Visa platsen på kartan' }));
+    const marked = screen.getByRole('region', { name: 'Truck location marked on map' });
+    expect(within(marked).getByText('Mål 1 av 2')).toBeTruthy();
+    expect(within(marked).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
+    fireEvent.click(within(marked).getByRole('button', { name: 'Bocka av målet' }));
+    expect(useStore.getState().profiles.pvp.objectives).toMatchObject({ 'checking-1': true });
+    await waitFor(() => expect(document.querySelector('.leaflet-marker-icon.done[title="Checking: Truck location marked on map"]')).toBeTruthy());
+    fireEvent.click(within(marked).getByRole('button', { name: 'Avbockat' }));
+
     // A picture opens large, Escape closes it.
     fireEvent.click(within(panel.querySelector('.gal') as HTMLElement).getByRole('button', { name: 'Truck location marked on map' }));
     const dialog = screen.getByRole('dialog', { name: 'Truck location marked on map' });
@@ -485,6 +497,38 @@ describe('maps', () => {
     expect(within(exit).getByRole('img', { name: 'ZB-1011' })).toBeTruthy();
     fireEvent.click(within(exit).getByRole('button', { name: 'Stäng' }));
     expect(screen.queryByRole('region', { name: 'ZB-1011' })).toBeNull();
+  });
+
+  it('shows only the container types chosen', async () => {
+    const b = await loadBundle('pvp');
+    const plan = b.plans.get('customs')!;
+    const extra = [
+      { kind: 'container' as const, x: 100, y: 100, title: 'Toolbox' },
+      { kind: 'container' as const, x: 200, y: 200, title: 'Weapon box (6x2)' },
+      { kind: 'container' as const, x: 300, y: 300, title: 'Weapon Box (4x4)' },
+    ];
+    plan.markers.push(...extra);
+    try {
+      await open('#/map/customs');
+      await screen.findByRole('region', { name: 'Quests på Customs' });
+      fireEvent.click(screen.getByRole('button', { name: 'Lager' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /^Behållare/ }));
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Sports Bag"]')).toBeTruthy());
+      // The types, the most common first; none chosen shows them all.
+      const types = screen.getByRole('group', { name: 'Behållartyper' });
+      expect(within(types).getAllByRole('button').map((x) => x.textContent)).toEqual(['Alla', 'Weapon box 2', 'Sports Bag 1', 'Toolbox 1']);
+      expect(within(types).getByRole('button', { name: 'Alla' }).getAttribute('aria-pressed')).toBe('true');
+
+      fireEvent.click(within(types).getByRole('button', { name: /^Weapon box/ }));
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Sports Bag"]')).toBeNull());
+      expect(document.querySelectorAll('.leaflet-marker-icon[title^="Weapon"]').length).toBe(2);
+      expect(screen.getByRole('checkbox', { name: /^Behållare/ }).textContent).toMatch(/2$/);
+
+      fireEvent.click(within(types).getByRole('button', { name: 'Alla' }));
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Sports Bag"]')).toBeTruthy());
+    } finally {
+      plan.markers.splice(plan.markers.length - extra.length, extra.length);
+    }
   });
 
   it('opens a quest’s map from its details', async () => {

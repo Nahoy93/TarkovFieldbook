@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type RefObject } from 'react';
 import { wikiThumb } from '../data/pictures.ts';
 import type { MapPlan, QuestPin } from '../data/types.ts';
-import { GLYPHS, LAYERS, PIN_GLYPH, layerOf, type Glyph, type LayerId } from '../map/layers.ts';
+import { GLYPHS, LAYERS, PIN_GLYPH, boxType, layerOf, type Glyph, type LayerId } from '../map/layers.ts';
 import type { MapQuality } from '../state/profile.ts';
 
 export interface Placed {
@@ -61,6 +61,8 @@ interface Props {
   plan: MapPlan;
   quality: MapQuality;
   layers: Set<LayerId>;
+  /** The container types to show; none shows all. */
+  boxes?: Set<string>;
   pins: Placed[];
   sel: Sel | null;
   focus: string | null;
@@ -79,7 +81,7 @@ const COMPACT = 0.8;
 /** How far a phone's first view may zoom in past the whole map (2^1.5: about three times as large). */
 const COVER_MAX = 1.5;
 
-export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect, fly, room, compact = false, controlsRef }: Props) {
+export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, onSelect, fly, room, compact = false, controlsRef }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const overlay = useRef<L.ImageOverlay | null>(null);
@@ -189,6 +191,7 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
     plan.markers.forEach((mk, index) => {
       const layer = layerOf(mk.kind);
       if (!layers.has(layer.id)) return;
+      if (layer.id === 'containers' && boxes?.size && !boxes.has(boxType(mk))) return;
       const size = Math.round((SMALL.has(layer.id) ? 16 : 24) * (compact ? COMPACT : 1));
       const isSel = sel?.type === 'marker' && sel.index === index;
       const m = L.marker(at(mk.x, mk.y), {
@@ -239,7 +242,7 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
         }
       }
     }
-  }, [plan, layers, pins, sel, focus, compact]);
+  }, [plan, layers, boxes, pins, sel, focus, compact]);
 
   useEffect(() => {
     const map = mapRef.current;
