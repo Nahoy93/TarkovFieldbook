@@ -10,6 +10,8 @@
  *
  * A new version takes over at once: the open page keeps the code it has, and the next start uses
  * the new one. The data comes from the network first anyway, so it is never older than it must be.
+ * version.json, which names the newest build, is left to the network: an app left open reads it to
+ * see that it should load again (src/app/updates.ts).
  *
  * A click on a notification (a hideout countdown that is done) shows the app.
  */
@@ -49,8 +51,11 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  if (url.origin === scope.origin && url.pathname === `${scope.pathname}version.json`) return;
   if (inScope(url)) {
-    if (request.mode === 'navigate') event.respondWith(fresh(request, APP, page()));
+    // The page is asked of the server each time (it answers "not changed" when it is not): the
+    // browser's own copy may be ten minutes old (GitHub Pages' max-age), and a new build would wait.
+    if (request.mode === 'navigate') event.respondWith(fresh(new Request(request, { cache: 'no-cache' }), APP, page()));
     else if (url.pathname.startsWith(`${scope.pathname}data/`)) event.respondWith(fresh(request, DATA, url.origin + url.pathname));
     else event.respondWith(saved(request));
   } else if (url.hostname === 'static.wikia.nocookie.net') {

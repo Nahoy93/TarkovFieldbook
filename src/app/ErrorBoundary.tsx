@@ -7,6 +7,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadBackup } from './backup.ts';
 import { Ico } from './icons.tsx';
+import { isReloading } from './updates.ts';
 
 interface Props {
   children: ReactNode;
@@ -36,11 +37,13 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(error, info.componentStack);
+    if (!isReloading()) console.error(error, info.componentStack);
   }
 
   render() {
     if (!this.state.error) return this.props.children;
+    // A part of the old build that is gone, while the newer one loads: nothing to say.
+    if (isReloading()) return null;
     const { compact, onClose } = this.props;
     const retry = () => this.setState({ error: null });
     return (

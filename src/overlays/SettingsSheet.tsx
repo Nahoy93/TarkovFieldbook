@@ -17,6 +17,7 @@ import { href } from '../app/route.ts';
 import { copyText } from '../app/safe.ts';
 import { Av, Chk, Confirm, Seg, Sheet, Step, Tabs, toast, useUI, type SheetTab } from '../app/ui.tsx';
 import { tabPanel } from '../app/tabs.ts';
+import { checkForUpdate, loadNewer } from '../app/updates.ts';
 import { STORY_CHECKED, STORY_PATCH } from '../data/story.ts';
 import type { GameMode } from '../data/types.ts';
 import { marksWithPrerequisites, type TaskMark } from '../domain/quests.ts';
@@ -676,11 +677,10 @@ function SettingsTab() {
         {installed() ? (
           <p className="note">{t('settings.installed')}</p>
         ) : (
-          !install &&
-          appleDevice() && (
+          !install && (
             <p className="note">
               <Ico n="info" className="sm" />
-              {t('settings.installApple')}
+              {appleDevice() ? t('settings.installApple') : t('settings.installOther')}
             </p>
           )
         )}
@@ -693,6 +693,7 @@ function SettingsTab() {
         </p>
         <p className="note">{t('settings.counts', meta.counts)}</p>
         {failed.length > 0 && <p className="note warn">{t('settings.partsFailed', { parts: failed.join(', ') })}</p>}
+        <CheckUpdate />
         {meta.changes && (
           <details className="newdata">
             <summary>{t('changes.settings')}</summary>
@@ -703,6 +704,28 @@ function SettingsTab() {
         <Credit />
       </div>
     </>
+  );
+}
+
+/** Looks for a newer build of the site (new data every night) now, and loads it if there is one. */
+function CheckUpdate() {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    const found = await checkForUpdate();
+    setBusy(false);
+    if (found === 'newer') loadNewer();
+    else if (found === 'current') toast({ title: t('settings.upToDate'), icon: 'check' });
+    else toast({ title: t('settings.checkFailed'), icon: 'info' });
+  };
+  return (
+    <div className="btns">
+      <button type="button" className="btn ghost sm" onClick={() => void check()} disabled={busy}>
+        <Ico n="refresh" className="sm" />
+        {busy ? t('settings.checking') : t('settings.checkUpdate')}
+      </button>
+    </div>
   );
 }
 

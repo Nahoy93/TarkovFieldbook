@@ -45,13 +45,16 @@ const csp = (policy: string): Plugin => ({
   },
 })
 
+// A new value per build: the data URL carries it, so a fresh app never reads a cached older snapshot,
+// and the built site's version.json names it, so an app left open sees that a newer build is out.
+const BUILD_ID = Date.now().toString(36)
+
 // BASE_PATH is set by the GitHub Pages workflow, e.g. "/TarkovFieldbook/". VITE_SYNC_URL, the sync
 // server's address, comes from the environment or a .env file; without it the site offers no sync.
 export default defineConfig(({ mode }) => ({
   base: process.env.BASE_PATH ?? '/',
-  // A new value per build: the data URL carries it, so a fresh app never reads a cached older snapshot.
-  define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
-  plugins: [react(), csp(contentPolicy(syncOrigin(loadEnv(mode, process.cwd(), 'VITE_').VITE_SYNC_URL))), serviceWorker()],
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+  plugins: [react(), csp(contentPolicy(syncOrigin(loadEnv(mode, process.cwd(), 'VITE_').VITE_SYNC_URL))), serviceWorker(BUILD_ID)],
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'sync/**/*.test.ts'],
     // The sync server's runtime module, for its tests in Node.
