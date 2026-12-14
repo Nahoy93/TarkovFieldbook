@@ -2,6 +2,25 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** improvements, step 4, second part: where cultists appear, as circles from the wiki's page Cultists (K4's circles, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 4"), on top of K6 and K3b in the same pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- `npm run data` (real data): no "Cultist areas left out" warning; `public/data/maps.json` has `cultists` on customs, woods, shoreline, factory and ground-zero.
+- Customs: the layer panel's "Kultister" (2 markers and 1 area: 3), turned on, draws three dashed purple circles over the construction area, with both cultist markers inside, and the panel says what the wiki says. A click on a circle opens its card with the page's words, when, and the page's picture, which opens large.
+- Woods (the village in the north, the rocks south-east of it, the checkpoint west of the sawmill) and Shoreline (the roadblock, the health resort): each cultist marker inside a circle.
+- Factory and Ground Zero: no circles; the panel says "everywhere" (Night Factory, level 21+).
+- A phone: tap a circle (not a marker): its card opens above the map.
+
+**What to review**
+- The circles in `scripts/data/cultist-areas.json`, against the page's pictures (the project's files, `granskning/backup/research/cultists-2026-12-14/`), above all Customs', placed by hand.
+- `addCultists` in `scripts/data/build-maps.ts` (only for the picture the circles were placed on) and its warning in `scripts/fetch-data.ts`.
+- The circles and their clicks in `src/pages/LMap.tsx` (the `area` selection), the card, the layer row and its count, and the panel's words in `src/pages/MapPage.tsx`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 4, second part: which objective a guide's place is for)
+
 **Feature:** improvements, step 4, second part: which objective a guide's place is for, approved by hand in a review view (K3b, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 3"), on top of K6; the cultist circles follow in the same pull request
 
 **What to test**
@@ -16,8 +35,6 @@
 - `propose` and `reviewCases` in `scripts/guide-places/proposals.ts`; `savePlaces`, `isSaved` and the host and origin checks in `scripts/guide-places/review.ts`.
 - `pinObjectives` and `pinChoices` in `src/map/quests.ts`, and their use in `src/pages/MapPage.tsx`.
 - The 57 approvals and their `why` in `scripts/data/objective-places.json`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 4, second part: the containers that may hold what you need)
 

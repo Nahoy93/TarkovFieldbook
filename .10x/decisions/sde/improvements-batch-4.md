@@ -1,6 +1,6 @@
 # Improvements, step 4: the map
 
-Step 4 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1.md`): K3a, K7, K4, K6, K9, K3b. The first part needed no outside source and is in a pull request; the rest (the cultist circles of K4, K6, K9 and K3b) needed a look at the wiki first, and K6 and K3b are built (parts 2 and 3 below). The owner allowed one temporary run in CI for it ("Wikin, TarkovMonitor och id", 13 Dec 2026), because the sandbox gets 403 from the wiki. It ran on 14 Dec 2026, and the owner was told what it read.
+Step 4 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1.md`): K3a, K7, K4, K6, K9, K3b. The first part needed no outside source and is in a pull request; the rest (the cultist circles of K4, K6, K9 and K3b) needed a look at the wiki first, and K6, K3b and K4's circles are built (parts 2 to 4 below). The owner allowed one temporary run in CI for it ("Wikin, TarkovMonitor och id", 13 Dec 2026), because the sandbox gets 403 from the wiki. It ran on 14 Dec 2026, and the owner was told what it read.
 
 ## What was built
 
@@ -23,7 +23,7 @@ Step 4 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1
 The first read ran once in Actions (run 49213010107) and was removed from the branch again; its results are in the project's files (`granskning/backup/research/results/`).
 
 - **K9 a newer Customs picture: no change.** The picture the wiki's interactive map uses (`Customs Interactive Map Base.png`) was uploaded on 23 Jun 2024 and has no newer version; the wiki's markers are placed on it. The wiki's other Customs pictures (a tactical map from 2025, pictures of single areas) are not placed against the markers.
-- **K4 cultist circles:** the interactive maps have a "Cultists" category (where they appear) on Customs, Woods, Shoreline, Ground Zero and Factory, but no category or page for cultist circles. The wiki has newer pictures that mark cultists on a map (`CustomsCultistMap.png`, Aug 2026). A second read (the Cultists page and those pictures) decides whether the circles come from the wiki or are placed by hand.
+- **K4 cultist circles:** the interactive maps have a "Cultists" category (where they appear) on Customs, Woods, Shoreline, Ground Zero and Factory, but no category or page for cultist circles. The wiki has newer pictures that mark cultists on a map (`CustomsCultistMap.png`, Aug 2026). A second read (the Cultists page and those pictures) was to decide whether the circles come from the wiki or are placed by hand; the owner chose the page (part 4).
 - **K6 items on the map:** loot markers exist on a few maps only. Quest items' places come from the guide places (K3a, K3b), and where items are found from the item pages (F10, step 7).
 - **K3b:** unchanged; the guide pictures are the source, as before.
 
@@ -94,3 +94,31 @@ Built on top of part 2, on branch `step-4b`, for the same pull request. The prop
 - The view is a page in plain JavaScript served by Node, with no tests of its own in a browser; its saving rules (`savePlaces`, `isSaved`) and the cases (`reviewCases`, `propose`) are tested.
 - Tests: 354 (336 before): `scripts/data/objective-places.test.ts`, `scripts/guide-places/proposals.test.ts` and `review.test.ts`, places in `build-maps.test.ts` and `checks.test.ts`, shared places in `src/map/quests.test.ts`, and an app test of a place shared by two objectives.
 - Checked with the saved real data in a browser (wiki pictures blocked): the list and its filters, a pin linked again with a why and saved, the proposal's button, a place added and removed, a save with a place added, edits kept across quests, the warnings, and the refusals (another host name, another site, a save without a why or for an unknown quest).
+
+## Part 4: where cultists appear (K4's circles)
+
+Built on top of part 3, on branch `step-4b`, for the same pull request. The owner chose the source on 14 Dec 2026 ("Wikins kultistsida": the page Cultists and its map pictures, read in a temporary run in Actions, drawn as circles). The run (49230092708) was added to step 7's pull request branch and removed in the next commit; what it read is in the project's files (`granskning/backup/research/cultists-2026-12-14/`).
+
+- **The areas** (`scripts/data/cultist-areas.json`, kept by hand like `cache-places.json`):
+  - The page's Location section (edited 11 Dec 2026): when ("between 22:00 and 7:00") and, per map, who and where, in the page's words.
+  - Woods and Shoreline: the page's pictures are the interactive maps' pictures with red rings (and one rectangle). They matched (2578 and 3962 points), and their rings were read as circles by `read_marks.py`: the village in the north, the rocks south-east of it and the checkpoint west of the sawmill on Woods; the roadblock northeast of the swamp village and the health resort on Shoreline.
+  - Customs: the page's picture is re3mr's drawn 3D map, which matched nothing (11 points). It was placed by hand: six landmarks gave an affine map, then the picture's edges were aligned with the interactive map's picture (a homography), and the red outline it marks (the construction area) is covered by three circles (6 % of it uncovered, 9 % of its size outside it).
+  - Each of the wiki's eight cultist markers on these maps lies in a circle (a test checks it).
+  - Night Factory and Ground Zero (level 21+): "everywhere", so no circles, only the words.
+- **In the data** (`addCultists` in `scripts/data/build-maps.ts`, `MapPlan.cultists`): a map gets the page's words, when, its circles and the page's picture. Like the positions from screenshots, the circles are only used with the interactive map picture and size they were placed on. When the wiki changes a map's picture, the data step warns ("Cultist areas left out") and the map keeps the words without circles.
+- **On the map** (`src/pages/LMap.tsx`, `src/pages/MapPage.tsx`):
+  - With the cultists layer on, the circles are drawn under the markers, dashed in the cultists' purple; a name shows on hover.
+  - A click or tap opens a card: the area's name, the page's words and when, and the page's picture, which opens large.
+  - The layer panel shows the cultists layer on a map with circles or words even without markers, counts an area once however many circles cover it, and says what the page says about the map while the layer is on (Night Factory's and Ground Zero's "everywhere").
+
+## Part 4: deviations, trade-offs and risks
+
+- Customs' area is placed by hand from a drawn 3D picture: the six landmarks end up 5 to 105 map units (1 to 27 metres) from where they are on the interactive map's picture, worst at the old gas station and the dead end in the far north, where the view's perspective is strongest. The circles round the outline off, so they cover a little of the main road and the map's edge, and miss bits of the outline's corners.
+- Three circles on Customs for one area look like three areas; the card and the count say it is one.
+- The page's words and the areas' names are English, like the wiki's other texts on the map.
+- When the page changes (new places, other maps), the file needs updating by hand. The data step only notices a changed map picture, not a changed page.
+- Night Factory and Ground Zero (level 21+) are one map each with the day and level 1 to 20 versions in the app, so the cultists layer shows there whatever the version; the words say which.
+- The main chunk is 591 kB (187 kB gzip), up from 590 kB in part 3.
+- Tests: 357 (354 before): `addCultists` and the file in `scripts/data/build-maps.test.ts`, and an app test that turns the layer on, opens a circle's card and turns it off again.
+- Checked with the saved real data in a browser (the wiki blocked, the research's pictures of the maps served in its place): desktop on Customs, Woods, Shoreline and Factory (the circles round the markers, the cards, the panel's words), and a phone (390 by 664) on Customs and Woods (tapping a circle, the picture opening large).
+
