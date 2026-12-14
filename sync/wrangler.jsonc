@@ -5,13 +5,18 @@
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  // One Durable Object per shared profile, kept in SQLite (the kind the free plan has). Declared in
-  // "exports", which Cloudflare asks new Workers to use instead of the older "migrations" list.
+  // One Durable Object per shared profile, and one per player's chat room, kept in SQLite (the kind
+  // the free plan has). Declared in "exports", which Cloudflare asks new Workers to use instead of the
+  // older "migrations" list.
   "durable_objects": {
-    "bindings": [{ "name": "PROFILES", "class_name": "Profile" }]
+    "bindings": [
+      { "name": "PROFILES", "class_name": "Profile" },
+      { "name": "ROOMS", "class_name": "Room" }
+    ]
   },
   "exports": {
-    "Profile": { "type": "durable-object", "storage": "sqlite" }
+    "Profile": { "type": "durable-object", "storage": "sqlite" },
+    "Room": { "type": "durable-object", "storage": "sqlite" }
   },
   "vars": {
     // The sites whose pages may call the server.

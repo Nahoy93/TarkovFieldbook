@@ -3,6 +3,7 @@
  * is made; the other devices' changes are read every minute and when the app shows; what friends see
  * is written to each share when it changes, the player's position from a new screenshot too; the
  * friends' shares are read every few minutes, and more often while the map shows where friends are.
+ * A player who shares gets a chat room (sync/chat.ts), whose link goes to the friends in the shares.
  * Nothing is sent before the player turns sync on or shares with a friend, and nothing when the site
  * has no sync server.
  */
@@ -12,17 +13,19 @@ import i18n from '../i18n/index.ts';
 import { FRESH } from '../map/position.ts';
 import { MODES, type Profile } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
-import { deleteRecord, OfflineError, readRecord, syncServer, writeRecord, type ServerError } from './api.ts';
+import { claimRoom, deleteRecord, deleteRoom, OfflineError, readRecord, syncServer, writeRecord, type ServerError } from './api.ts';
 import { newKey, randomText, seal, unseal } from './crypto.ts';
 import {
   FRIEND_COLORS,
   forFriends,
   MAX_NAME,
   mergePayload,
+  newerRoom,
   readDevicePayload,
   readFriendPayload,
   type DevicePayload,
   type FriendLink,
+  type OwnRoom,
   type SharedPosition,
   type Share,
 } from './merge.ts';
@@ -43,6 +46,7 @@ let positionTimer: ReturnType<typeof setTimeout> | null = null;
 let running: Promise<void> | null = null;
 let again = false;
 let reading: Promise<void> | null = null;
+let making: Promise<void> | null = null;
 
 const setStatus = (status: SyncStatus) => useSync.setState({ status });
 
@@ -57,6 +61,7 @@ export function devicePayload(): DevicePayload {
     shares: s.shares,
     friends: s.friends.map(({ id, key, name, added, color, hidden }) => ({ id, key, name, added, color, ...(hidden && { hidden }) })),
     removed: s.removed,
+    ...(s.room && { room: s.room }),
   };
 }
 
@@ -82,11 +87,15 @@ function adopt(p: DevicePayload) {
   const known = new Map(s.friends.map((f) => [f.id, f]));
   // A share another device stopped: deleted here too, in case this device wrote it again meanwhile.
   for (const share of s.shares) if (p.removed[share.id]) void deleteRecord(share.id, share.token).catch(() => undefined);
+  // The chat room: another device's newer one wins (both were made at once), and one it replaced goes.
+  const room = newerRoom(p.room, s.room, p.removed) ?? null;
+  if (s.room && s.room.id !== room?.id) void deleteRoom(s.room.id, s.room.token).catch(() => undefined);
   useSync.setState({
     name: p.name,
     shares: p.shares,
     friends: p.friends.map((f) => ({ ...known.get(f.id), ...f })),
     removed: p.removed,
+    room,
   });
 }
 
@@ -125,7 +134,12 @@ async function pushShares() {
   if (!s.shares.length) return;
   const profiles = useStore.getState().profiles;
   const pos = sharedPosition();
-  const view = { name: s.name, profiles: Object.fromEntries(MODES.map((m) => [m, forFriends(profiles[m])])), ...(pos && { pos }) };
+  const view = {
+    name: s.name,
+    profiles: Object.fromEntries(MODES.map((m) => [m, forFriends(profiles[m])])),
+    ...(pos && { pos }),
+    ...(s.room && { room: { id: s.room.id, key: s.room.key } }),
+  };
   const print = fingerprint(JSON.stringify(view));
   for (const share of s.shares) {
     if (useSync.getState().sent[share.id] === print) continue;
@@ -178,6 +192,7 @@ async function round() {
   } else if (useSync.getState().dirty) useSync.setState({ dirty: false });
   await pushShares();
   setStatus(useSync.getState().me || useSync.getState().shares.length ? 'ok' : 'off');
+  void ensureRoom();
 }
 
 /** Syncs now, one round at a time; a call during a round runs one more after it. */
@@ -304,31 +319,37 @@ export function turnOn() {
   changed();
 }
 
-/** This device stops syncing; the others go on, and go on writing the shares (this device no longer does). */
+/** This device stops syncing; the others go on, and go on writing the shares and the chat (this device no longer does). */
 export function leave() {
-  useSync.setState({ me: null, shares: [], sent: {}, status: 'off', dirty: false });
+  useSync.setState({ me: null, shares: [], sent: {}, room: null, status: 'off', dirty: false });
 }
 
-/** Deletes the own record and every share from the server: all devices stop, and no friend sees anything. */
+/** Deletes the own record, every share and the chat room from the server: all devices stop, and no friend sees anything. */
 export async function deleteAll(): Promise<void> {
   const s = useSync.getState();
   if (s.me) await deleteRecord(s.me.id, s.me.token);
   for (const share of s.shares) await deleteRecord(share.id, share.token);
+  if (s.room) await deleteRoom(s.room.id, s.room.token);
   const at = new Date().toISOString();
-  useSync.setState((x) => ({ me: null, shares: [], sent: {}, removed: { ...x.removed, ...Object.fromEntries(s.shares.map((sh) => [sh.id, at])) }, status: 'off', dirty: false }));
+  const gone = [...s.shares.map((sh) => sh.id), ...(s.room ? [s.room.id] : [])];
+  useSync.setState((x) => ({ me: null, shares: [], sent: {}, room: null, removed: { ...x.removed, ...Object.fromEntries(gone.map((id) => [id, at])) }, status: 'off', dirty: false }));
 }
 
 /**
  * After the own record went missing (deleted, or unused for too long): sends this device's progress as
- * a new start, with the same link. The shares stay stopped; friends get new links if the player wants.
+ * a new start, with the same link. The shares and the chat room stay stopped; friends get new links if
+ * the player wants.
  */
 export function restart() {
   const at = new Date().toISOString();
+  const room = useSync.getState().room;
+  if (room) void deleteRoom(room.id, room.token).catch(() => undefined);
   useSync.setState((x) => ({
     me: x.me && { ...x.me, version: 0 },
     shares: [],
     sent: {},
-    removed: { ...x.removed, ...Object.fromEntries(x.shares.map((sh) => [sh.id, at])) },
+    room: null,
+    removed: { ...x.removed, ...Object.fromEntries([...x.shares.map((sh) => sh.id), ...(room ? [room.id] : [])].map((id) => [id, at])) },
     status: 'ok',
   }));
   changed();
@@ -367,10 +388,11 @@ export function addShare(label: string): Share {
   const share: Share = { id: randomText(), token: randomText(24), key: newKey(), label: label.trim().slice(0, MAX_NAME), created: new Date().toISOString() };
   useSync.setState((x) => ({ shares: [...x.shares, share] }));
   changed();
+  void ensureRoom();
   return share;
 }
 
-/** Stops sharing with one friend: their link no longer works. */
+/** Stops sharing with one friend: their link no longer works, and they no longer hear the chat. */
 export async function removeShare(id: string): Promise<void> {
   const share = useSync.getState().shares.find((s) => s.id === id);
   useSync.setState((x) => {
@@ -378,7 +400,53 @@ export async function removeShare(id: string): Promise<void> {
     return { shares: x.shares.filter((s) => s.id !== id), removed: { ...x.removed, [id]: new Date().toISOString() }, sent };
   });
   changed();
-  if (share) await deleteRecord(share.id, share.token).catch(() => undefined);
+  if (!share) return;
+  await deleteRecord(share.id, share.token).catch(() => undefined);
+  // That friend had the chat room's link: the friends who are left get a new room.
+  await replaceRoom();
+}
+
+/**
+ * Makes the player's chat room when they share with a friend and have none, and makes it theirs at
+ * the server before any friend gets its link (in the shares, written after): no friend can take it
+ * first and write as them. Without a network, it is tried again after the next sync.
+ */
+export function ensureRoom(): Promise<void> {
+  const s = useSync.getState();
+  if (!syncServer() || s.room || !s.shares.length) return Promise.resolve();
+  making ??= (async () => {
+    const room: OwnRoom = { id: randomText(), token: randomText(24), key: newKey(), created: new Date().toISOString() };
+    try {
+      await claimRoom(room.id, room.token);
+    } catch {
+      return;
+    }
+    // Another device's room came meanwhile: this one is not needed.
+    if (useSync.getState().room) {
+      void deleteRoom(room.id, room.token).catch(() => undefined);
+      return;
+    }
+    useSync.setState({ room });
+    changed();
+  })().finally(() => {
+    making = null;
+  });
+  return making;
+}
+
+/**
+ * A new chat room in place of the player's: after a share stopped (that friend had the old room's
+ * link), or when the room is gone at the server. Nothing more is written in the old room from now;
+ * it is removed at the server once the friends' shares have the new one, and the devices that still
+ * listen there are told, so that they read the new link.
+ */
+export async function replaceRoom(): Promise<void> {
+  const old = useSync.getState().room;
+  if (old) useSync.setState((x) => ({ room: null, removed: { ...x.removed, [old.id]: new Date().toISOString() } }));
+  changed();
+  await ensureRoom();
+  await syncNow();
+  if (old) await deleteRoom(old.id, old.token).catch(() => undefined);
 }
 
 export type AddFriendResult = { ok: true; friend: Friend } | { ok: false; why: 'missing' | 'offline' | 'error' | 'self' | 'known' };
@@ -448,6 +516,7 @@ export function resetEngine() {
   running = null;
   again = false;
   reading = null;
+  making = null;
 }
 
 export type { FriendLink, ServerError };

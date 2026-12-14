@@ -1,0 +1,167 @@
+/**
+ * The chat between friends: what the player and the friends they follow wrote this past week, newest
+ * at the bottom; a box to write in, once the player shares with a friend (what they write goes to
+ * everyone they share with); and the choices for the Morse code.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Ico } from '../app/icons.tsx';
+import { playMorse } from '../app/morse.ts';
+import { Sheet, toast, useUI } from '../app/ui.tsx';
+import { useFormat } from '../format.ts';
+import { discard, resend, send } from '../sync/chat.ts';
+import { markRead, MAX_TEXT, useChat, useChatPrefs, useMorse, type ChatMessage, type ChatPrefs } from '../sync/chatState.ts';
+import { friendColor } from '../sync/friends.ts';
+import { useSync } from '../sync/state.ts';
+
+export default function ChatSheet() {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const set = useUI((s) => s.set);
+  const messages = useChat((c) => c.messages);
+  const rooms = useChat((c) => c.rooms);
+  const online = useChat((c) => c.online);
+  const prefs = useChatPrefs();
+  const room = useSync((s) => s.room);
+  const sharing = useSync((s) => s.shares.length > 0);
+  const friends = useSync((s) => s.friends);
+  const playing = useMorse((m) => m.playing);
+  const stopMorse = useMorse((m) => m.stop);
+  const [text, setText] = useState('');
+  const list = useRef<HTMLOListElement>(null);
+
+  // Read while open and in view: the friends' messages are no longer new.
+  useEffect(() => {
+    const read = () => document.visibilityState !== 'hidden' && markRead();
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => document.removeEventListener('visibilitychange', read);
+  }, [messages]);
+
+  // The newest message in view, at the bottom.
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
+
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (send(text)) setText('');
+  };
+  // Enter sends; Shift and Enter starts a new line.
+  const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    submit();
+  };
+
+  const friend = (m: ChatMessage) => friends.find((f) => f.id === m.from);
+  const who = (m: ChatMessage) => (m.from === 'me' ? t('chat.me') : friend(m)?.name || t('sync.friendNoName'));
+  const play = (m: ChatMessage) =>
+    void playMorse(m.text, who(m)).then((ok) => ok || toast({ title: t('chat.noSound'), icon: 'info' }));
+  const toggle = (key: 'morseIn' | 'morseRaid' | 'morseOut') => useChatPrefs.setState({ [key]: !prefs[key] } as Partial<ChatPrefs>);
+  const status = rooms > 0 && online < rooms ? (online ? t('chat.someOffline') : t('chat.offline')) : null;
+
+  return (
+    <Sheet title={t('chat.title')} onClose={() => set({ chat: false })} body="chatsb">
+      {status && (
+        <p className="note warn chatnote">
+          <Ico n="alert" className="sm" />
+          {status}
+        </p>
+      )}
+      <ol className="chatlist" ref={list} aria-label={t('chat.messages')} tabIndex={0}>
+        {messages.length === 0 && <li className="mut small chatempty">{room || friends.length ? t('chat.empty') : t('chat.nobody')}</li>}
+        {messages.map((m) => (
+          <li key={m.id ? `${m.room}:${m.id}` : m.n} className={`cmsg${m.from === 'me' ? ' me' : ''}${m.id ? '' : m.failed ? ' bad' : ' wait'}`}>
+            <div className="cmeta">
+              <b style={m.from === 'me' ? undefined : { color: friendColor(friend(m)?.color ?? 0) }}>{who(m)}</b>
+              <small>{m.id ? format.when(m.at) : m.failed ? t(m.failed === 'rate' ? 'chat.tooMany' : 'chat.notSent') : t('chat.sending')}</small>
+              {/* A friend who turned the Morse code off for their messages is not played here either. */}
+              {(m.morse || m.from === 'me') && (
+                <button type="button" className="btn ghost ic sm" onClick={() => play(m)} aria-label={t('chat.playMorse')} title={t('chat.playMorse')}>
+                  <Ico n="sound" className="sm" />
+                </button>
+              )}
+            </div>
+            <p>{m.text}</p>
+            {m.failed && m.n && (
+              <div className="crow">
+                <button type="button" className="btn sm" onClick={() => resend(m.n!)}>
+                  <Ico n="refresh" className="sm" />
+                  {t('chat.retry')}
+                </button>
+                <button type="button" className="btn ghost sm" onClick={() => discard(m.n!)}>
+                  {t('chat.discard')}
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+      <div className="chatfoot">
+        {/* The Morse code playing (the bar that shows it elsewhere would cover the chat). */}
+        {playing && (
+          <div className="note chatnote chatplay" role="status">
+            <Ico n="sound" className="sm" />
+            <span className="grow">
+              <b>{t('chat.morseFrom', { name: playing.from })}</b>
+              <code aria-hidden="true">{playing.code}</code>
+            </span>
+            <button type="button" className="btn ghost sm" onClick={stopMorse}>
+              <Ico n="stop" className="sm" />
+              {t('chat.stopMorse')}
+            </button>
+          </div>
+        )}
+        {room ? (
+          <form className="chatin" onSubmit={submit}>
+            <textarea
+              value={text}
+              maxLength={MAX_TEXT}
+              rows={2}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={key}
+              placeholder={t('chat.placeholder')}
+              aria-label={t('chat.write')}
+            />
+            <button type="submit" className="btn" disabled={!text.trim()}>
+              <Ico n="send" />
+              {t('chat.send')}
+            </button>
+          </form>
+        ) : (
+          <div className="note chatnote">
+            <Ico n="info" className="sm" />
+            <span className="grow">{sharing ? t('chat.making') : t('chat.shareFirst')}</span>
+            {!sharing && (
+              <button type="button" className="btn sm" onClick={() => set({ chat: false, sheet: 'sync' })}>
+                {t('chat.toSync')}
+              </button>
+            )}
+          </div>
+        )}
+        <details className="chatset">
+          <summary>
+            <Ico n="sound" className="sm" />
+            {t('chat.morse')}
+          </summary>
+          <button type="button" className="tgl" role="switch" aria-checked={prefs.morseIn} onClick={() => toggle('morseIn')}>
+            <i />
+            {t('chat.morseIn')}
+          </button>
+          <button type="button" className="tgl" role="switch" aria-checked={prefs.morseIn && prefs.morseRaid} disabled={!prefs.morseIn} onClick={() => toggle('morseRaid')}>
+            <i />
+            {t('chat.morseRaid')}
+          </button>
+          <button type="button" className="tgl" role="switch" aria-checked={prefs.morseOut} onClick={() => toggle('morseOut')}>
+            <i />
+            {t('chat.morseOut')}
+          </button>
+          <p className="mut small">{t('chat.morseHelp')}</p>
+          <p className="mut small">{t('chat.privacy')}</p>
+        </details>
+      </div>
+    </Sheet>
+  );
+}

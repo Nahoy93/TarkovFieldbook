@@ -30,6 +30,10 @@ interface UI {
   lightbox: { src: string; caption?: string } | null;
   /** The map opens in raid mode (from the overview or the search). */
   raid: boolean;
+  /** Raid mode is on, on the map (the chat's Morse code may keep quiet then). */
+  raiding: boolean;
+  /** The chat between friends is open. */
+  chat: boolean;
   /** A quest to show on the map when it opens (from the quest's details). */
   focus: string | null;
   /** What was typed while the search was still loading: the search starts with it. */
@@ -50,11 +54,14 @@ export const useUI = create<UI>((set) => ({
   keys: false,
   lightbox: null,
   raid: false,
+  raiding: false,
+  chat: false,
   focus: null,
   seed: '',
   link: null,
   toasts: [],
-  set: (patch) => set(patch),
+  // The settings panel and the chat take the same place: one opens, the other closes.
+  set: (patch) => set(patch.sheet ? { ...patch, chat: false } : patch.chat ? { ...patch, sheet: false } : patch),
   toast: (t) => {
     const id = ++toastId;
     set((s) => ({ toasts: [...s.toasts.slice(-2), { ...t, id }] }));
@@ -64,12 +71,14 @@ export const useUI = create<UI>((set) => ({
 }));
 export const toast = (t: Omit<Toast, 'id'>) => useUI.getState().toast(t);
 
-export function Toasts() {
+/** The toasts, after `children` (what else is told there, such as the Morse code playing). */
+export function Toasts({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   const toasts = useUI((s) => s.toasts);
   const dismiss = useUI((s) => s.dismiss);
   return (
     <div className="toasts" role="status" aria-live="polite">
+      {children}
       {toasts.map((x) => (
         <div className="toast" key={x.id}>
           <span className="ti">
@@ -337,7 +346,7 @@ export function Confirm({ children, ask, onConfirm, className }: { children: Rea
 }
 
 /** A panel that slides in from the right (from the bottom on a phone). */
-export function Sheet({ title, onClose, children, head }: { title: string; onClose: () => void; children: ReactNode; head?: ReactNode }) {
+export function Sheet({ title, onClose, children, head, body }: { title: string; onClose: () => void; children: ReactNode; head?: ReactNode; body?: string }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -361,7 +370,7 @@ export function Sheet({ title, onClose, children, head }: { title: string; onClo
             <Ico n="close" />
           </button>
         </div>
-        <div className="sb">{children}</div>
+        <div className={body ? `sb ${body}` : 'sb'}>{children}</div>
       </div>
     </>
   );

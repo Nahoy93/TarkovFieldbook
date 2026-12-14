@@ -1409,6 +1409,9 @@ describe('progress from the game', () => {
 });
 
 describe('sharing with friends', () => {
+  // The browser's WebSocket, put back after a test that talks to the fake server's chat rooms.
+  const socket = globalThis.WebSocket;
+
   it('takes a device link pasted in the app, for when links open in the browser', async () => {
     setSyncServer('https://sync.test');
     try {
@@ -1430,6 +1433,7 @@ describe('sharing with friends', () => {
     const server = fakeServer(SYNC);
     const data = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).startsWith(SYNC) ? server.fetch(url, init) : data(url, init))));
+    vi.stubGlobal('WebSocket', server.WebSocket);
     setSyncServer(SYNC);
     try {
       // Erik has done Checking, so Delivery from the Past is his next quest on Customs; Anna is on Checking, like you.
@@ -1497,9 +1501,70 @@ describe('sharing with friends', () => {
     } finally {
       setSyncServer('');
       vi.stubGlobal('fetch', data);
+      vi.stubGlobal('WebSocket', socket);
       act(() => {
         useSync.setState(emptySync(), true);
         useUI.setState({ link: null });
+      });
+    }
+  });
+
+  it('chats with friends: reads theirs, says to share first, then sends once the player shares', async () => {
+    const SYNC = 'https://sync.test';
+    const server = fakeServer(SYNC);
+    const data = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).startsWith(SYNC) ? server.fetch(url, init) : data(url, init))));
+    vi.stubGlobal('WebSocket', server.WebSocket);
+    setSyncServer(SYNC);
+    try {
+      // Erik shares with you, with his chat room, where he wrote a moment ago.
+      const room = { id: 'r'.repeat(22), key: 'k'.repeat(43) };
+      server.claim(room.id, 't'.repeat(24));
+      await server.say(room, { v: 1, text: 'Customs i kväll?', n: 'e1' });
+      const erik = await server.share('Erik', { level: 6 }, 'pvp', room);
+      await open(`#/friend/${erik.id}.${erik.key}`);
+      const dialog = await screen.findByRole('dialog', { name: 'Lägg till en vän' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }));
+      fireEvent.click(await within(dialog).findByRole('button', { name: 'Inte nu' }));
+
+      // The top bar's chat button counts his message; the chat shows it, and that you share first to write.
+      const button = await screen.findByRole('button', { name: 'Chatt, 1 nytt meddelande' });
+      fireEvent.click(button);
+      const chat = await screen.findByRole('dialog', { name: 'Chatt' });
+      expect(await within(chat).findByText('Customs i kväll?')).toBeTruthy();
+      expect(within(chat).getByText('Erik')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Chatt' })).toBeTruthy();
+      expect(within(chat).queryByRole('textbox', { name: 'Meddelande' })).toBeNull();
+      fireEvent.click(within(chat).getByRole('button', { name: 'Dela med en vän' }));
+      expect(screen.queryByRole('dialog', { name: 'Chatt' })).toBeNull();
+      const panel = await screen.findByRole('tabpanel');
+      fireEvent.change(within(panel).getByRole('textbox', { name: 'Vem delar du med?' }), { target: { value: 'Erik' } });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Skapa länk' }));
+      await waitFor(() => expect(useSync.getState().room).not.toBeNull());
+      act(() => useUI.getState().set({ chat: true }));
+      expect(useUI.getState().sheet).toBe(false);
+
+      // Written and sent with Enter: shown as yours once the server has it, encrypted there.
+      const box = await screen.findByRole('textbox', { name: 'Meddelande' });
+      fireEvent.change(box, { target: { value: 'Ja, kl 20' } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      expect((box as HTMLTextAreaElement).value).toBe('');
+      const mine = () => screen.getByText('Ja, kl 20').closest('li') as HTMLElement;
+      expect((await screen.findByText('Ja, kl 20')) && mine().className).toBe('cmsg me wait');
+      await waitFor(() => expect(mine().className).toBe('cmsg me'));
+      const own = useSync.getState().room!;
+      expect(JSON.stringify((server.rooms.get(own.id) as { msgs: unknown[] }).msgs)).not.toContain('kl 20');
+
+      // The Morse code choices are the player's own, kept.
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Chatt' })).getByRole('switch', { name: 'Spela morse i raidläget' }));
+      expect(JSON.parse(localStorage.getItem('tarkovfieldbook.chat')!).state).toMatchObject({ morseIn: true, morseRaid: false, morseOut: true });
+    } finally {
+      setSyncServer('');
+      vi.stubGlobal('fetch', data);
+      vi.stubGlobal('WebSocket', socket);
+      act(() => {
+        useSync.setState(emptySync(), true);
+        useUI.setState({ link: null, chat: false, sheet: false });
       });
     }
   });

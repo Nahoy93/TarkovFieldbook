@@ -49,6 +49,18 @@ export interface SharedPosition {
   at: string;
 }
 
+/** A player's chat room (see sync/chat.ts): what friends get in the share, to listen. */
+export interface RoomLink {
+  id: string;
+  key: string;
+}
+
+/** The player's own chat room: with the token their devices post with, and when it was made. */
+export interface OwnRoom extends RoomLink {
+  token: string;
+  created: string;
+}
+
 export interface FriendPayload {
   v: 1;
   name: string;
@@ -56,6 +68,8 @@ export interface FriendPayload {
   profiles: Record<GameMode, FriendView>;
   /** Where they are, while they show it (from a screenshot of the raid going on). */
   pos?: SharedPosition;
+  /** Their chat room, where they write to the friends they share with. */
+  room?: RoomLink;
 }
 
 export interface DevicePayload {
@@ -70,9 +84,11 @@ export interface DevicePayload {
    * but a friend added again after that stays.
    */
   removed: Removed;
+  /** The player's chat room, the same on all their devices (none on devices from before the chat). */
+  room?: OwnRoom;
 }
 
-/** Removed shares and friends: id → when (ISO time). */
+/** Removed shares, friends and replaced chat rooms: id → when (ISO time). */
 export type Removed = Record<string, string>;
 
 /** How many removals are remembered: the oldest go first. */
@@ -134,10 +150,35 @@ export function readRemoved(value: unknown): Removed {
   return Object.fromEntries(valid.sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0)).slice(0, MAX_REMOVED));
 }
 
+/** A chat room's link with a valid id and key, or null. */
+export function readRoomLink(value: unknown): RoomLink | null {
+  return isObject(value) && LINK.test(String(value.id)) && KEY.test(String(value.key)) ? { id: String(value.id), key: String(value.key) } : null;
+}
+
+/** The player's own chat room with valid values, or null. */
+export function readOwnRoom(value: unknown): OwnRoom | null {
+  const link = readRoomLink(value);
+  if (!link || !isObject(value) || !/^[\w-]{22,64}$/.test(String(value.token))) return null;
+  const { created } = value;
+  if (typeof created !== 'string' || created.length > 40 || Number.isNaN(Date.parse(created))) return null;
+  return { ...link, token: String(value.token), created };
+}
+
+/**
+ * The room two copies keep: none that was replaced (its id is among the removals: a friend who was
+ * stopped had its link), else the newer, and the same on both when two were made at once.
+ */
+export function newerRoom(a: OwnRoom | null | undefined, b: OwnRoom | null | undefined, removed: Removed): OwnRoom | undefined {
+  const [x, y] = [a, b].map((room) => (room && !removed[room.id] ? room : undefined));
+  if (!x || !y) return x ?? y;
+  return x.created > y.created || (x.created === y.created && x.id < y.id) ? x : y;
+}
+
 /** A device payload from the server, with only valid values. */
 export function readDevicePayload(value: unknown): DevicePayload | null {
   if (!isObject(value) || value.v !== 1 || !isObject(value.profiles)) return null;
   const profiles = value.profiles;
+  const room = readOwnRoom(value.room);
   return {
     v: 1,
     name: text(value.name, MAX_NAME),
@@ -146,6 +187,7 @@ export function readDevicePayload(value: unknown): DevicePayload | null {
     shares: shares(value.shares),
     friends: friendLinks(value.friends),
     removed: readRemoved(value.removed),
+    ...(room && { room }),
   };
 }
 
@@ -166,12 +208,14 @@ export function readFriendPayload(value: unknown): FriendPayload | null {
   if (!isObject(value) || value.v !== 1 || !isObject(value.profiles)) return null;
   const profiles = value.profiles;
   const pos = readPosition(value.pos);
+  const room = readRoomLink(value.room);
   return {
     v: 1,
     name: text(value.name, MAX_NAME),
     updatedAt: text(value.updatedAt, 40),
     profiles: Object.fromEntries(MODES.map((m) => [m, forFriends(sanitizeProfile(profiles[m]))])) as Record<GameMode, FriendView>,
     ...(pos && { pos }),
+    ...(room && { room }),
   };
 }
 
@@ -230,6 +274,7 @@ function bothRemoved(mine: Removed, theirs: Removed): Removed {
 /** This device's payload and the server's, as one. */
 export function mergePayload(mine: DevicePayload, theirs: DevicePayload): DevicePayload {
   const removed = bothRemoved(mine.removed, theirs.removed);
+  const room = newerRoom(mine.room, theirs.room, removed);
   return {
     v: 1,
     name: mine.name || theirs.name,
@@ -238,5 +283,6 @@ export function mergePayload(mine: DevicePayload, theirs: DevicePayload): Device
     shares: union(mine.shares, theirs.shares, removed, (x) => x.created),
     friends: union(mine.friends, theirs.friends, removed, (x) => x.added),
     removed,
+    ...(room && { room }),
   };
 }

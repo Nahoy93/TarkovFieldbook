@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyProfile, type Profile } from '../state/profile.ts';
-import { forFriends, mergePayload, mergeProfile, readDevicePayload, readFriendPayload, type DevicePayload } from './merge.ts';
+import { forFriends, mergePayload, mergeProfile, newerRoom, readDevicePayload, readFriendPayload, readOwnRoom, type DevicePayload, type OwnRoom } from './merge.ts';
 
 const KEY = 'k'.repeat(43);
 const id = (c: string) => c.repeat(22);
@@ -85,6 +85,43 @@ describe('merging two copies of the progress', () => {
     expect(friend?.profiles.pvp).toEqual(forFriends({ ...emptyProfile(), level: 12, tasks: { debut: 'done' } }));
     expect(Object.keys(friend!.profiles.pvp)).not.toContain('items');
     expect(friend).not.toHaveProperty('pos');
+  });
+
+  it('keeps one chat room on all devices: the newer, but never one that was replaced', () => {
+    const room = (c: string, created: string): OwnRoom => ({ id: id(c), key: KEY, token: id('t'), created });
+    const old = room('a', '2026-12-14T10:00:00.000Z');
+    const made = room('b', '2026-12-14T11:00:00.000Z');
+    const same = room('c', '2026-12-14T11:00:00.000Z');
+    expect(newerRoom(old, made, {})).toBe(made);
+    expect(newerRoom(made, old, {})).toBe(made);
+    expect(newerRoom(undefined, old, {})).toBe(old);
+    expect(newerRoom(null, undefined, {})).toBeUndefined();
+    // Made at the same moment on two devices: both keep the same one.
+    expect(newerRoom(made, same, {})).toBe(made);
+    expect(newerRoom(same, made, {})).toBe(made);
+    // A room replaced when a share stopped (that friend had its link) does not come back from a device
+    // that had not heard; with no other, there is none until a new one is made.
+    expect(newerRoom(made, old, { [made.id]: '2026-12-14T12:00:00.000Z' })).toBe(old);
+    expect(newerRoom(made, undefined, { [made.id]: '2026-12-14T12:00:00.000Z' })).toBeUndefined();
+
+    const payload = (r?: OwnRoom, removed: Record<string, string> = {}): DevicePayload => ({
+      v: 1,
+      name: '',
+      updatedAt: old.created,
+      profiles: { pvp: emptyProfile(), pve: emptyProfile(), seasonal: emptyProfile() },
+      shares: [],
+      friends: [],
+      removed,
+      ...(r && { room: r }),
+    });
+    expect(mergePayload(payload(old), payload(made)).room).toBe(made);
+    expect(mergePayload(payload(made), payload(undefined, { [made.id]: same.created })).room).toBeUndefined();
+    expect(readDevicePayload(JSON.parse(JSON.stringify(payload(made))))?.room).toEqual(made);
+    expect(readDevicePayload({ ...payload(), room: { ...made, token: 'short' } })).not.toHaveProperty('room');
+    expect(readOwnRoom({ ...made, created: 'yesterday' })).toBeNull();
+    // A friend gets the room's link, never the token their devices would post with.
+    expect(readFriendPayload({ v: 1, name: 'Erik', profiles: {}, room: made })?.room).toEqual({ id: made.id, key: KEY });
+    expect(readFriendPayload({ v: 1, name: 'Erik', profiles: {}, room: { id: '../x', key: KEY } })).not.toHaveProperty('room');
   });
 
   it("reads a friend's position only when every part of it is valid", () => {

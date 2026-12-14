@@ -206,6 +206,12 @@ function MapView({ info }: { info: MapInfo }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The chat may keep its Morse code quiet in raid mode, as the player chooses.
+  useEffect(() => {
+    useUI.getState().set({ raiding: raid });
+    return () => useUI.getState().set({ raiding: false });
+  }, [raid]);
+
   // Raid mode keeps the screen awake where the browser allows it.
   useEffect(() => {
     if (!raid) return;

@@ -15,8 +15,9 @@ export function syncOrigin(url: string | undefined): string {
 /**
  * The content security policy of the built site: scripts, data and fonts only from the site itself,
  * pictures also from the wiki's picture host, and requests also to the sync server when the build
- * has one. A new picture source must be added here. Inline style attributes stay allowed: Leaflet's
- * markers and the map legend set colours in their markup.
+ * has one, with its WebSockets for the chat (named both ways: older browsers check the wss: address).
+ * A new picture source must be added here. Inline style attributes stay allowed: Leaflet's markers
+ * and the map legend set colours in their markup.
  */
 export const contentPolicy = (sync = '') =>
   [
@@ -24,7 +25,7 @@ export const contentPolicy = (sync = '') =>
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://static.wikia.nocookie.net",
-    `connect-src 'self'${sync ? ` ${sync}` : ''}`,
+    `connect-src 'self'${sync ? ` ${sync} ${sync.replace(/^http/, 'ws')}` : ''}`,
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",
