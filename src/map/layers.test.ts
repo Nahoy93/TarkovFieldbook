@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxType } from './layers.ts';
+import { boxType, layerOf } from './layers.ts';
 
 describe('boxType', () => {
   it('gives one name to a type the wiki writes several ways', () => {
@@ -22,5 +22,11 @@ describe('boxType', () => {
     expect(boxType({ kind: 'container', title: 'Cash Register (locked)' })).toBe('Cash register');
     expect(boxType({ kind: 'container', title: 'PC' })).toBe('PC');
     expect(boxType({ kind: 'gun', title: 'NSV "Utyos" heavy machine gun' })).toBe('Stationary weapon');
+  });
+});
+
+describe('layers', () => {
+  it('has a layer each for cultists, raiders and sniper scavs', () => {
+    expect((['cultist', 'raider', 'sniper'] as const).map((kind) => layerOf(kind).id)).toEqual(['cultists', 'raiders', 'snipers']);
   });
 });

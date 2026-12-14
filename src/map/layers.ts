@@ -8,7 +8,9 @@ export type LayerId =
   | 'shared'
   | 'transit'
   | 'boss'
-  | 'enemies'
+  | 'cultists'
+  | 'raiders'
+  | 'snipers'
   | 'locked'
   | 'keys'
   | 'caches'
@@ -17,7 +19,7 @@ export type LayerId =
   | 'spawns'
   | 'containers';
 
-export type Glyph = 'quest' | 'exit' | 'boss' | 'cult' | 'lock' | 'key' | 'cache' | 'switch' | 'item' | 'spawn' | 'box' | 'photo';
+export type Glyph = 'quest' | 'exit' | 'boss' | 'cult' | 'raider' | 'sniper' | 'lock' | 'key' | 'cache' | 'switch' | 'item' | 'spawn' | 'box' | 'photo';
 
 export interface Layer {
   id: LayerId;
@@ -38,7 +40,9 @@ export const LAYERS: Layer[] = [
   { id: 'shared', kinds: ['sharedExit'], glyph: 'exit', color: 'var(--c-shared)', on: true },
   { id: 'transit', kinds: ['transit'], glyph: 'exit', color: 'var(--c-transit)', on: true },
   { id: 'boss', kinds: ['boss'], glyph: 'boss', color: 'var(--c-boss)', on: true },
-  { id: 'enemies', kinds: ['cultist', 'raider', 'sniper'], glyph: 'cult', color: 'var(--c-cult)', on: false },
+  { id: 'cultists', kinds: ['cultist'], glyph: 'cult', color: 'var(--c-cult)', on: false },
+  { id: 'raiders', kinds: ['raider'], glyph: 'raider', color: 'var(--c-boss)', on: false },
+  { id: 'snipers', kinds: ['sniper'], glyph: 'sniper', color: 'var(--c-scav)', on: false },
   { id: 'locked', kinds: ['locked'], glyph: 'lock', color: 'var(--c-key)', on: false },
   { id: 'keys', kinds: ['key', 'keycard'], glyph: 'key', color: 'var(--c-key)', on: false },
   { id: 'caches', kinds: ['cache'], glyph: 'cache', color: 'var(--c-cache)', on: false },
@@ -99,6 +103,10 @@ export const GLYPHS: Record<Glyph, string> = {
   boss:
     '<path d="M0-10C-6.5-10-10-5.5-10 0C-10 3.5-8 5.5-6 6.5V10H6V6.5C8 5.5 10 3.5 10 0C10-5.5 6.5-10 0-10Z" fill="currentColor"/><circle cx="-4" cy="-0.5" r="2.6" class="dk"/><circle cx="4" cy="-0.5" r="2.6" class="dk"/><path d="M-2 6.5V10M2 6.5V10" class="dks"/>',
   cult: '<path d="M0-11C-6-11-9-4-9 3V10H9V3C9-4 6-11 0-11Z" fill="currentColor"/><ellipse cy="1" rx="4" ry="5" class="dk"/>',
+  raider:
+    '<path d="M-9.5 4.5C-9.5-4.5-5-9.5 0-9.5S9.5-4.5 9.5 4.5Z" fill="currentColor"/><rect x="-11" y="3.5" width="22" height="4.5" rx="2" fill="currentColor"/><path d="M-5.5-1H5.5" class="dks"/>',
+  sniper:
+    '<circle r="8" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M0-11V-4M0 4V11M-11 0H-4M4 0H11" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle r="2.2" fill="currentColor"/>',
   lock: '<path d="M-4.5-1.5V-5a4.5 4.5 0 0 1 9 0v3.5" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="-8" y="-2" width="16" height="11" rx="2" fill="currentColor"/><circle cy="3" r="2" class="dk"/>',
   key: '<circle cx="-4.5" r="5.5" fill="currentColor"/><circle cx="-4.5" r="2" class="dk"/><path d="M0-2H10V2H7.5V5H5V2H0Z" fill="currentColor"/>',
   cache: '<rect x="-9.5" y="-7" width="19" height="14" rx="2" fill="currentColor"/><path d="M-9.5-2H9.5M-3-7V7M3-7V7" class="dks"/>',
