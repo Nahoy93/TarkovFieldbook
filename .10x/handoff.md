@@ -2,6 +2,23 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** improvements, step 5 of 7: the player's position on the map from a screenshot (F3, see `.10x/decisions/sde/improvements-batch-5.md`), built on top of step 6; F2 (which map the log says) waits for the owner's log folder
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- Chrome or Edge on a computer, Customs: "Din position" asks for a folder; pick the game's `Documents/Escape from Tarkov/Screenshots`. Take a screenshot in a raid (Print Screen): the white dot shows where you stand, the beam where you look, and the status says "Du, enligt skärmdumpen från …".
+- Open another map: the status says the screenshot was not taken there; Terminal says it cannot show a position. Stop with the cross; the next click uses the same folder (after a reload the browser may ask for its permission again).
+- A folder without screenshots offers "Välj mapp" and says where the game saves them. Firefox or a phone: no button.
+- The deploy run: no "Map pictures changed" warning while the wiki keeps its pictures.
+
+**What to review**
+- `parseShot`, `headingOn` and `placeShot` in `src/map/position.ts`; whether the rotation's order and direction match a real screenshot.
+- `followShots` in `src/app/shots.ts` (the remembered folder, a refused permission, polling and focus), and `addPositions` in `scripts/data/build-maps.ts`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 6: share and sync with friends)
+
 **Feature:** improvements, step 6 of 7: share and sync with friends (see `.10x/decisions/sde/improvements-batch-6.md`), built on top of step 7
 
 **What to test**
@@ -16,8 +33,6 @@
 - `sync/worker.ts` (tokens, versions, the 180-day alarm, origins) and `src/sync/crypto.ts`.
 - `mergePayload`, `union` and `readRemoved` in `src/sync/merge.ts`; `round`, `adopt`, `leave` and `restart` in `src/sync/engine.ts` (no share is written after it was stopped).
 - `parseLink` and `readLink` in `src/app/route.ts`, and the link effect in `src/App.tsx` (the key leaves the address at once).
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 7: hideout and offline)
 
