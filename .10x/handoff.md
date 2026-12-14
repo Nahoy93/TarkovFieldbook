@@ -2,7 +2,7 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** improvements, step 7 of 7: hideout and offline (see `.10x/decisions/sde/improvements-batch-7.md`), built in part on top of step 4 (pull request); where items are found and crafts and barters follow in a second pull request
+**Feature:** improvements, step 7 of 7: hideout and offline (see `.10x/decisions/sde/improvements-batch-7.md`), built in part on top of step 4's first part (live, #10); where items are found and crafts and barters follow in a second pull request
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
