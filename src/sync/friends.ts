@@ -1,11 +1,12 @@
 /**
- * What the friends' shares say about quests, for the map and the overview: each friend's active
- * quests in the shown mode, worked out from their progress like the player's own; the player's
- * quests they share; and their quests on a map that the player does not have.
+ * What the friends' shares say, for the map and the overview: each friend's active quests in the
+ * shown mode, worked out from their progress like the player's own; the player's quests they share;
+ * their quests on a map that the player does not have; and where they are, while they show it.
  */
 import { useMemo } from 'react';
-import type { GameMode, MapData, Task } from '../data/types.ts';
+import type { GameMode, MapData, MapPlan, Task } from '../data/types.ts';
 import { computeTaskStates, isChosenAway, isForFaction } from '../domain/quests.ts';
+import { FRESH, placeShot } from '../map/position.ts';
 import { pinDone, questsOnMap, type QuestOnMap } from '../map/quests.ts';
 import type { MapInfo, Model } from '../app/model.ts';
 import { FRIEND_COLORS } from './merge.ts';
@@ -107,3 +108,36 @@ export function useFriendQuests(m: Model): FriendQuests[] {
   const tasks = m.b.data.tasks;
   return useMemo(() => friendQuests(friends, mode, tasks), [friends, mode, tasks]);
 }
+
+/** How often the friends are read while the map is open and someone shows where they are. */
+export const POSITIONS_EVERY = 20_000;
+
+/** A friend's position on a map's picture, from their newest screenshot. */
+export interface FriendPosition {
+  id: string;
+  name: string;
+  color: number;
+  x: number;
+  y: number;
+  /** Degrees on the picture: 0 is right, 90 is down. */
+  heading?: number;
+  /** When the screenshot was taken (ISO time). */
+  at: string;
+}
+
+/** Whether a position is from the raid going on (a clock a little ahead counts as now). */
+const fresh = (at: string, now: number) => now - Date.parse(at) <= FRESH;
+
+/** The friends shown on the map who show where they are on this map, in this mode, from the raid going on. */
+export function friendsHere(friends: Friend[], mode: GameMode, mapId: string, plan: Pick<MapPlan, 'width' | 'height' | 'position'> | undefined, now: number): FriendPosition[] {
+  if (!plan) return [];
+  return friends.flatMap((f) => {
+    const pos = f.data?.pos;
+    if (f.hidden || f.gone || !pos || pos.mode !== mode || pos.mapId !== mapId || !fresh(pos.at, now)) return [];
+    const placed = placeShot(plan, pos);
+    return placed ? [{ id: f.id, name: f.name, color: f.color, ...placed, at: pos.at }] : [];
+  });
+}
+
+/** Whether a friend shown on the map shows where they are now, on any map. */
+export const anyFriendPlaced = (friends: Friend[], now: number) => friends.some((f) => !f.hidden && !f.gone && !!f.data?.pos && fresh(f.data.pos.at, now));

@@ -6,6 +6,9 @@
  */
 import type { MapPlan, MapPosition } from '../data/types.ts';
 
+/** A screenshot shows where the player is for this long (about a raid): older ones are from another raid. */
+export const FRESH = 30 * 60_000;
+
 export interface Shot {
   /** The file's name. */
   name: string;
@@ -54,7 +57,7 @@ export function headingOn(p: MapPosition, [qx, qy, qz, qw]: Shot['q']): number |
 }
 
 /** Where the screenshot puts the player on this map, if the map has a transform and the point is on it. */
-export function placeShot(plan: Pick<MapPlan, 'width' | 'height' | 'position'>, shot: Shot): { x: number; y: number; heading?: number } | null {
+export function placeShot(plan: Pick<MapPlan, 'width' | 'height' | 'position'>, shot: Pick<Shot, 'x' | 'z' | 'q'>): { x: number; y: number; heading?: number } | null {
   if (!plan.position) return null;
   const [x, y] = toPicture(plan.position, shot.x, shot.z);
   if (x < 0 || y < 0 || x > plan.width || y > plan.height) return null;

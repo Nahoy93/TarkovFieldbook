@@ -2,6 +2,26 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** the position follows the screenshots by itself, and friends see it (see `.10x/decisions/sde/position-follow-and-share.md`)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- Chrome or Edge on a computer, a build with `VITE_SYNC_URL`: on a map, "Din position", pick the Screenshots folder, take a screenshot in the game (or put a file named like one in the folder): you show up within 3 seconds. Reload: you are followed again without a click, or the map offers "Visa" once; that click shows no folder picker.
+- Share and sync: "Visa vännerna var du är" is on. Make a link for a friend and open it in another browser profile; follow the screenshots there too, open the same map: your dot shows there in your colour with "Namn · nyss" within about 20 seconds, and moves with each new screenshot. Your own chip says "· dina vänner ser den".
+- Turn the switch off, or stop showing your position: the friend's dot goes within 20 seconds. A screenshot older than 30 minutes is not shown to friends.
+- A phone: no switch (it cannot read the folder), but a friend's dot shows on its map.
+- A long chip (no screenshots in the folder) stays beside the panel on a computer.
+
+**What to review**
+- `resumeShots`, `follow` and the flag in `src/app/shots.ts` and `src/app/logsFolder.ts`.
+- `watchPosition` and `mapShown` in `src/sync/position.ts`: which map a screenshot is placed on.
+- `readPosition` and `FriendPayload.pos` in `src/sync/merge.ts`; `setPosition`, `sharedPosition`, `setSharePosition` and `refreshFriends(all, every)` in `src/sync/engine.ts`.
+- `friendsHere` in `src/sync/friends.ts`, the dots in `src/pages/LMap.tsx`, and the faster reads and the chips in `src/pages/MapPage.tsx`.
+
+## Handoff history
+
+### SDE → QA / review (the chosen quest row slid under the next one)
+
 **Feature:** a fix after the review: the chosen quest row slid under the next one (see `.10x/decisions/sde/improvements-batch-1.md`, "Later fixes")
 
 **What to test**
@@ -13,8 +33,6 @@
 
 **What to review**
 - `select.sel` in `src/styles/app.css` and in the touch rules of `src/styles/more.css`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 4, second part: where cultists appear)
 

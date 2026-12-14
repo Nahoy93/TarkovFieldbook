@@ -34,11 +34,28 @@ export interface FriendLink {
 /** What a friend sees of one mode's progress. */
 export type FriendView = Pick<Profile, 'faction' | 'level' | 'tasks' | 'started' | 'objectives' | 'hideout' | 'traders'>;
 
+/**
+ * Where the player is, from their newest screenshot in the game, for friends to see on the same map.
+ * A screenshot's name has no map: this is the map the player's own app put it on.
+ */
+export interface SharedPosition {
+  mapId: string;
+  mode: GameMode;
+  /** The position in the game, in metres (x and z), and the rotation (a quaternion), as the screenshot's name has them. */
+  x: number;
+  z: number;
+  q: [number, number, number, number];
+  /** When the screenshot was taken (ISO time). */
+  at: string;
+}
+
 export interface FriendPayload {
   v: 1;
   name: string;
   updatedAt: string;
   profiles: Record<GameMode, FriendView>;
+  /** Where they are, while they show it (from a screenshot of the raid going on). */
+  pos?: SharedPosition;
 }
 
 export interface DevicePayload {
@@ -132,15 +149,29 @@ export function readDevicePayload(value: unknown): DevicePayload | null {
   };
 }
 
+/** A shared position with only valid values, or null. */
+export function readPosition(value: unknown): SharedPosition | null {
+  if (!isObject(value)) return null;
+  const { mapId, mode, x, z, q, at } = value;
+  const metres = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 100_000;
+  const part = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 2;
+  if (typeof mapId !== 'string' || !/^[\w-]{1,60}$/.test(mapId) || !MODES.includes(mode as GameMode)) return null;
+  if (!metres(x) || !metres(z) || !Array.isArray(q) || q.length !== 4 || !q.every(part)) return null;
+  if (typeof at !== 'string' || at.length > 40 || Number.isNaN(Date.parse(at))) return null;
+  return { mapId, mode: mode as GameMode, x, z, q: [q[0], q[1], q[2], q[3]], at };
+}
+
 /** A friend's share from the server, with only valid values. */
 export function readFriendPayload(value: unknown): FriendPayload | null {
   if (!isObject(value) || value.v !== 1 || !isObject(value.profiles)) return null;
   const profiles = value.profiles;
+  const pos = readPosition(value.pos);
   return {
     v: 1,
     name: text(value.name, MAX_NAME),
     updatedAt: text(value.updatedAt, 40),
     profiles: Object.fromEntries(MODES.map((m) => [m, forFriends(sanitizeProfile(profiles[m]))])) as Record<GameMode, FriendView>,
+    ...(pos && { pos }),
   };
 }
 

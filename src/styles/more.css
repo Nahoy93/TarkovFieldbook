@@ -2608,6 +2608,28 @@ details.newdata[open] > summary {
     opacity: 0;
   }
 }
+/* A friend who shows where they are: a dot in their colour, a beam where they look, and a label */
+.mate svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+}
+.mate .beam {
+  fill: currentColor;
+  fill-opacity: 0.35;
+}
+.mate .out {
+  fill: currentColor;
+  stroke: rgb(15 17 13 / 0.9);
+  stroke-width: 2.4;
+}
+.mate .in {
+  fill: #fff;
+}
+.leaflet-tooltip.matelabel {
+  padding: 2px 6px;
+  font-size: 12px;
+}
 /* What the position shows now: at the top, under the raid bar when that is shown */
 .mechip {
   left: 50%;

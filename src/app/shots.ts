@@ -2,17 +2,15 @@
  * The player's position on the map, from the game's Screenshots folder (Chrome and Edge on a
  * computer): the game names each screenshot after where the player stands (see map/position.ts), so
  * a screenshot taken in a raid shows them on the map. Only the files' names are read, never the
- * pictures, and nothing leaves the computer. The folder is remembered, so following it again takes
- * one click.
+ * pictures. The folder is remembered, and so is following it: the next visit follows it again by
+ * itself, or after one click when the browser wants its permission again.
  */
 import { create } from 'zustand';
-import { newestShot, parseShot, type Shot } from '../map/position.ts';
-import { permission, pickFolder, saveFolder, savedFolder, type LogsFolder } from './logsFolder.ts';
+import { FRESH, newestShot, parseShot, type Shot } from '../map/position.ts';
+import { canFollow, permission, pickFolder, saveFolder, savedFolder, setFollowing, wasFollowing, type LogsFolder } from './logsFolder.ts';
 
 /** How often the folder is looked at, in milliseconds (and whenever the page gets the focus back). */
 const EVERY = 3000;
-/** A screenshot from before the start is shown when it is at most this old (the raid going on now). */
-const FRESH = 30 * 60_000;
 
 export interface Shots {
   /** Whether the folder is followed now. */
@@ -23,9 +21,14 @@ export interface Shots {
   found: number;
   /** The newest screenshot: taken since the start, or shortly before it. */
   shot: Shot | null;
+  /**
+   * The remembered folder's name when the player followed it before the page reloaded and the
+   * browser wants a click before the app reads it again.
+   */
+  resume: string | null;
 }
 
-const OFF: Shots = { on: false, folder: '', found: 0, shot: null };
+const OFF: Shots = { on: false, folder: '', found: 0, shot: null, resume: null };
 export const useShots = create<Shots>(() => OFF);
 
 let stop: (() => void) | null = null;
@@ -48,17 +51,48 @@ export async function followShots(pick = false): Promise<void> {
   let folder = pick || refused ? null : await savedFolder('shots');
   if (folder && (await permission(folder, true)) !== 'granted') {
     refused = true;
+    // Turned down: the map no longer offers to go on with it.
+    setFollowing(false, 'shots');
+    useShots.setState({ resume: null });
     throw new DOMException('The folder was not allowed', 'AbortError');
   }
   folder ??= await pickFolder({ id: 'tarkov-screenshots', startIn: 'documents' });
-  const root = folder;
-  const names = await shotNames(root);
+  await follow(folder);
   refused = false;
-  stopShots();
+}
+
+/**
+ * After a reload, follows the folder again if the player was following it: at once when the browser
+ * still lets the app read it, else the map offers one click (`resume`).
+ */
+export async function resumeShots(): Promise<void> {
+  if (!wasFollowing('shots') || !canFollow() || useShots.getState().on) return;
+  const folder = await savedFolder('shots');
+  if (!folder) {
+    setFollowing(false, 'shots');
+    return;
+  }
+  if ((await permission(folder, false)) !== 'granted') {
+    useShots.setState({ resume: folder.name });
+    return;
+  }
+  try {
+    await follow(folder);
+  } catch {
+    // Moved or deleted: the map's button asks for the folder again.
+    setFollowing(false, 'shots');
+  }
+}
+
+/** Follows a folder the app may read: the screenshot of the raid going on now, then each new one. */
+async function follow(root: LogsFolder): Promise<void> {
+  const names = await shotNames(root);
+  halt();
   void saveFolder(root, 'shots');
+  setFollowing(true, 'shots');
   const seen = new Set(names);
   const recent = newestShot(names);
-  useShots.setState({ on: true, folder: root.name, found: names.length, shot: recent && Date.now() - recent.at.getTime() <= FRESH ? recent : null });
+  useShots.setState({ on: true, folder: root.name, found: names.length, shot: recent && Date.now() - recent.at.getTime() <= FRESH ? recent : null, resume: null });
 
   let alive = true;
   let busy = false;
@@ -88,8 +122,14 @@ export async function followShots(pick = false): Promise<void> {
   };
 }
 
-export function stopShots(): void {
+function halt() {
   stop?.();
   stop = null;
+}
+
+/** The player stops following the folder (the next visit does not follow it either). */
+export function stopShots(): void {
+  halt();
+  setFollowing(false, 'shots');
   useShots.setState(OFF);
 }

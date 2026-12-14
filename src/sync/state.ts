@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { friendLinks, readFriendPayload, readRemoved, type FriendLink, type FriendPayload, type Removed, type Share } from './merge.ts';
+import { friendLinks, readFriendPayload, readPosition, readRemoved, type FriendLink, type FriendPayload, type Removed, type SharedPosition, type Share } from './merge.ts';
 
 /** This device's link to the player's own record, and the version it last had. */
 export interface Me {
@@ -41,12 +41,27 @@ export interface SyncState {
   removed: Removed;
   /** A fingerprint of what each share last got, so a share is written only when it changes. */
   sent: Record<string, string>;
+  /** Where the player is, from their screenshots, for the shares (not for their own devices). */
+  position: SharedPosition | null;
+  /** Whether friends see the position (on unless the player turns it off). */
+  sharePosition: boolean;
   status: SyncStatus;
 }
 
 export const SYNC_KEY = 'tarkovfieldbook.sync';
 
-export const emptySync = (): SyncState => ({ name: '', me: null, dirty: false, shares: [], friends: [], removed: {}, sent: {}, status: 'off' });
+export const emptySync = (): SyncState => ({
+  name: '',
+  me: null,
+  dirty: false,
+  shares: [],
+  friends: [],
+  removed: {},
+  sent: {},
+  position: null,
+  sharePosition: true,
+  status: 'off',
+});
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -89,6 +104,8 @@ export function sanitizeSync(value: unknown): Omit<SyncState, 'status'> {
     friends,
     removed: readRemoved(value.removed),
     sent: isObject(value.sent) ? Object.fromEntries(Object.entries(value.sent).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {},
+    position: readPosition(value.position),
+    sharePosition: value.sharePosition !== false,
   };
 }
 

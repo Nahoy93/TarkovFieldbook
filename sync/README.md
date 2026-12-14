@@ -13,7 +13,7 @@ Each record is one [Durable Object](https://developers.cloudflare.com/durable-ob
 - when it was last written,
 - the SHA-256 of the write token: only a device that has the token can change or delete the record.
 
-A record not written for 180 days is deleted (an alarm on the object). A player's own record holds all their progress, their shares and their friends' links; a share holds only what a friend sees (faction, level, quests, ticked objectives, hideout and loyalty levels) and is written by the player's devices whenever that changes. Stopping a share deletes its record, so that friend's link stops working; the others go on.
+A record not written for 180 days is deleted (an alarm on the object). A player's own record holds all their progress, their shares and their friends' links; a share holds only what a friend sees (faction, level, quests, ticked objectives, hideout and loyalty levels, and, while the player's map shows where they are from a screenshot in the game, that position, the map and the game mode, for 30 minutes after the screenshot) and is written by the player's devices whenever that changes. Stopping a share deletes its record, so that friend's link stops working; the others go on.
 
 The server answers only pages from the origins in `ORIGINS` (wrangler.jsonc). Cloudflare's own logs (observability) are off.
 
@@ -39,7 +39,7 @@ Then start the app with the address (from the repository root): `VITE_SYNC_URL=h
 
 ## Putting it online
 
-It costs nothing on Cloudflare's free plan for a group of friends. The free plan allows 100,000 requests a day to Durable Objects and 5 GB of stored data, and its daily limits reset at 00:00 UTC. Each open app reads its own record about once a minute and each friend's every three minutes: five friends who play four hours a day make a few thousand requests. Above a limit, requests fail until the reset; the app then says it could not sync and tries again later.
+It costs nothing on Cloudflare's free plan for a group of friends. The free plan allows 100,000 requests a day to Durable Objects and 5 GB of stored data, and its daily limits reset at 00:00 UTC. Each open app reads its own record about once a minute and each friend's every three minutes: five friends who play four hours a day make a few thousand requests. While the map is open and the player follows their screenshots, or a friend shows where they are, the friends are read every 20 seconds, and each new screenshot writes each of the player's shares once: five friends who do that for four hours make about 20,000 requests, a fifth of the free plan's day. Above a limit, requests fail until the reset; the app then says it could not sync and tries again later.
 
 The steps follow Cloudflare's documentation as of 14 Dec 2026 ([GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/), [account and zone IDs](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/), [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/), [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing)).
 
