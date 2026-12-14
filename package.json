@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "data": "node scripts/fetch-data.ts",
     "data:fixtures": "node scripts/fetch-data.ts --fixtures",
+    "places:review": "node scripts/guide-places/review.ts",
     "test": "vitest run",
     "typecheck": "tsc -b",
     "lint": "oxlint"

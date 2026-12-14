@@ -39,6 +39,7 @@ npm run dev
 | `npm run dev` | Start the dev server |
 | `npm run data` | Fetch fresh game data for PvP, PvE and the seasonal mode from the wiki (`-- --mode pve` builds one mode) |
 | `npm run data:fixtures` | Build the game data from the sample wiki pages, without network |
+| `npm run places:review` | Open the review view for the objectives' places, at http://localhost:5199 (after `npm run data`; see `scripts/guide-places/README.md`) |
 | `npm test` | Run the unit and component tests (Vitest) |
 | `npm run typecheck` | Type check the app and the scripts |
 | `npm run lint` | Lint with oxlint |
@@ -55,7 +56,7 @@ What it reads:
 - **Hideout**: the module tables on the Hideout page (items, station, trader and skill requirements, build times).
 - **Traders**: the trader pages (loyalty levels and their requirements, portraits, and the quest that opens a trader: "To get access to Jaeger you need to complete the quest [[Introduction]]", which every quest of that trader then needs).
 - **Maps**: the location pages (description, raid time, players, extracts and transits with their conditions, bosses, keys, map pictures) and the wiki's interactive map pages (`Map:Customs`): the map picture, its size, and every marker with its kind, position, text, links and picture.
-- **Quest places and pictures** (`public/data/maps.json`, `scripts/data/build-maps.ts`, shared by the modes and loaded with the map view): the wiki has no quest markers, so a quest gets the markers its objectives point to: the spawn of a key to find, the door of a key to use, a boss to kill, an extract to leave through, a switch or an item it names. The pictures are those in the Guide section of each quest page, with their captions. Places that a guide's map picture marks in red come from `scripts/data/guide-places.json` (199 places for 125 quests): the pictures were matched with the interactive maps' pictures and their rings and outlines read and checked by eye, now and then and not daily (`scripts/guide-places/README.md`), so they can be a little off.
+- **Quest places and pictures** (`public/data/maps.json`, `scripts/data/build-maps.ts`, shared by the modes and loaded with the map view): the wiki has no quest markers, so a quest gets the markers its objectives point to: the spawn of a key to find, the door of a key to use, a boss to kill, an extract to leave through, a switch or an item it names. The pictures are those in the Guide section of each quest page, with their captions. Places that a guide's map picture marks in red come from `scripts/data/guide-places.json` (199 places for 125 quests): the pictures were matched with the interactive maps' pictures and their rings and outlines read and checked by eye, now and then and not daily (`scripts/guide-places/README.md`), so they can be a little off. Which objective a pin is for where the words do not say (the door of a key the quest needs, a place several objectives share), and places no marker or picture gives, were approved by hand in a small review view (`npm run places:review`) and are kept in `scripts/data/objective-places.json`.
 - **Your position on the map** (`scripts/data/map-positions.json`): how a position in the game becomes a point on each interactive map's picture. It was made once from tarkov.dev's extract positions, matched by name with the wiki's extract markers (10 maps; at the extracts it was made from, game and picture are 1 to 9 metres apart on average), and is only used with the picture it was made for: when the wiki changes a map's picture, the data step warns and that map shows no position until it is made again.
 - **Gunsmith builds** (`scripts/data/wiki-gunsmith.ts`): the "[[M4A1]] specifications:" lists of a Gunsmith page's Guide, read into stats with their limits ("45 or greater ergonomics" is ≥ 45) and named parts, and the Build section's tabber: each weapon's shopping list (attachment, sold by, loyalty level; "<hr/>" separates traders) and its modding screen and inspect view pictures. Pages with several weapons ("PP-19-01 Shop. List") are paired by the tab's name.
 - **Items**: the pages the quests, the hideout and the maps link to, for icons and to tell keys and quest items apart. Pictures are linked from the wiki's image server, not copied.
@@ -81,7 +82,7 @@ All progress is stored in the browser's `localStorage`, separately for PvP, PvE 
 
 ```
 scripts/            data snapshot script (reading the wiki, building the snapshots) and its tests
-scripts/guide-places/  how the places marked in the guides' map pictures were found (run by hand)
+scripts/guide-places/  how the places marked in the guides' map pictures were found, and the review view for the objectives' places (run by hand)
 fixtures/wiki/      sample wiki pages in the wiki's format, for tests and the offline data build
 src/data/           data types and loading
 src/domain/         quest, hideout and item logic, with tests

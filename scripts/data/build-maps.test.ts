@@ -61,6 +61,24 @@ describe('buildMapData', () => {
     ]);
     expect(data.pins.checking[1].image).toMatch(/\/Checking_Map\.png\/revision\/latest$/);
   });
+
+  it('links the places approved by hand and adds those no pin is at', async () => {
+    const watch = 'Find the Bronze pocket watch on Customs';
+    const data = buildMapData(await fixtureBundle(TODAY), 'fixtures', FIXTURE_GUIDE_PLACES, {}, undefined, {
+      checking: [
+        // The key's door is where the watch is: the words cannot say so.
+        { map: 'customs', x: 2290, y: 1090, objectives: [watch], why: 'The watch is in the tanker truck.' },
+        { map: 'customs', x: 3000, y: 900, r: 50, objectives: [watch], title: 'The other truck', picture: 'Checking_Map.png', why: 'The guide picture marks it.' },
+        { map: 'customs', x: 10, y: 10, objectives: ['An objective the wiki no longer has'], why: 'Gone.' },
+      ],
+    });
+    expect(data.pins.checking.map((p) => [p.reason, p.x, p.y, p.r, p.title, p.objective])).toEqual([
+      ['door', 2296, 1083, undefined, 'Tanker Truck', 0],
+      ['marked', 1180, 1610, 90, 'Truck location marked on map', undefined],
+      ['marked', 3000, 900, 50, 'The other truck', 0],
+    ]);
+    expect(data.pins.checking[2].image).toMatch(/\/Checking_Map\.png\/revision\/latest$/);
+  });
 });
 
 describe('addCaches', () => {

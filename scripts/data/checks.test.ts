@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChangedQuest, MapData } from '../../src/data/types.ts';
 import { buildSnapshot } from './build.ts';
 import type { GuidePlaces } from './build-maps.ts';
-import { guideCheck, guideWarnings, pictureFile } from './checks.ts';
+import { guideCheck, guideWarnings, pictureFile, placesWarnings } from './checks.ts';
 import { FIXTURE_GUIDE_PLACES, fixtureBundle, fixtureMapData } from './fixtures.ts';
 
 const TODAY = '2026-12-14';
@@ -56,5 +56,17 @@ describe('guideCheck', () => {
     expect(guideCheck(maps, [pvp], FIXTURE_GUIDE_PLACES, undefined, changed)).toMatchObject({ newPictures: [], unused: [], changed: [{ id: 'checking' }] });
     expect(guideCheck(empty, [pvp], FIXTURE_GUIDE_PLACES, undefined, changed).changed).toEqual([]);
     expect(guideWarnings({ newPictures: [], unused: [], changed: [] })).toEqual([]);
+  });
+});
+
+describe('placesWarnings', () => {
+  it('warns about approved places whose quest or objective is gone, and not about the others', async () => {
+    const pvp = buildSnapshot(await fixtureBundle(TODAY), 'pvp', TODAY);
+    const place = (objectives: string[]) => ({ map: 'customs', x: 1, y: 2, objectives, why: 'Test.' });
+    expect(placesWarnings({ checking: [place(['Find the Bronze pocket watch on Customs'])] }, [pvp])).toEqual([]);
+    const [[title, text]] = placesWarnings({ checking: [place(['Find the silver watch'])], gone: [place(['Anything'])] }, [pvp]);
+    expect(title).toBe('Approved places that no longer apply');
+    expect(text).toContain('checking: "Find the silver watch"');
+    expect(text).toContain('gone (no such quest)');
   });
 });

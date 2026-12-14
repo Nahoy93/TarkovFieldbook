@@ -1,0 +1,636 @@
+{
+  "about": "Places of quest objectives approved by hand in the review view (scripts/guide-places/review.ts): which of a quest's pins an objective goes to when the words do not say (the door of a key the quest needs, a guide's place that several objectives share), and places that no marker or read guide picture gives. x and y in the map's units; a pin of the quest within 40 units (or r) is the place. Objectives by their text on the wiki. See scripts/guide-places/README.md.",
+  "made": "2026-12-14",
+  "quests": {
+    "a-big-loss": [
+      {
+        "map": "interchange",
+        "x": 7116,
+        "y": 3635,
+        "objectives": [
+          "Locate and obtain the OLI cargo route documents on Interchange"
+        ],
+        "why": "The guide: the OLI front offices, the door to the wanted office, the documents on its shelf."
+      }
+    ],
+    "between-two-fires": [
+      {
+        "map": "customs",
+        "x": 3572,
+        "y": 1876,
+        "objectives": [
+          "Return to the old champion's hideout on Customs",
+          "Locate and obtain the compromising information on Ref"
+        ],
+        "why": "The information is in the old champion's hideout."
+      }
+    ],
+    "broadcast-part-4": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 7065,
+        "y": 4309,
+        "objectives": [
+          "Locate the cultist meeting spot on Streets of Tarkov"
+        ],
+        "why": "The guide's meeting spot is the marked room."
+      }
+    ],
+    "broadcast-part-5": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 3056,
+        "y": 3487,
+        "objectives": [
+          "Locate the ritual spot on Chekannaya st. on Streets of Tarkov",
+          "Stash a Cultist knife at the ritual spot"
+        ],
+        "why": "Guide caption: \"Stashing location at the cross\", in the ritual spot's room."
+      }
+    ],
+    "chemical-part-2": [
+      {
+        "map": "customs",
+        "x": 3418,
+        "y": 1989,
+        "objectives": [
+          "Locate and obtain any evidence on Customs that could help with the investigation",
+          "Locate and obtain any information on Customs that could help with the investigation"
+        ],
+        "why": "The guide's only map picture marks room 220; the flash drive and the letter are in it."
+      }
+    ],
+    "corporate-perks": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 3188,
+        "y": 3104,
+        "objectives": [
+          "Locate the IT firm office on Streets of Tarkov"
+        ],
+        "why": "The guide: the building and the negotiation room in the IT firm's office."
+      }
+    ],
+    "decisions-decisions": [
+      {
+        "map": "customs",
+        "x": 3572,
+        "y": 1876,
+        "objectives": [
+          "Return to the old champion's hideout on Customs",
+          "Locate and obtain the compromising information on Ref"
+        ],
+        "why": "The information is in the old champion's hideout."
+      }
+    ],
+    "disease-history": [
+      {
+        "map": "reserve",
+        "x": 3506,
+        "y": 2453,
+        "objectives": [
+          "Obtain Medical record #1 on Reserve"
+        ],
+        "why": "The guide: the RB-KSM door, then journal #1."
+      },
+      {
+        "map": "reserve",
+        "x": 3610,
+        "y": 2453,
+        "objectives": [
+          "Obtain Medical record #2 on Reserve"
+        ],
+        "why": "The guide: the RB-SMP door, then journal #2."
+      }
+    ],
+    "farming": [
+      {
+        "map": "customs",
+        "x": 3727,
+        "y": 1297,
+        "objectives": [
+          "Locate the warehouse of seized goods on Customs",
+          "Obtain the package of graphics cards"
+        ],
+        "why": "The guide goes from the warehouse to the office and its second room, where the cards spawn; the quest needs the office's key."
+      }
+    ],
+    "golden-swag": [
+      {
+        "map": "customs",
+        "x": 3247,
+        "y": 1697,
+        "objectives": [
+          "Locate and obtain the Golden Zibbo lighter from Dorm room 303 on Customs",
+          "Stash a regular Zibbo at Dorm room 303 on Customs"
+        ],
+        "why": "The lighter is in room 303, where the Zibbo is stashed too."
+      }
+    ],
+    "house-arrest": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 396,
+        "y": 4994,
+        "objectives": [
+          "Locate where the missing group was held captive on Streets of Tarkov"
+        ],
+        "why": "Guide caption: \"Third floor hallway with cell no. 1 marked\"."
+      },
+      {
+        "map": "streets-of-tarkov",
+        "x": 3431,
+        "y": 3446,
+        "objectives": [
+          "Locate where the missing group was held captive on Streets of Tarkov"
+        ],
+        "why": "The guide's apartment building leads to the cell; the debtor is in another building."
+      }
+    ],
+    "i-need-more-power": [
+      {
+        "map": "shoreline",
+        "x": 5547,
+        "y": 1954,
+        "objectives": [
+          "Locate the generators in the west wing of the Health Resort on Shoreline"
+        ],
+        "why": "Guide caption: \"219 west with generators\"."
+      }
+    ],
+    "invasive-therapy": [
+      {
+        "map": "lighthouse",
+        "x": 1342,
+        "y": 2645,
+        "objectives": [
+          "Stash any Obdolbos cocktail injector in the med bay at the upper Rogue chalet on Lighthouse",
+          "Stash any Obdolbos cocktail injector in the guest hall supplies at the upper Rogue chalet on Lighthouse"
+        ],
+        "why": "The med bay and the guest hall supplies are both in the upper chalet."
+      }
+    ],
+    "inventory-files": [
+      {
+        "map": "interchange",
+        "x": 7579,
+        "y": 1492,
+        "objectives": [
+          "Locate and obtain the Goshan cargo manifests on Interchange",
+          "Locate and obtain the OLI cargo manifests on Interchange",
+          "Locate and obtain the IDEA cargo manifests on Interchange"
+        ],
+        "why": "One picture marks the three manifests' places under the IDEA caption; which is which needs the picture."
+      },
+      {
+        "map": "interchange",
+        "x": 7911,
+        "y": 2159,
+        "objectives": [
+          "Locate and obtain the Goshan cargo manifests on Interchange",
+          "Locate and obtain the OLI cargo manifests on Interchange",
+          "Locate and obtain the IDEA cargo manifests on Interchange"
+        ],
+        "why": "One picture marks the three manifests' places under the IDEA caption; which is which needs the picture."
+      },
+      {
+        "map": "interchange",
+        "x": 7310,
+        "y": 3776,
+        "objectives": [
+          "Locate and obtain the Goshan cargo manifests on Interchange",
+          "Locate and obtain the OLI cargo manifests on Interchange",
+          "Locate and obtain the IDEA cargo manifests on Interchange"
+        ],
+        "why": "One picture marks the three manifests' places under the IDEA caption; which is which needs the picture."
+      }
+    ],
+    "irresistible": [
+      {
+        "map": "interchange",
+        "x": 2309,
+        "y": 4459,
+        "objectives": [
+          "Locate and obtain the lost weapon crate on Interchange"
+        ],
+        "why": "The guide's red container holds the crate; Provocation's guide shows the same red container for #21WS."
+      }
+    ],
+    "keeper-s-word": [
+      {
+        "map": "the-labyrinth",
+        "x": 1202,
+        "y": 2340,
+        "objectives": [
+          "Stash a Cultist knife in the third special place inside The Labyrinth"
+        ],
+        "why": "Guide caption: \"Location 3 in the corpse room\"."
+      }
+    ],
+    "luxurious-life": [
+      {
+        "map": "ground-zero",
+        "x": 2230,
+        "y": 1760,
+        "objectives": [
+          "Locate the liquor store on Ground Zero",
+          "Locate and obtain the wine bottle in the store"
+        ],
+        "why": "The wine bottle is in the store."
+      }
+    ],
+    "make-amends-quarantine": [
+      {
+        "map": "the-lab",
+        "x": 1766,
+        "y": 1756,
+        "objectives": [
+          "Place a WI-FI Camera inside the quarantine zone in The Lab"
+        ],
+        "why": "Guide caption: \"Experiment's area marked on map\"."
+      },
+      {
+        "map": "the-lab",
+        "x": 1766,
+        "y": 1780,
+        "objectives": [
+          "Place a WI-FI Camera inside the quarantine zone in The Lab"
+        ],
+        "why": "Guide caption: \"Experiment's area marked on map\"."
+      }
+    ],
+    "missing-informant": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 5008,
+        "y": 4493,
+        "objectives": [
+          "Locate the informant's backup hideout",
+          "Obtain the informant's journal"
+        ],
+        "why": "The journal spawns in the backup hideout."
+      }
+    ],
+    "nostalgia": [
+      {
+        "map": "shoreline",
+        "x": 2396,
+        "y": 2240,
+        "objectives": [
+          "Locate Jaeger's Health Resort room with a view of the bay on Shoreline",
+          "Locate and obtain Jaeger's Photo album"
+        ],
+        "why": "The album is in the bottom drawer of that room."
+      }
+    ],
+    "pharmacist": [
+      {
+        "map": "customs",
+        "x": 2784,
+        "y": 2031,
+        "objectives": [
+          "Locate and obtain the suitcase with the device on Customs",
+          "Find a way inside the two-story dorm room 114 on Customs"
+        ],
+        "why": "Guide caption: \"The carbon case on the safe\", in room 114."
+      }
+    ],
+    "properties-all-around": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 4689,
+        "y": 5101,
+        "objectives": [
+          "Locate the real estate fund on Streets of Tarkov",
+          "Locate and obtain the Tarkov real estate transactions document"
+        ],
+        "why": "The real estate agency, where the document spawns."
+      }
+    ],
+    "provocation": [
+      {
+        "map": "interchange",
+        "x": 7591,
+        "y": 2864,
+        "objectives": [
+          "Stash a Salty Dog beef sausage inside the Kiba Arms store on Interchange"
+        ],
+        "why": "The objective names the Kiba Arms store."
+      },
+      {
+        "map": "interchange",
+        "x": 7594,
+        "y": 2864,
+        "objectives": [
+          "Stash a Salty Dog beef sausage inside the Kiba Arms store on Interchange"
+        ],
+        "why": "The objective names the Kiba Arms store."
+      },
+      {
+        "map": "interchange",
+        "x": 9421,
+        "y": 2383,
+        "objectives": [
+          "Stash a Bottle of Fierce Hatchling moonshine inside the Saferoom Exfil on Interchange"
+        ],
+        "why": "The objective names the Saferoom Exfil, which the panel opens."
+      },
+      {
+        "map": "interchange",
+        "x": 2309,
+        "y": 4459,
+        "objectives": [
+          "Stash a Toilet paper inside the secret container stash on Interchange"
+        ],
+        "why": "The secret container stash: the guide's red container."
+      }
+    ],
+    "reserve-expert": [
+      {
+        "map": "reserve",
+        "x": 4166,
+        "y": 1803,
+        "objectives": [
+          "Check the second armory in the eastern barracks (Black Pawn) on Reserve"
+        ],
+        "why": "Guide caption: \"2nd floor, Second Armory (RB-ORB3)\", eastern barracks."
+      },
+      {
+        "map": "reserve",
+        "x": 4275,
+        "y": 1810,
+        "objectives": [
+          "Check the duty room in the eastern barracks (Black Pawn) on Reserve"
+        ],
+        "why": "Guide caption: \"3rd floor, Duty Room (RB-OB)\", eastern barracks."
+      },
+      {
+        "map": "reserve",
+        "x": 4544,
+        "y": 2269,
+        "objectives": [
+          "Check the first armory in the southern barracks (White Pawn) on Reserve"
+        ],
+        "why": "Guide caption: \"4th floor, First Armory (RB-ORB1)\", southern barracks."
+      }
+    ],
+    "revision-reserve": [
+      {
+        "map": "reserve",
+        "x": 1291,
+        "y": 1787,
+        "objectives": [
+          "Locate and inspect the third BMP-2 on Reserve",
+          "Mark the third BMP-2 with an MS2000 Marker"
+        ],
+        "why": "Guide caption: \"Third BMP-2 in the locked RB-ST room\"."
+      }
+    ],
+    "saving-the-mole": [
+      {
+        "map": "ground-zero",
+        "x": 4438,
+        "y": 2433,
+        "objectives": [
+          "Access the lab scientist's office on Ground Zero",
+          "Locate and obtain the scientist's hard drive"
+        ],
+        "why": "The hard drive spawns on the desk in the scientist's office."
+      }
+    ],
+    "shady-contractor": [
+      {
+        "map": "ground-zero",
+        "x": 2552,
+        "y": 4236,
+        "objectives": [
+          "Locate the Knossos LLC senior manager's car on Ground Zero",
+          "Locate and obtain the manager's diary"
+        ],
+        "why": "The diary spawns in the car."
+      }
+    ],
+    "shipment-tracking": [
+      {
+        "map": "customs",
+        "x": 2298,
+        "y": 848,
+        "objectives": [
+          "Locate and obtain the TerraGroup shipment lists on Customs"
+        ],
+        "why": "The guide shows the door to the room and the lists' spawns inside; the quest needs its key."
+      }
+    ],
+    "shooting-cans": [
+      {
+        "map": "ground-zero",
+        "x": 3665,
+        "y": 3679,
+        "objectives": [
+          "Locate the Utyos machine gun on Ground Zero",
+          "Locate the AGS grenade launcher on Ground Zero"
+        ],
+        "why": "One picture marks both guns' places under the Utyos caption; which is which needs the picture."
+      },
+      {
+        "map": "ground-zero",
+        "x": 2695,
+        "y": 5577,
+        "objectives": [
+          "Locate the Utyos machine gun on Ground Zero",
+          "Locate the AGS grenade launcher on Ground Zero"
+        ],
+        "why": "One picture marks both guns' places under the Utyos caption; which is which needs the picture."
+      }
+    ],
+    "snatch": [
+      {
+        "map": "reserve",
+        "x": 1291,
+        "y": 1787,
+        "objectives": [
+          "Obtain the original intelligence in the repair station on Reserve"
+        ],
+        "why": "The guide's garage with the locked door and the BMP-2: the RB-ST room (see Revision - Reserve)."
+      }
+    ],
+    "spotter": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 3924,
+        "y": 3028,
+        "objectives": [
+          "Locate a good sniping position at Primorsky overlooking the movie theater",
+          "Hide Trijicon REAP-IR thermal scope under Makhors' bed"
+        ],
+        "why": "Makhors' bed is in Primorsky 48 apartment 10, the sniping position."
+      }
+    ],
+    "surplus-goods": [
+      {
+        "map": "reserve",
+        "x": 1291,
+        "y": 1787,
+        "objectives": [
+          "Obtain the MBT Integrated Navigation System on Reserve"
+        ],
+        "why": "The guide's garage with the locked door; the quest needs the RB-ST key."
+      }
+    ],
+    "surprise-gift": [
+      {
+        "map": "customs",
+        "x": 3572,
+        "y": 1876,
+        "objectives": [
+          "Return to the old champion's hideout on Customs",
+          "Locate and obtain the compromising information on Ref"
+        ],
+        "why": "The information is in the old champion's hideout."
+      }
+    ],
+    "surveillance": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 1740,
+        "y": 5337,
+        "objectives": [
+          "Obtain the data on vehicle movement at the Concordia residential complex parking lot on Streets of Tarkov"
+        ],
+        "why": "The guide: the room by the parking garage and the data's spawns inside."
+      }
+    ],
+    "tarkov-style-diplomacy": [
+      {
+        "map": "shoreline",
+        "x": 1460,
+        "y": 2850,
+        "objectives": [
+          "Locate and obtain Sanitar's ophthalmoscope on Shoreline"
+        ],
+        "why": "The guide: the villa from the back with the back door, the ophthalmoscope inside."
+      },
+      {
+        "map": "shoreline",
+        "x": 2891,
+        "y": 4112,
+        "objectives": [
+          "Locate and obtain Sanitar's surgery kit on Shoreline"
+        ],
+        "why": "The guide: the office building, the surgery kit on the wardrobe."
+      }
+    ],
+    "terragroup-employee": [
+      {
+        "map": "the-lab",
+        "x": 3104,
+        "y": 954,
+        "objectives": [
+          "Locate Sanitar's workplace in the Lab",
+          "Locate and obtain any information about Sanitar's work"
+        ],
+        "why": "The guide: the door to Sanitar's room, the flash drive in its laptop."
+      }
+    ],
+    "the-extortionist": [
+      {
+        "map": "customs",
+        "x": 1231,
+        "y": 896,
+        "objectives": [
+          "Locate and obtain the hidden valuable cargo on Customs"
+        ],
+        "why": "The guide: the cabin opened with the key, the folder under a jacket inside."
+      }
+    ],
+    "the-hermit": [
+      {
+        "map": "lighthouse",
+        "x": 1614,
+        "y": 1783,
+        "objectives": [
+          "Locate the hideout of Jaeger's friend on Lighthouse",
+          "Find and obtain the message for Jaeger"
+        ],
+        "why": "The message is at the hideout."
+      }
+    ],
+    "this-tape-sucks": [
+      {
+        "map": "the-labyrinth",
+        "x": 1794,
+        "y": 2732,
+        "objectives": [
+          "Locate the torture room inside The Labyrinth",
+          "Locate and obtain any evidence of torture"
+        ],
+        "why": "The tape spawns in and around the torture room."
+      }
+    ],
+    "to-the-light-the-other-side": [
+      {
+        "map": "customs",
+        "x": 3247,
+        "y": 2074,
+        "objectives": [
+          "Stash the TerraGroup \"Blue Folders\" materials in any marked room on Customs"
+        ],
+        "why": "Any marked room on Customs: the marked dorm room 314."
+      },
+      {
+        "map": "streets-of-tarkov",
+        "x": 7065,
+        "y": 4309,
+        "objectives": [
+          "Stash the TerraGroup \"Blue Folders\" materials in any marked room on Streets of Tarkov"
+        ],
+        "why": "Any marked room on Streets of Tarkov."
+      },
+      {
+        "map": "streets-of-tarkov",
+        "x": 3056,
+        "y": 3487,
+        "objectives": [
+          "Stash the TerraGroup \"Blue Folders\" materials in any marked room on Streets of Tarkov"
+        ],
+        "why": "Any marked room on Streets of Tarkov."
+      }
+    ],
+    "top-secret": [
+      {
+        "map": "lighthouse",
+        "x": 378,
+        "y": 3583,
+        "objectives": [
+          "Locate the radar station commandant's office on Lighthouse",
+          "Locate and obtain the military HDD with archived flight routes"
+        ],
+        "why": "The hard drive is on the table in the commandant's office."
+      }
+    ],
+    "trouble-in-the-big-city": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 4130,
+        "y": 3428,
+        "objectives": [
+          "Locate the armored convoy holding the cargo on Streets of Tarkov",
+          "Mark the cargo area with an MS2000 Marker"
+        ],
+        "why": "The cargo area to mark is at the convoy."
+      }
+    ],
+    "watching-you": [
+      {
+        "map": "streets-of-tarkov",
+        "x": 6273,
+        "y": 2774,
+        "objectives": [
+          "Locate the surveillance spot on Streets of Tarkov",
+          "Obtain the observation results"
+        ],
+        "why": "The guide: the door to the room and the results' spawns inside."
+      }
+    ]
+  }
+}

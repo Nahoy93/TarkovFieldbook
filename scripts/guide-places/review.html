@@ -1,0 +1,1252 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Granska målens platser · TarkovFieldbook</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #121212;
+        --raised: #1c1c1c;
+        --line: #353535;
+        --text: #e4e4e4;
+        --dim: #a3a3a3;
+        --accent: #d6b35a;
+        --own: #6fbf73;
+        --shared: #5fa8d3;
+        --offered: #e0a040;
+        --none: #e8705e;
+        --new: #c58cff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        background: #2a2a2a;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 10px;
+        min-height: 32px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #5a5a5a;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #111;
+        font-weight: 600;
+      }
+      button[aria-pressed='true'] {
+        background: var(--new);
+        border-color: var(--new);
+        color: #111;
+      }
+      input[type='text'],
+      input[type='search'],
+      input[type='number'],
+      select {
+        background: #181818;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 5px 8px;
+        min-height: 32px;
+      }
+      a {
+        color: var(--accent);
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        line-height: 1.25;
+      }
+      h1 {
+        font-size: 16px;
+      }
+      h2 {
+        font-size: 20px;
+      }
+      h3 {
+        font-size: 12px;
+        margin: 20px 0 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--dim);
+      }
+      p {
+        margin: 4px 0;
+      }
+      .dim {
+        color: var(--dim);
+      }
+      aside {
+        border-right: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        position: sticky;
+        top: 0;
+      }
+      aside header {
+        padding: 12px;
+        display: grid;
+        gap: 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      aside label {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      #count {
+        font-size: 12px;
+      }
+      #list {
+        overflow: auto;
+        flex: 1;
+      }
+      #list button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        border-radius: 0;
+        background: none;
+        padding: 8px 12px;
+      }
+      #list button[aria-current='true'] {
+        background: #262626;
+        box-shadow: inset 3px 0 var(--accent);
+      }
+      #list .sub {
+        display: block;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .mark {
+        float: right;
+        margin-left: 6px;
+        font-size: 12px;
+        color: var(--shared);
+      }
+      .mark.unsaved {
+        color: var(--accent);
+      }
+      main {
+        padding: 16px 20px 0;
+        min-width: 0;
+      }
+      .objectives {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 4px;
+      }
+      .objectives li {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .objectives li.other {
+        color: var(--dim);
+      }
+      .num {
+        min-width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        display: inline-grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 700;
+        background: #333;
+        flex: none;
+      }
+      .state {
+        font-size: 11px;
+        padding: 0 6px;
+        border-radius: 4px;
+        border: 1px solid;
+        white-space: nowrap;
+      }
+      .state.own {
+        color: var(--own);
+      }
+      .state.shared {
+        color: var(--shared);
+      }
+      .state.offered {
+        color: var(--offered);
+      }
+      .state.none {
+        color: var(--none);
+      }
+      .toolbar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      .legend {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: var(--dim);
+        margin-left: auto;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        margin-right: 4px;
+      }
+      .stage {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .stage.split {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .viewport {
+        overflow: auto;
+        height: min(68vh, 720px);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #0b0b0b;
+        display: grid;
+      }
+      .plan {
+        position: relative;
+        margin: auto;
+      }
+      .plan img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+      .plan.adding {
+        cursor: crosshair;
+      }
+      .noimage {
+        position: absolute;
+        left: 8px;
+        top: 8px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.8);
+        color: var(--dim);
+        z-index: 4;
+      }
+      .dot {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        min-width: 26px;
+        min-height: 0;
+        height: 26px;
+        padding: 0 6px;
+        border-radius: 13px;
+        border: 2px solid #111;
+        background: var(--accent);
+        color: #111;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 20px;
+        z-index: 2;
+      }
+      .dot.linked {
+        background: var(--own);
+      }
+      .dot.approved {
+        background: var(--shared);
+      }
+      .dot.new {
+        background: var(--new);
+      }
+      .dot.changed {
+        border-color: #fff;
+      }
+      .dot.selected {
+        outline: 3px solid #fff;
+        outline-offset: 1px;
+        z-index: 3;
+      }
+      .ring {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        border: 2px dashed rgba(214, 179, 90, 0.85);
+        border-radius: 50%;
+        aspect-ratio: 1;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .ring.new {
+        border-color: rgba(197, 140, 255, 0.9);
+      }
+      .picture {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        height: min(68vh, 720px);
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: #0b0b0b;
+        overflow: hidden;
+      }
+      .picture[hidden] {
+        display: none;
+      }
+      .picture header {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      .picture header span {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .picture .frame {
+        overflow: auto;
+      }
+      .picture img {
+        display: block;
+        width: 100%;
+        cursor: zoom-in;
+      }
+      .picture img.full {
+        width: auto;
+        cursor: zoom-out;
+      }
+      .help {
+        max-width: 80ch;
+      }
+      .rows {
+        display: grid;
+        gap: 8px;
+      }
+      .row {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 12px;
+        background: var(--raised);
+        display: grid;
+        gap: 6px;
+      }
+      .row.quiet {
+        opacity: 0.72;
+      }
+      .row.selected {
+        border-color: #fff;
+      }
+      .row.error {
+        border-color: var(--none);
+      }
+      .row .head {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .row .head strong {
+        flex: 1;
+        min-width: 180px;
+      }
+      .reason {
+        font-size: 11px;
+        color: var(--dim);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 6px;
+      }
+      .checks {
+        display: flex;
+        gap: 4px 16px;
+        flex-wrap: wrap;
+      }
+      .checks label {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        min-height: 28px;
+      }
+      .fields {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .fields input[type='number'] {
+        width: 90px;
+      }
+      .why {
+        width: 100%;
+      }
+      .status {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .status.save {
+        color: var(--own);
+      }
+      .status.drop,
+      .status.warn {
+        color: var(--offered);
+      }
+      .status.error {
+        color: var(--none);
+      }
+      .thumbs {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 8px;
+      }
+      .thumbs button {
+        padding: 0;
+        text-align: left;
+        background: var(--raised);
+        overflow: hidden;
+        display: grid;
+        align-content: start;
+      }
+      .thumbs img {
+        width: 100%;
+        height: 110px;
+        object-fit: cover;
+        display: block;
+        background: #0b0b0b;
+      }
+      .thumbs span {
+        padding: 4px 6px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .savebar {
+        position: sticky;
+        bottom: 0;
+        margin: 20px -20px 0;
+        padding: 10px 20px;
+        background: rgba(18, 18, 18, 0.96);
+        border-top: 1px solid var(--line);
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .note.save {
+        color: var(--own);
+      }
+      .note.error {
+        color: var(--none);
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <header>
+        <h1>Målens platser att granska</h1>
+        <select id="map" aria-label="Bana"></select>
+        <input id="find" type="search" placeholder="Sök quest" aria-label="Sök quest" />
+        <label><input id="all" type="checkbox" /> Visa även de där varje mål har en plats</label>
+        <p id="count" class="dim"></p>
+      </header>
+      <nav id="list" aria-label="Quests"></nav>
+    </aside>
+    <main id="main">
+      <p class="dim">Läser in…</p>
+    </main>
+    <script type="module">
+      const REASONS = { door: 'dörr', key: 'nyckel', boss: 'boss', enemy: 'fiender', extract: 'uttag', transit: 'övergång', item: 'föremål', switch: 'brytare', marked: 'guidens plats' };
+      const STATES = { own: 'egen plats', shared: 'delar plats med andra mål', offered: 'erbjuds av en guideplats', none: 'ingen plats' };
+      /** As scripts/data/objective-places.ts: a pin this near an approved place is that place. */
+      const NEAR = 40;
+      const ZOOMS = [1, 1.5, 2, 3, 4, 6, 8];
+
+      const $ = (selector) => document.querySelector(selector);
+      const main = $('#main');
+
+      /** An element with its attributes, handlers and children; null and false children are left out. */
+      function h(tag, props = {}, ...kids) {
+        const el = document.createElement(tag);
+        for (const [key, value] of Object.entries(props)) {
+          if (value === undefined || value === null || value === false) continue;
+          if (key === 'class') el.className = value;
+          else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+          else if (typeof value !== 'string' && key in el) el[key] = value;
+          else el.setAttribute(key, value === true ? '' : value);
+        }
+        put(el, ...kids);
+        return el;
+      }
+      const flat = (kids) => kids.flat(3).filter((kid) => kid !== null && kid !== undefined && kid !== false);
+      function put(el, ...kids) {
+        el.replaceChildren(...flat(kids).map((kid) => (kid instanceof Node ? kid : String(kid))));
+        return el;
+      }
+
+      const thumb = (url, width) => url.replace(/\/revision\/latest(?=\?|\/?$)/, `/revision/latest/scale-to-width-down/${width}`);
+      const fileOf = (url) => decodeURIComponent(url.split('/revision/')[0].split('/').pop() || url);
+      const keyOf = (c) => `${c.quest}|${c.map}`;
+      const sorted = (list) => [...list].sort((a, b) => a - b);
+      const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+      const and = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} och ${list.at(-1)}`);
+      const goals = (list) => (list.length ? `mål ${and(sorted(list).map((i) => i + 1))}` : 'inget mål');
+      const pins = (n) => `${n} ${n === 1 ? 'nål' : 'nålar'}`;
+      const pictures = (n) => `${n} ${n === 1 ? 'guidebild' : 'guidebilder'}`;
+      const approvedPlaces = (n) => `${n} ${n === 1 ? 'godkänd plats' : 'godkända platser'}`;
+
+      let data = { cases: [], plans: {} };
+      let all = false;
+      let currentKey = null;
+      /** What was changed in each case, kept while another case is open. */
+      const edits = new Map();
+      const savedHere = new Set();
+      let zoom = 1;
+      let adding = false;
+      let selected = null;
+      let picture = null;
+
+      const currentCase = () => data.cases.find((c) => keyOf(c) === currentKey);
+      const planOf = (c) => data.plans[c.map];
+      const mapName = (map) => data.plans[map]?.name ?? map;
+
+      function editOf(c) {
+        const key = keyOf(c);
+        if (!edits.has(key))
+          edits.set(key, {
+            pins: c.pins.map((p) => ({ checked: new Set(p.approved ? p.approved.at : p.now), why: p.approved ? p.approved.place.why : '' })),
+            added: [],
+            loose: c.loose.map(() => ({ keep: true })),
+            dirty: false,
+          });
+        return edits.get(key);
+      }
+
+      /** The objectives a pin can be ticked for: those that send you to a place on this map, and any it has. */
+      const choicesOf = (c, p) => sorted(new Set([...c.objectives.filter((o) => o.state).map((o) => o.index), ...p.now, ...p.proposed, ...(p.approved?.at ?? [])]));
+
+      /** What saving does with a pin: keep the map's link, save it as approved, drop its approval, or what is missing. */
+      function pinPlan(c, k, e) {
+        const p = c.pins[k];
+        const ids = sorted(e.pins[k].checked);
+        const why = e.pins[k].why.trim();
+        if (p.approved) {
+          if (!ids.length) return { kind: 'drop', text: 'Tas bort ur de godkända: kartan kopplar den som förut.' };
+          if (!why) return { kind: 'error', text: 'Skriv varför.' };
+          return { kind: 'save', ids, text: same(ids, p.approved.at) ? `Godkänd för ${goals(ids)}.` : `Sparas för ${goals(ids)}.` };
+        }
+        if (same(ids, p.now)) return { kind: 'keep', text: 'Ändras inte.' };
+        if (!ids.length) return { kind: 'warn', text: 'En plats hör till minst ett mål. Är nålen fel, ta bort den i guide-places.json (se README).' };
+        if (!why) return { kind: 'error', text: 'Skriv varför, så sparas den.' };
+        return { kind: 'save', ids, text: `Sparas för ${goals(ids)}.` };
+      }
+
+      function addedPlan(a) {
+        const ids = sorted(a.checked);
+        if (!ids.length) return { kind: 'error', text: 'Välj minst ett mål.' };
+        if (!a.why.trim()) return { kind: 'error', text: 'Skriv varför.' };
+        return { kind: 'save', ids, text: `Läggs till för ${goals(ids)}.` };
+      }
+
+      const hasErrors = (c, e) => c.pins.some((_, k) => pinPlan(c, k, e).kind === 'error') || e.added.some((a) => addedPlan(a).kind === 'error');
+
+      /** All the approved places of the case, as the file keeps them. */
+      function collect(c, e) {
+        const texts = (ids) => ids.map((i) => c.objectives[i].text);
+        const places = [];
+        const at = new Map();
+        c.pins.forEach((p, k) => {
+          const plan = pinPlan(c, k, e);
+          if (plan.kind !== 'save') return;
+          const from = p.approved?.place;
+          const place = { map: c.map, x: from ? from.x : p.x, y: from ? from.y : p.y, objectives: texts(plan.ids) };
+          if (from?.r) place.r = from.r;
+          if (from?.title) place.title = from.title;
+          if (from?.picture) place.picture = from.picture;
+          place.why = e.pins[k].why.trim();
+          // Two pins at one approved place: one place, for the objectives of both.
+          const before = at.get(`${place.x},${place.y}`);
+          if (before) before.objectives = [...new Set([...before.objectives, ...place.objectives])];
+          else {
+            at.set(`${place.x},${place.y}`, place);
+            places.push(place);
+          }
+        });
+        c.loose.forEach((l, k) => e.loose[k].keep && places.push(l.place));
+        for (const a of e.added) {
+          const plan = addedPlan(a);
+          if (plan.kind !== 'save') continue;
+          const place = { map: c.map, x: Math.round(a.x), y: Math.round(a.y), objectives: texts(plan.ids), r: Math.max(1, Number(a.r) || NEAR) };
+          if (a.title.trim()) place.title = a.title.trim();
+          if (a.picture) place.picture = a.picture;
+          place.why = a.why.trim();
+          places.push(place);
+        }
+        return places;
+      }
+
+      async function load() {
+        try {
+          const res = await fetch(all ? '/cases?all' : '/cases');
+          if (!res.ok) throw new Error(await res.text());
+          data = await res.json();
+        } catch (error) {
+          put(main, h('p', { class: 'note error' }, `Kunde inte läsa datan: ${error.message}. Kör npm run data först.`));
+          return;
+        }
+        drawList();
+        if (currentCase()) show(currentCase(), true);
+        else if (!data.cases.length) put(main, h('p', { class: 'dim' }, 'Inget att granska: varje mål som skickar dig till en plats har sin plats.'));
+        else put(main, h('p', { class: 'dim' }, 'Välj en quest till vänster.'));
+      }
+
+      function drawList() {
+        const select = $('#map');
+        const chosen = select.value;
+        const counts = new Map();
+        for (const c of data.cases) counts.set(c.map, (counts.get(c.map) ?? 0) + 1);
+        put(
+          select,
+          h('option', { value: '' }, `Alla banor (${data.cases.length})`),
+          [...counts].sort(([a], [b]) => mapName(a).localeCompare(mapName(b))).map(([map, n]) => h('option', { value: map }, `${mapName(map)} (${n})`)),
+        );
+        select.value = counts.has(chosen) ? chosen : '';
+        const find = $('#find').value.trim().toLowerCase();
+        const shown = data.cases.filter((c) => (!select.value || c.map === select.value) && (!find || c.name.toLowerCase().includes(find)));
+        $('#count').textContent = `${shown.length} av ${data.cases.length} quests på en bana`;
+        put(
+          $('#list'),
+          shown.map((c) => {
+            const key = keyOf(c);
+            const open = c.objectives.filter((o) => o.state === 'offered' || o.state === 'none').length;
+            const mark = edits.get(key)?.dirty
+              ? h('span', { class: 'mark unsaved' }, '● osparat')
+              : savedHere.has(key) || c.pins.some((p) => p.approved) || c.loose.length
+                ? h('span', { class: 'mark', title: 'Har platser godkända för hand' }, '✓ godkänd')
+                : null;
+            return h(
+              'button',
+              { 'aria-current': String(key === currentKey), onclick: () => show(c) },
+              mark,
+              c.name,
+              h('span', { class: 'sub' }, `${mapName(c.map)} · ${open ? `${open} mål utan egen plats` : 'varje mål har plats'} · ${pins(c.pins.length)}`),
+            );
+          }),
+        );
+      }
+
+      function show(c, again = false) {
+        const sameCase = again && keyOf(c) === currentKey;
+        const vp = $('#vp');
+        const scroll = sameCase && vp ? [vp.scrollLeft, vp.scrollTop] : null;
+        if (!sameCase) {
+          currentKey = keyOf(c);
+          zoom = 1;
+          adding = false;
+          selected = null;
+          picture = null;
+        }
+        const plan = planOf(c);
+        put(
+          main,
+          h('h2', {}, c.name),
+          h('p', { class: 'dim' }, `${mapName(c.map)} · ${pins(c.pins.length)} · ${pictures(c.pictures.length)}`, c.wiki ? [' · ', h('a', { href: c.wiki, target: '_blank', rel: 'noreferrer' }, 'guiden på wikin ↗')] : null),
+          h('h3', {}, 'Målen'),
+          h(
+            'ol',
+            { class: 'objectives' },
+            c.objectives.map((o) =>
+              h(
+                'li',
+                { class: o.state ? '' : 'other' },
+                h('span', { class: 'num' }, o.index + 1),
+                h('span', {}, o.text),
+                o.state ? h('span', { class: `state ${o.state}` }, STATES[o.state]) : null,
+              ),
+            ),
+          ),
+          h('h3', {}, 'Kartan'),
+          h('div', { class: 'toolbar', id: 'toolbar' }),
+          h(
+            'div',
+            { class: 'stage', id: 'stage' },
+            h(
+              'div',
+              { class: 'viewport', id: 'vp' },
+              h('div', { class: 'plan', id: 'plan', onclick: addAt }, h('img', { id: 'planImg', alt: `Kartan över ${mapName(c.map)}`, draggable: 'false', onerror: noImage }), h('div', { id: 'dots' })),
+            ),
+            h('section', { class: 'picture', id: 'picture', hidden: true, 'aria-label': 'Guidebild' }),
+          ),
+          h('h3', {}, 'Nålarna'),
+          h(
+            'p',
+            { class: 'dim help' },
+            'Varje nål är en plats som kartan visar för questen. Kryssa i vilka mål platsen hör till och skriv varför, så sparas den som godkänd. Den som inte ändras får kartans egen koppling. Lägg till en plats som saknas med knappen ovanför kartan.',
+          ),
+          h('div', { class: 'rows', id: 'pins' }),
+          h('div', { id: 'added' }),
+          h('div', { id: 'loose' }),
+          c.pictures.length
+            ? [
+                h('h3', {}, 'Guidens bilder'),
+                h(
+                  'div',
+                  { class: 'thumbs' },
+                  c.pictures.map((p) =>
+                    h(
+                      'button',
+                      { onclick: () => showPicture(p.url), title: 'Visa bredvid kartan' },
+                      h('img', { src: thumb(p.url, 320), alt: '', loading: 'lazy' }),
+                      h('span', {}, [p.section, p.caption].filter(Boolean).join(': ') || fileOf(p.url)),
+                    ),
+                  ),
+                ),
+              ]
+            : null,
+          h('div', { class: 'savebar', id: 'savebar' }),
+        );
+        $('#plan').style.aspectRatio = `${plan.width} / ${plan.height}`;
+        drawToolbar();
+        drawPins();
+        drawAdded();
+        drawLoose();
+        drawPicture();
+        setZoom(zoom);
+        if (scroll) [$('#vp').scrollLeft, $('#vp').scrollTop] = scroll;
+        refresh();
+        drawList();
+      }
+
+      function noImage(event) {
+        event.target.style.visibility = 'hidden';
+        if (!$('#plan .noimage')) $('#plan').append(h('div', { class: 'noimage' }, 'Kartbilden kunde inte laddas från wikin.'));
+      }
+
+      function drawToolbar() {
+        const index = ZOOMS.indexOf(zoom);
+        put(
+          $('#toolbar'),
+          h('button', { onclick: () => setZoom(ZOOMS[Math.max(0, index - 1)]), disabled: index <= 0, 'aria-label': 'Zooma ut' }, '−'),
+          h('span', { class: 'dim', style: 'min-width: 3em; text-align: center' }, `${zoom}×`),
+          h('button', { onclick: () => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, index + 1)]), disabled: index >= ZOOMS.length - 1, 'aria-label': 'Zooma in' }, '+'),
+          h('button', { onclick: () => setZoom(1) }, 'Hela kartan'),
+          h(
+            'button',
+            {
+              'aria-pressed': String(adding),
+              onclick: () => {
+                adding = !adding;
+                drawToolbar();
+              },
+            },
+            adding ? 'Klicka på kartan där platsen är (Esc avbryter)' : 'Lägg till en plats',
+          ),
+          h(
+            'span',
+            { class: 'legend' },
+            h('span', {}, h('i', { style: 'background: var(--accent)' }), 'inte kopplad'),
+            h('span', {}, h('i', { style: 'background: var(--own)' }), 'kopplad'),
+            h('span', {}, h('i', { style: 'background: var(--shared)' }), 'godkänd för hand'),
+            h('span', {}, h('i', { style: 'background: var(--new)' }), 'tillagd här'),
+          ),
+        );
+        $('#plan')?.classList.toggle('adding', adding);
+      }
+
+      /** Zoom, keeping the middle of the view (or the point given, as a share of the map) in the middle. */
+      function setZoom(next, fx, fy) {
+        const c = currentCase();
+        const plan = planOf(c);
+        const vp = $('#vp');
+        const el = $('#plan');
+        const midX = fx ?? (el.offsetWidth ? (vp.scrollLeft + vp.clientWidth / 2) / el.offsetWidth : 0.5);
+        const midY = fy ?? (el.offsetHeight ? (vp.scrollTop + vp.clientHeight / 2) / el.offsetHeight : 0.5);
+        zoom = next;
+        const fit = Math.min(vp.clientWidth, (vp.clientHeight * plan.width) / plan.height);
+        el.style.width = `${Math.floor(fit * zoom)}px`;
+        const img = $('#planImg');
+        const src = thumb(plan.image, zoom > 2 ? 4096 : 2048);
+        if (img.getAttribute('src') !== src && !(zoom <= 2 && img.dataset.big)) {
+          img.src = src;
+          if (zoom > 2) img.dataset.big = '1';
+        }
+        vp.scrollLeft = midX * el.offsetWidth - vp.clientWidth / 2;
+        vp.scrollTop = midY * el.offsetHeight - vp.clientHeight / 2;
+        drawToolbar();
+      }
+
+      function centerOn(x, y) {
+        const plan = planOf(currentCase());
+        setZoom(Math.max(zoom, 3), x / plan.width, y / plan.height);
+      }
+
+      function addAt(event) {
+        if (!adding || event.target.closest('.dot')) return;
+        const c = currentCase();
+        const plan = planOf(c);
+        const box = $('#plan').getBoundingClientRect();
+        const e = editOf(c);
+        e.added.push({ x: ((event.clientX - box.left) / box.width) * plan.width, y: ((event.clientY - box.top) / box.height) * plan.height, r: NEAR, title: '', picture: '', checked: new Set(), why: '' });
+        e.dirty = true;
+        adding = false;
+        selected = { kind: 'added', k: e.added.length - 1 };
+        drawToolbar();
+        drawAdded();
+        refresh();
+        drawList();
+        $(`[data-added="${e.added.length - 1}"] .why`)?.focus();
+      }
+
+      function select(kind, k, from) {
+        selected = { kind, k };
+        refresh();
+        const c = currentCase();
+        if (from === 'row') {
+          const spot = kind === 'pin' ? c.pins[k] : editOf(c).added[k];
+          centerOn(spot.x, spot.y);
+        } else $(kind === 'pin' ? `[data-pin="${k}"]` : `[data-added="${k}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
+      function drawDots() {
+        const c = currentCase();
+        const e = editOf(c);
+        const plan = planOf(c);
+        const left = (x) => `${(x / plan.width) * 100}%`;
+        const top = (y) => `${(y / plan.height) * 100}%`;
+        const ring = (x, y, r, extra = '') => (r ? h('div', { class: `ring ${extra}`, style: `left: ${left(x)}; top: ${top(y)}; width: ${((2 * r) / plan.width) * 100}%` }) : null);
+        const isSelected = (kind, k) => selected?.kind === kind && selected.k === k;
+        put(
+          $('#dots'),
+          c.pins.map((p, k) => {
+            const todo = pinPlan(c, k, e);
+            const kind = p.approved ? 'approved' : p.now.length ? 'linked' : '';
+            return [
+              ring(p.x, p.y, p.r),
+              h(
+                'button',
+                {
+                  class: `dot ${kind} ${todo.kind === 'save' && !(p.approved && same(todo.ids, p.approved.at)) ? 'changed' : ''} ${isSelected('pin', k) ? 'selected' : ''}`,
+                  style: `left: ${left(p.x)}; top: ${top(p.y)}`,
+                  title: `${k + 1}. ${p.title}`,
+                  onclick: () => select('pin', k, 'dot'),
+                },
+                k + 1,
+              ),
+            ];
+          }),
+          e.added.map((a, k) => [
+            ring(a.x, a.y, Number(a.r) || NEAR, 'new'),
+            h(
+              'button',
+              { class: `dot new ${isSelected('added', k) ? 'selected' : ''}`, style: `left: ${left(a.x)}; top: ${top(a.y)}`, title: `Ny plats ${k + 1}`, onclick: () => select('added', k, 'dot') },
+              `+${k + 1}`,
+            ),
+          ]),
+        );
+      }
+
+      function checks(c, ids, checked, change) {
+        return h(
+          'div',
+          { class: 'checks' },
+          ids.map((i) =>
+            h(
+              'label',
+              { title: c.objectives[i].text },
+              h('input', {
+                type: 'checkbox',
+                checked: checked.has(i),
+                onchange: (event) => {
+                  if (event.target.checked) checked.add(i);
+                  else checked.delete(i);
+                  change();
+                },
+              }),
+              `Mål ${i + 1}`,
+            ),
+          ),
+        );
+      }
+
+      function drawPins() {
+        const c = currentCase();
+        const e = editOf(c);
+        const changed = () => {
+          e.dirty = true;
+          refresh();
+          drawList();
+        };
+        put(
+          $('#pins'),
+          c.pins.length ? null : h('p', { class: 'dim' }, 'Questen har inga nålar på den här banan. Lägg till platsen med knappen ovanför kartan, från guidens bilder nedanför.'),
+          c.pins.map((p, k) => {
+            const edit = e.pins[k];
+            const near = c.pins.flatMap((q, j) => (j !== k && Math.hypot(q.x - p.x, q.y - p.y) <= NEAR ? [j + 1] : []));
+            const nowText = p.approved
+              ? same(p.now, p.approved.at)
+                ? `Nu: ${goals(p.now)}, godkänd för hand.`
+                : `I datan nu: ${p.now.length ? goals(p.now) : 'ingen koppling'}. Godkänd för hand: ${goals(p.approved.at)}, som syns när datan görs om (npm run data).`
+              : p.now.length
+                ? `Nu: ${goals(p.now)}.`
+                : p.offers.length
+                  ? `Nu: kopplad till inget mål; kartan erbjuder ${goals(p.offers)}.`
+                  : 'Nu: hör till questen som helhet.';
+            const proposal =
+              !p.approved && !same(p.proposed, p.now) && p.proposed.length
+                ? h(
+                    'p',
+                    {},
+                    `Förslag: ${goals(p.proposed)}`,
+                    p.words.length ? h('span', { class: 'dim' }, ` (samma ord: ${p.words.join(', ')})`) : h('span', { class: 'dim' }, ' (det som kartan erbjuder)'),
+                    ' ',
+                    h(
+                      'button',
+                      {
+                        onclick: () => {
+                          edit.checked = new Set(p.proposed);
+                          e.dirty = true;
+                          drawPins();
+                          drawList();
+                        },
+                      },
+                      'Använd förslaget',
+                    ),
+                  )
+                : null;
+            return h(
+              'div',
+              { class: 'row', 'data-pin': k, onclick: (event) => event.target === event.currentTarget && select('pin', k, 'row') },
+              h(
+                'div',
+                { class: 'head' },
+                h('span', { class: 'num' }, k + 1),
+                h('strong', {}, p.title),
+                h('span', { class: 'reason' }, REASONS[p.reason] ?? p.reason),
+                h('button', { onclick: () => select('pin', k, 'row') }, 'Visa på kartan'),
+                p.image ? h('button', { onclick: () => showPicture(p.image) }, 'Bilden') : null,
+              ),
+              h('p', { class: 'dim' }, nowText),
+              proposal,
+              near.length ? h('p', { class: 'status warn' }, `Ligger nära nål ${and(near)}: en plats som godkänns här gäller dem också.`) : null,
+              checks(c, choicesOf(c, p), edit.checked, changed),
+              h('input', {
+                class: 'why',
+                type: 'text',
+                value: edit.why,
+                placeholder: 'Varför (till exempel: guidens bild visar dörren, bildtexten nämner målet)',
+                'aria-label': `Varför, nål ${k + 1}`,
+                oninput: (event) => {
+                  edit.why = event.target.value;
+                  changed();
+                },
+              }),
+              h('p', { class: 'status' }),
+            );
+          }),
+        );
+        refresh();
+      }
+
+      function drawAdded() {
+        const c = currentCase();
+        const e = editOf(c);
+        const box = $('#added');
+        if (!e.added.length) {
+          put(box);
+          return refresh();
+        }
+        const changed = () => {
+          e.dirty = true;
+          refresh();
+          drawList();
+        };
+        const here = sorted(new Set(c.objectives.filter((o) => o.state).map((o) => o.index)));
+        put(
+          box,
+          h('h3', {}, 'Platser du lägger till'),
+          h(
+            'div',
+            { class: 'rows' },
+            e.added.map((a, k) => {
+              const near = c.pins.flatMap((q, j) => (Math.hypot(q.x - a.x, q.y - a.y) <= Math.max(NEAR, Number(a.r) || 0) ? [j + 1] : []));
+              return h(
+                'div',
+                { class: 'row', 'data-added': k },
+                h(
+                  'div',
+                  { class: 'head' },
+                  h('span', { class: 'num', style: 'background: var(--new); color: #111' }, `+${k + 1}`),
+                  h('strong', {}, `Ny plats vid ${Math.round(a.x)}, ${Math.round(a.y)}`),
+                  h('button', { onclick: () => select('added', k, 'row') }, 'Visa på kartan'),
+                  h(
+                    'button',
+                    {
+                      onclick: () => {
+                        e.added.splice(k, 1);
+                        selected = null;
+                        e.dirty = true;
+                        drawAdded();
+                        drawList();
+                      },
+                    },
+                    'Ta bort',
+                  ),
+                ),
+                h(
+                  'div',
+                  { class: 'fields' },
+                  h('input', {
+                    type: 'text',
+                    value: a.title,
+                    placeholder: 'Namn på kartan (valfritt)',
+                    'aria-label': 'Namn',
+                    oninput: (event) => {
+                      a.title = event.target.value;
+                      changed();
+                    },
+                  }),
+                  h(
+                    'label',
+                    {},
+                    'Radie ',
+                    h('input', {
+                      type: 'number',
+                      min: '1',
+                      value: String(a.r),
+                      oninput: (event) => {
+                        a.r = event.target.value;
+                        changed();
+                      },
+                      onchange: () => drawAdded(),
+                    }),
+                  ),
+                  c.pictures.length
+                    ? h(
+                        'select',
+                        {
+                          'aria-label': 'Guidebild',
+                          onchange: (event) => {
+                            a.picture = event.target.value;
+                            changed();
+                          },
+                        },
+                        h('option', { value: '' }, 'Ingen guidebild'),
+                        c.pictures.map((p) => h('option', { value: fileOf(p.url), selected: a.picture === fileOf(p.url) }, p.caption || fileOf(p.url))),
+                      )
+                    : null,
+                ),
+                near.length ? h('p', { class: 'status warn' }, `Ligger på nål ${and(near)}: platsen blir den nålen, med de mål du väljer här.`) : null,
+                checks(c, here, a.checked, changed),
+                h('input', {
+                  class: 'why',
+                  type: 'text',
+                  value: a.why,
+                  placeholder: 'Varför (till exempel: guidens bild markerar rummet)',
+                  'aria-label': `Varför, ny plats ${k + 1}`,
+                  oninput: (event) => {
+                    a.why = event.target.value;
+                    changed();
+                  },
+                }),
+                h('p', { class: 'status' }),
+              );
+            }),
+          ),
+        );
+        refresh();
+      }
+
+      function drawLoose() {
+        const c = currentCase();
+        const e = editOf(c);
+        if (!c.loose.length) return put($('#loose'));
+        put(
+          $('#loose'),
+          h('h3', {}, 'Godkända platser utan nål'),
+          h('p', { class: 'dim help' }, 'De sparas som de är så länge Behåll är ikryssat.'),
+          h(
+            'div',
+            { class: 'rows' },
+            c.loose.map((l, k) =>
+              h(
+                'div',
+                { class: 'row' },
+                h('div', { class: 'head' }, h('strong', {}, l.place.title || `Plats vid ${l.place.x}, ${l.place.y}`), h('span', { class: 'dim' }, goals(l.at))),
+                h('p', { class: 'dim' }, l.place.why),
+                h(
+                  'p',
+                  { class: `status ${l.place.r ? '' : 'warn'}` },
+                  l.place.r
+                    ? 'Tillagd för hand: blir en nål när datan görs om (npm run data).'
+                    : 'Godkänd för en nål som inte finns här längre: wikin har flyttat eller tagit bort den, så kopplingen gäller inte. Ta bort den, och godkänn nålen på nytt om den har flyttat.',
+                ),
+                h(
+                  'label',
+                  {},
+                  h('input', {
+                    type: 'checkbox',
+                    checked: e.loose[k].keep,
+                    onchange: (event) => {
+                      e.loose[k].keep = event.target.checked;
+                      e.dirty = true;
+                      refresh();
+                      drawList();
+                    },
+                  }),
+                  ' Behåll',
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      function showPicture(url) {
+        picture = url;
+        drawPicture();
+      }
+
+      function drawPicture() {
+        const pane = $('#picture');
+        $('#stage').classList.toggle('split', !!picture);
+        pane.hidden = !picture;
+        if (!picture) return put(pane);
+        const c = currentCase();
+        const p = c.pictures.find((q) => q.url === picture);
+        put(
+          pane,
+          h(
+            'header',
+            {},
+            h('span', { title: p?.caption ?? '' }, [p?.section, p?.caption].filter(Boolean).join(': ') || fileOf(picture)),
+            h('a', { href: thumb(picture, 1600), target: '_blank', rel: 'noreferrer' }, 'Öppna ↗'),
+            h(
+              'button',
+              {
+                onclick: () => {
+                  picture = null;
+                  drawPicture();
+                },
+                'aria-label': 'Stäng bilden',
+              },
+              '×',
+            ),
+          ),
+          h('div', { class: 'frame' }, h('img', { src: thumb(picture, 1600), alt: p?.caption ?? '', onclick: (event) => event.target.classList.toggle('full') })),
+        );
+      }
+
+      /** The statuses, the dots and the save bar, after any change. */
+      function refresh() {
+        const c = currentCase();
+        if (!c) return;
+        const e = editOf(c);
+        c.pins.forEach((p, k) => {
+          const row = $(`[data-pin="${k}"]`);
+          if (!row) return;
+          const plan = pinPlan(c, k, e);
+          row.classList.toggle('error', plan.kind === 'error');
+          row.classList.toggle('quiet', plan.kind === 'keep' && (p.now.length > 0 || !p.offers.length) && same(p.proposed, p.now));
+          row.classList.toggle('selected', selected?.kind === 'pin' && selected.k === k);
+          const status = row.querySelector(':scope > p.status:last-child');
+          status.className = `status ${plan.kind}`;
+          status.textContent = plan.text;
+        });
+        e.added.forEach((a, k) => {
+          const row = $(`[data-added="${k}"]`);
+          if (!row) return;
+          const plan = addedPlan(a);
+          row.classList.toggle('error', plan.kind === 'error');
+          row.classList.toggle('selected', selected?.kind === 'added' && selected.k === k);
+          const status = row.querySelector(':scope > p.status:last-child');
+          status.className = `status ${plan.kind}`;
+          status.textContent = plan.text;
+        });
+        drawDots();
+        const errors = hasErrors(c, e);
+        const count = collect(c, e).length;
+        const note = $('#savebar .note');
+        put(
+          $('#savebar'),
+          h('button', { class: 'primary', disabled: !e.dirty || errors, onclick: save }, 'Spara'),
+          h(
+            'span',
+            { class: 'dim' },
+            errors
+              ? 'Rätta det som är rött först.'
+              : e.dirty
+                ? `Sparar ${approvedPlaces(count)} för ${c.name} på ${mapName(c.map)} i scripts/data/objective-places.json.`
+                : 'Inget ändrat.',
+          ),
+          note && !e.dirty ? note : h('span', { class: 'note' }),
+        );
+      }
+
+      async function save() {
+        const c = currentCase();
+        const e = editOf(c);
+        if (hasErrors(c, e)) return;
+        const places = collect(c, e);
+        const res = await fetch('/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ quest: c.quest, map: c.map, places }) });
+        if (!res.ok) {
+          $('#savebar .note').replaceWith(h('span', { class: 'note error' }, `Kunde inte spara: ${await res.text()}`));
+          return;
+        }
+        savedHere.add(keyOf(c));
+        edits.delete(keyOf(c));
+        await load();
+        $('#savebar .note')?.replaceWith(
+          h('span', { class: 'note save' }, `Sparat: ${approvedPlaces(places.length)}. Kör npm run data för att se ${places.length === 1 ? 'den' : 'dem'} i appen.`),
+        );
+      }
+
+      $('#map').addEventListener('change', drawList);
+      $('#find').addEventListener('input', drawList);
+      $('#all').addEventListener('change', (event) => {
+        all = event.target.checked;
+        void load();
+      });
+      addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && adding) {
+          adding = false;
+          drawToolbar();
+        }
+      });
+      addEventListener('resize', () => currentCase() && setZoom(zoom));
+      addEventListener('beforeunload', (event) => {
+        if ([...edits.values()].some((e) => e.dirty)) event.preventDefault();
+      });
+      void load();
+    </script>
+  </body>
+</html>

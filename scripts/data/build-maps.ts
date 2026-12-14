@@ -7,11 +7,14 @@
  * the quest needs, leads to a marker: the door its key opens, where the key lies, where the boss or
  * enemies to kill spawn, the extract, transit, switch or item it names. Many guides also have a map
  * picture with the place marked: scripts/data/guide-places.json has those places on the interactive
- * map (see markedPins). Hidden caches that only another map of the wiki shows come from
+ * map (see markedPins). Which pin an objective goes to where the words do not say, and places no
+ * marker or picture gives, were approved by hand (scripts/data/objective-places.json, see
+ * applyPlaces). Hidden caches that only another map of the wiki shows come from
  * scripts/data/cache-places.json (see addCaches).
  */
 import type { MapData, MapMarker, MapPlan, MapPosition, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
 import { isKeyItem, mapLookup, objectiveType, questName, slug } from './build.ts';
+import { applyPlaces, type ObjectivePlaces } from './objective-places.ts';
 import type { WikiQuest } from './wiki-pages.ts';
 import { sameName, type WikiMarker } from './wiki-places.ts';
 import { WIKI_BASE, fileKey, resolveTitle, type WikiBundle } from './wiki.ts';
@@ -158,8 +161,18 @@ export function addPositions(plans: MapPlan[], positions: MapPositions): string[
   return changed;
 }
 
-/** `guideChecked`: when the guide places were last made (guide-places.json's "made"). */
-export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki', guide: GuidePlaces = {}, caches: CachePlaces = {}, guideChecked?: string): MapData {
+/**
+ * `guideChecked`: when the guide places were last made (guide-places.json's "made"). `places`: the
+ * objectives' places approved by hand (objective-places.json).
+ */
+export function buildMapData(
+  wiki: WikiBundle,
+  source: MapData['source'] = 'wiki',
+  guide: GuidePlaces = {},
+  caches: CachePlaces = {},
+  guideChecked?: string,
+  places: ObjectivePlaces = {},
+): MapData {
   const title = (t: string) => resolveTitle(wiki.aliases, t);
   const imageUrl = (file?: string) => (file ? wiki.images.get(fileKey(file)) : undefined);
   const { locations, mapIdOf } = mapLookup(wiki);
@@ -232,7 +245,9 @@ export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki
       return url ? [{ ...p, url }] : [];
     });
     found.push(...markedPins(withUrl, guide, maps, found));
-    if (found.length) pins[id] = found;
+    const approved = places[id];
+    const all = approved ? applyPlaces(quest.objectives.map((o) => o.text), found, approved, maps, imageUrl) : found;
+    if (all.length) pins[id] = all;
   }
 
   // When the places made by hand were last checked, for the app to say.

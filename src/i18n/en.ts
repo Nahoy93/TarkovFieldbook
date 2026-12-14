@@ -372,6 +372,7 @@ const en = {
     places_other: '{{count}} places',
     objectiveOf: 'Objective {{n}} of {{count}}',
     oneOf: 'This place is for one of these objectives',
+    allOf: 'This place is for all of these objectives',
     showPlaces_one: 'Show its place on the map',
     showPlaces_other: 'Show its {{count}} places on the map',
     boxTypes: 'Container types',

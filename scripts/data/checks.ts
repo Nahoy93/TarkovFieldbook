@@ -5,6 +5,7 @@
 import type { ChangedQuest, GameData, GameMode, MapData } from '../../src/data/types.ts';
 import { candidates } from '../guide-places/pictures.ts';
 import type { GuidePlaces } from './build-maps.ts';
+import { placesCheck, type ObjectivePlaces } from './objective-places.ts';
 import { mapLookup, questName } from './build.ts';
 import { fileKey, type WikiBundle } from './wiki.ts';
 
@@ -63,6 +64,25 @@ export function guideWarnings(check: GuideCheck): [title: string, text: string][
       `${check.changed.length} quests whose guide pictures mark places have new objectives on the wiki; check that the places still fit: ${list(check.changed.map((q) => q.name))}. ${how}`,
     ]);
   return out;
+}
+
+/**
+ * The objectives' places approved by hand (scripts/data/objective-places.json) that no longer apply:
+ * their quest is gone, the wiki changed an objective they name, or the pin they were approved for
+ * moved or went. The others still apply.
+ */
+export function placesWarnings(places: ObjectivePlaces, modes: GameData[], maps?: MapData): [title: string, text: string][] {
+  const quests = new Map<string, string[]>();
+  for (const data of modes) for (const task of data.tasks) quests.set(task.id, [...(quests.get(task.id) ?? []), ...task.objectives.map((o) => o.description)]);
+  const gone = placesCheck(places, quests, maps?.pins);
+  return gone.length
+    ? [
+        [
+          'Approved places that no longer apply',
+          `${gone.length} places approved by hand no longer match the wiki (an objective it no longer has as written, or a pin that moved or went), so they are not linked: ${list(gone)}. Review them again (npm run places:review, see scripts/guide-places/README.md).`,
+        ],
+      ]
+    : [];
 }
 
 /** Links in a quest's location that are no raid map by nature ("[[Hideout]]", "[[Locations|Any]]"). */

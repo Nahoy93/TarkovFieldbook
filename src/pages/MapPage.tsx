@@ -23,7 +23,7 @@ import { useFormat } from '../format.ts';
 import { boxType, defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
 import { lootAt, lootByPlace, markerPlaces, placeKey } from '../map/loot.ts';
 import { placeShot } from '../map/position.ts';
-import { bringList, pinChoices, pinDone } from '../map/quests.ts';
+import { bringList, pinChoices, pinDone, pinObjectives } from '../map/quests.ts';
 import { useStore } from '../state/store.ts';
 import { friendColor, friendsDone, friendsOnMap, nameList, useFriendQuests, type TheirQuest } from '../sync/friends.ts';
 import { FriendDots } from '../app/FriendDots.tsx';
@@ -246,6 +246,7 @@ function MapView({ info }: { info: MapInfo }) {
         objective: undefined,
         which: undefined,
         choices: [],
+        shared: false,
         loot: lootAt(mk, loot),
       };
     }
@@ -267,6 +268,8 @@ function MapView({ info }: { info: MapInfo }) {
       objective: theirs ? undefined : o,
       which: o ? { n: pin.objective! + 1, count: quest.task.objectives.length } : undefined,
       choices,
+      // Approved by hand for several objectives: the place is for them all, not one of them.
+      shared: !!pin.objectives,
       reason: pin.reason,
       loot: [] as ItemNeed[],
     };
@@ -410,7 +413,7 @@ function MapView({ info }: { info: MapInfo }) {
                             <ul className="objs" lang="en">
                               {here.map(({ o, i }) => {
                                 // The places linked to this objective: a button shows them on the map.
-                                const at = q.pins.flatMap((pin, k) => (pin.objective === i ? [k] : []));
+                                const at = q.pins.flatMap((pin, k) => (pinObjectives(pin).includes(i) ? [k] : []));
                                 return (
                                   <li key={o.id} className={`obj${p.objectives[o.id] ? ' done' : ''}${at.length ? ' at' : ''}`}>
                                     <Chk on={!!p.objectives[o.id]} onChange={() => toggleObjective(o.id)} label={t('detail.tick')} />
@@ -435,9 +438,9 @@ function MapView({ info }: { info: MapInfo }) {
                                 );
                               })}
                             </ul>
-                            {q.pins.some((pin) => pin.objective === undefined || !here.some(({ i }) => i === pin.objective)) && (
+                            {q.pins.some((pin) => !pinObjectives(pin).some((j) => here.some(({ i }) => i === j))) && (
                               <div className="places">
-                                {q.pins.map((pin, i) => (pin.objective !== undefined && here.some((h) => h.i === pin.objective) ? null : (
+                                {q.pins.map((pin, i) => (pinObjectives(pin).some((j) => here.some((h) => h.i === j)) ? null : (
                                   <button
                                     type="button"
                                     key={i}
@@ -792,7 +795,7 @@ function MapView({ info }: { info: MapInfo }) {
           )}
           {selection.choices.length > 0 && (
             <>
-              <span className="lbl which">{t('map.oneOf')}</span>
+              <span className="lbl which">{t(selection.shared ? 'map.allOf' : 'map.oneOf')}</span>
               <ul className="objs" lang="en">
                 {selection.choices.map((o) => (
                   <li key={o.id} className={`obj${p.objectives[o.id] ? ' done' : ''}`}>

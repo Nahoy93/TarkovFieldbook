@@ -370,6 +370,7 @@ const sv: Messages = {
     places_other: '{{count}} platser',
     objectiveOf: 'Mål {{n}} av {{count}}',
     oneOf: 'Platsen hör till ett av de här målen',
+    allOf: 'Platsen hör till alla de här målen',
     showPlaces_one: 'Visa platsen på kartan',
     showPlaces_other: 'Visa de {{count}} platserna på kartan',
     boxTypes: 'Behållartyper',

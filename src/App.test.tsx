@@ -642,6 +642,34 @@ describe('maps', () => {
     expect(screen.queryByRole('region', { name: 'ZB-1011' })).toBeNull();
   });
 
+  it('shows a place approved for several objectives under each of them, and its card offers them all', async () => {
+    const b = await loadBundle('pvp');
+    // The Tanker Truck is the door of a key the quest needs; approved by hand for both objectives.
+    const door = b.maps.pins.checking[0];
+    door.objectives = [0, 1];
+    act(() => {
+      useStore.getState().setLevel(2);
+      useStore.getState().markTasks({ debut: 'done' });
+    });
+    try {
+      await open('#/map/customs');
+      const panel = await screen.findByRole('region', { name: 'Quests på Customs' });
+      fireEvent.click(within(panel).getByRole('button', { name: /^Checking/ }));
+      expect(within(panel).getByRole('button', { name: 'Visa de 2 platserna på kartan' })).toBeTruthy();
+      expect(within(panel).getByRole('button', { name: 'Visa platsen på kartan' })).toBeTruthy();
+      // Linked to the objectives, it is no longer among the quest's other places.
+      expect(panel.querySelector('.places')).toBeNull();
+
+      fireEvent.click(within(panel).getByRole('button', { name: 'Visa platsen på kartan' }));
+      const card = screen.getByRole('region', { name: 'Tanker Truck' });
+      expect(within(card).getByText('Platsen hör till alla de här målen')).toBeTruthy();
+      expect(within(card).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
+      expect(within(card).getByText('Hand over the pocket watch')).toBeTruthy();
+    } finally {
+      delete door.objectives;
+    }
+  });
+
   it('shows only the container types chosen', async () => {
     const b = await loadBundle('pvp');
     const plan = b.plans.get('customs')!;

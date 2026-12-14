@@ -397,6 +397,8 @@ export interface QuestPin {
   title: string;
   /** Index of the objective in the task's list; missing for a key the quest needs as a whole. */
   objective?: number;
+  /** The objectives a place is for when it is for several, approved by hand (scripts/data/objective-places.json). */
+  objectives?: number[];
   text?: string;
   /** The marker's picture, or the guide picture that marks the place. */
   image?: string;
