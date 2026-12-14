@@ -2,6 +2,28 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** the app on a computer, kept up to date, with sync in the installed app (see `.10x/decisions/sde/desktop-app-and-updates.md`)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- Chrome or Edge on a computer, the built site: the menu on the left has "Installera appen"; it installs the app in a window of its own, and the button goes. The app's icon in the taskbar has Karta, Quests, Hideout and Föremål; with the app open, a shortcut brings that window forward on its page, and the icon alone leaves the page as it is. The window's title names the page.
+- Safari on a Mac and Firefox: Settings › Inställningar › Hjälp says where the browsers have the install ("Ingen knapp? …").
+- Leave the app open across a deploy (or the nightly data run): within 30 minutes a banner offers the newer build ("Uppdatera" loads it, "Senare" puts it away until the next build). Hide the app for 10 minutes or more and show it again: it loads the newer build by itself. Settings › Speldata › "Leta efter ny data" loads it at once or says the app has the latest.
+- The app and a browser tab on the same computer: tick a quest in one, and it shows in the other at once; tick one in each and both are kept. A friend added in the tab shows in the app.
+- An iPhone or iPad with the app on the home screen: Dela och synka › Dina enheter (sync off) has a field for the link from the other device; pasting it opens the dialog to sync this device.
+- On a phone, the update banner on the map lies on a solid colour beside the map's buttons.
+
+**What to review**
+- `src/app/updates.ts` (when the app looks and when it loads), `version.json` in `scripts/pwa/plugin.ts`, and in `scripts/pwa/sw.js` its pass-through and the page asked of the server on every start (`no-cache`); the build id in `vite.config.ts`.
+- `src/app/windows.ts` and the `fromOtherWindow` check in `watchProgress` (`src/sync/engine.ts`).
+- `openLaunches` in `src/app/pwa.ts`, and `launch_handler`, `handle_links` and `shortcuts` in `public/manifest.webmanifest`.
+- `isReloading` in `src/app/ErrorBoundary.tsx`, and `loadNewer` in the `vite:preloadError` handler (`src/main.tsx`).
+- The banner, the menu's button and the title in `src/App.tsx`; `CheckUpdate` and the install help in `src/overlays/SettingsSheet.tsx`; `PasteLink` in `src/overlays/SyncTab.tsx`; the banners on the map in `src/styles/more.css`.
+
+## Handoff history
+
+### SDE → QA / review (the position follows the screenshots by itself, and friends see it)
+
 **Feature:** the position follows the screenshots by itself, and friends see it (see `.10x/decisions/sde/position-follow-and-share.md`)
 
 **What to test**
@@ -17,8 +39,6 @@
 - `watchPosition` and `mapShown` in `src/sync/position.ts`: which map a screenshot is placed on.
 - `readPosition` and `FriendPayload.pos` in `src/sync/merge.ts`; `setPosition`, `sharedPosition`, `setSharePosition` and `refreshFriends(all, every)` in `src/sync/engine.ts`.
 - `friendsHere` in `src/sync/friends.ts`, the dots in `src/pages/LMap.tsx`, and the faster reads and the chips in `src/pages/MapPage.tsx`.
-
-## Handoff history
 
 ### SDE → QA / review (the chosen quest row slid under the next one)
 

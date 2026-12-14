@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { followOtherWindows } from '../app/windows.ts';
 import { setupI18n } from '../i18n/index.ts';
 import { emptyProfile, MODES, type Profile } from '../state/profile.ts';
-import { useStore } from '../state/store.ts';
+import { STORAGE_KEY, useStore } from '../state/store.ts';
 import { setSyncServer } from './api.ts';
 import { unseal } from './crypto.ts';
 import {
@@ -122,6 +123,27 @@ describe('sync between devices', () => {
     use(phone);
     await act(() => syncNow());
     expect(useStore.getState().profiles.pvp.tasks).toEqual({ debut: 'done', shootout: 'done' });
+  });
+
+  it('leaves a change read from another window of the app (an installed app, a browser tab) to that window to send', async () => {
+    use(fresh());
+    act(() => turnOn());
+    await settle();
+    const stop = followOtherWindows();
+    try {
+      // The other window saved a quest; it sends it itself.
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+      saved.state.profiles.pvp.tasks = { debut: 'done' };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      act(() => void dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, storageArea: localStorage })));
+      expect(useStore.getState().profiles.pvp.tasks).toEqual({ debut: 'done' });
+      expect(useSync.getState().dirty).toBe(false);
+      // A change made here is sent from here.
+      mark('checking');
+      expect(useSync.getState().dirty).toBe(true);
+    } finally {
+      stop();
+    }
   });
 
   it('stops when the record was deleted from another device', async () => {

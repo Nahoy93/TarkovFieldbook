@@ -1,6 +1,7 @@
 /**
  * The app as an installed app (see scripts/pwa/): the service worker is registered in the built site,
- * the browser's offer to install the app is kept for the settings, and whether there is a network.
+ * the browser's offer to install the app is kept for the menu and the settings, whether there is a
+ * network, and what an installed app is opened with (a shortcut, a link) while it is open already.
  */
 import { create } from 'zustand';
 
@@ -40,8 +41,33 @@ export function setupPwa(options: { base?: string; worker?: boolean } = {}) {
     });
   });
   addEventListener('appinstalled', () => usePwa.setState({ install: null }));
+  openLaunches();
   // The worker exists only in the built site; the dev server would serve the page instead.
   if (worker && 'serviceWorker' in navigator) void navigator.serviceWorker.register(`${base}sw.js`).catch(() => undefined);
+}
+
+/** What Chrome and Edge hand an installed app that is opened again (not in the DOM's types yet). */
+interface LaunchQueue {
+  setConsumer: (consumer: (params: { targetURL?: string }) => void) => void;
+}
+
+/**
+ * An installed app that is open already is brought forward when it is opened again (the manifest's
+ * launch_handler), with the address it was opened with: a shortcut's page (#/map) or a sync or
+ * friend link. The app goes there; the bare address (the app's icon) leaves the page as it is. The
+ * address the page was loaded with is the page already.
+ */
+export function openLaunches() {
+  const queue = (window as Window & { launchQueue?: LaunchQueue }).launchQueue;
+  if (!queue) return;
+  let loaded: string | null = location.href;
+  queue.setConsumer(({ targetURL }) => {
+    const first = loaded;
+    loaded = null;
+    if (!targetURL || targetURL === first) return;
+    const { hash } = new URL(targetURL);
+    if (hash && hash !== '#' && hash !== '#/' && hash !== location.hash) location.hash = hash;
+  });
 }
 
 /** The browser's bar takes the theme's background colour. */

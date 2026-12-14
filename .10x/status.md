@@ -4,7 +4,7 @@
 
 Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each, all on `main` and live: step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`, #7), step 2, quests and planning (`improvements-batch-2.md`, #8), step 3, data (`improvements-batch-3.md`, #9), step 4, the map (`improvements-batch-4.md`, #10 and #15), step 5's first part, the position from a screenshot (`improvements-batch-5.md`, #13), step 6, share and sync with friends (`improvements-batch-6.md`, #12; the owner set `SYNC_URL` on 14 Dec 2026 and the site was built again, so it offers sharing), and step 7, hideout and offline (`improvements-batch-7.md`, #11 and #14). Left: F2 (which map the log says), waiting for the owner's log folder.
 
-After the review (14 Dec 2026), from the owner: a chosen quest row slid under the next one (fixed, live, #16; see `improvements-batch-1.md`, "Later fixes"); and the position follows new screenshots by itself, and friends who get a share see it (`position-follow-and-share.md`, in a pull request).
+After the review (14 Dec 2026), from the owner: a chosen quest row slid under the next one (fixed, live, #16; see `improvements-batch-1.md`, "Later fixes"); the position follows new screenshots by itself, and friends who get a share see it (`position-follow-and-share.md`, live, #17); and the app on a computer, installed from Chrome or Edge (the owner's choice over an .exe), kept up to date while it is open, with sync working in the installed app (`desktop-app-and-updates.md`, in a pull request).
 
 ## Tasks
 
@@ -35,4 +35,5 @@ After the review (14 Dec 2026), from the owner: a chosen quest row slid under th
 | Set up Cloudflare for the sync server | Owner | Done: the server was deployed when step 6 merged; `SYNC_URL` set and the site built again on 14 Dec 2026 |
 | Step 7, hideout and offline: F4, F10, F13, F19 | SDE | Done, live: F19 and F4 (#11), F10 and F13 from the second read of the wiki (#14) |
 | Fix: a chosen quest row slid under the next one (the list box's class `sel` on the row) | SDE | Done, live (#16) |
-| The position follows new screenshots by itself; friends who get a share see it on the map | SDE | In a pull request (`position-follow-and-share.md`) |
+| The position follows new screenshots by itself; friends who get a share see it on the map | SDE | Done, live (#17) |
+| The app on a computer (install from Chrome or Edge, shortcuts, links into an open app), new data and versions while the app is open, the windows in step, links pasted in the installed app | SDE | In a pull request (`desktop-app-and-updates.md`) |

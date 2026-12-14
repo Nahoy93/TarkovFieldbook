@@ -10,6 +10,7 @@ import { useNews } from './app/news.ts';
 import { usePwa } from './app/pwa.ts';
 import { stopShots, useShots } from './app/shots.ts';
 import { useUI } from './app/ui.tsx';
+import { useUpdates } from './app/updates.ts';
 import type { GameData, GameMode, ItemData, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useQuestFilters } from './app/filters.ts';
@@ -1081,14 +1082,65 @@ describe('design and safety', () => {
       act(() => usePwa.setState({ offline: true, install: async () => usePwa.setState({ install: null }) }));
       await open('#/');
       expect(await screen.findByText(/^Inget nät: appen visar datan den sparade, från /)).toBeTruthy();
+      // On a computer the menu offers it, and the settings do.
+      expect(screen.getByRole('button', { name: 'Installera appen' })).toBeTruthy();
       act(() => useUI.setState({ sheet: 'settings' }));
       const sheet = await screen.findByRole('dialog', { name: 'Inställningar' });
       fireEvent.click(within(sheet).getByRole('button', { name: 'Installera som app' }));
       await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Installera som app' })).toBeNull());
+      expect(screen.queryByRole('button', { name: 'Installera appen' })).toBeNull();
+      // Without the browser's offer, the settings say where the browsers have it.
+      expect(within(sheet).getByText(/^Ingen knapp\? I Chrome och Edge finns Installera i adressfältet/)).toBeTruthy();
       act(() => usePwa.setState({ offline: false }));
       expect(screen.queryByText(/^Inget nät/)).toBeNull();
     } finally {
       usePwa.setState({ offline: false, install: null });
+    }
+  });
+
+  it('offers a newer build while the app is in use, and names the page in the window’s title', async () => {
+    try {
+      await open('#/map');
+      expect(document.title).toBe('Karta · TarkovFieldbook');
+      act(() => useUpdates.setState({ next: 'zzzzzzzz' }));
+      const banner = (await screen.findByText('Det finns en nyare version av TarkovFieldbook, med den senaste speldatan.')).closest('.banner') as HTMLElement;
+      expect(within(banner).getByRole('button', { name: 'Uppdatera' })).toBeTruthy();
+      fireEvent.click(within(banner).getByRole('button', { name: 'Senare' }));
+      expect(screen.queryByText(/^Det finns en nyare version/)).toBeNull();
+      // A build after that one is offered again.
+      act(() => useUpdates.setState({ next: 'zzzzzzzzz' }));
+      expect(screen.getByText(/^Det finns en nyare version/)).toBeTruthy();
+      act(() => {
+        window.location.hash = '#/';
+      });
+      await waitFor(() => expect(document.title).toBe('TarkovFieldbook'));
+    } finally {
+      act(() => useUpdates.setState({ next: null, dismissed: null }));
+    }
+  });
+
+  it('looks for new data from the settings', async () => {
+    const data = globalThis.fetch;
+    let site: string | null = __BUILD_ID__;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (!String(url).includes('/version.json')) return data(url, init);
+        if (site === null) throw new TypeError('Failed to fetch');
+        return new Response(JSON.stringify({ build: site }));
+      }),
+    );
+    try {
+      await open('#/');
+      act(() => useUI.setState({ sheet: 'settings' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Inställningar' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Leta efter ny data' }));
+      expect(await screen.findByText('Du har den senaste versionen och datan.')).toBeTruthy();
+      site = null;
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Leta efter ny data' }));
+      expect(await screen.findByText('Kunde inte nå sidan just nu. Försök igen senare.')).toBeTruthy();
+    } finally {
+      vi.stubGlobal('fetch', data);
     }
   });
 
@@ -1318,6 +1370,22 @@ describe('progress from the game', () => {
 });
 
 describe('sharing with friends', () => {
+  it('takes a device link pasted in the app, for when links open in the browser', async () => {
+    setSyncServer('https://sync.test');
+    try {
+      await open('#/');
+      act(() => useUI.setState({ sheet: 'sync' }));
+      const panel = await screen.findByRole('tabpanel');
+      const field = within(panel).getByRole('textbox', { name: 'Klistra in länken från din andra enhet' });
+      fireEvent.change(field, { target: { value: `https://nahoy93.github.io/TarkovFieldbook/#/sync/${'i'.repeat(22)}.${'t'.repeat(22)}.${'k'.repeat(43)}` } });
+      fireEvent.click(within(field.closest('form') as HTMLElement).getByRole('button', { name: 'Lägg till' }));
+      expect(await screen.findByRole('dialog', { name: 'Synka den här enheten' })).toBeTruthy();
+    } finally {
+      setSyncServer('');
+      act(() => useUI.setState({ link: null, sheet: false }));
+    }
+  });
+
   it('adds friends from their links, shares back, and shows the quests you have in common', async () => {
     const SYNC = 'https://sync.test';
     const server = fakeServer(SYNC);
@@ -1354,13 +1422,14 @@ describe('sharing with friends', () => {
       act(() => useUI.setState({ sheet: 'sync' }));
       const panel = await screen.findByRole('tabpanel');
       expect(within(panel).getByRole('button', { name: 'Slå på synk' })).toBeTruthy();
-      fireEvent.change(within(panel).getByRole('textbox', { name: 'Klistra in en länk' }), { target: { value: 'not a link' } });
-      fireEvent.click(within(panel).getByRole('button', { name: 'Lägg till' }));
+      const pasted = within(panel).getByRole('textbox', { name: 'Klistra in en länk' }).closest('form') as HTMLElement;
+      fireEvent.change(within(pasted).getByRole('textbox'), { target: { value: 'not a link' } });
+      fireEvent.click(within(pasted).getByRole('button', { name: 'Lägg till' }));
       expect(within(panel).getByRole('alert').textContent).toBe('Det där är ingen hel länk från TarkovFieldbook.');
-      fireEvent.change(within(panel).getByRole('textbox', { name: 'Klistra in en länk' }), {
+      fireEvent.change(within(pasted).getByRole('textbox'), {
         target: { value: `https://nahoy93.github.io/TarkovFieldbook/#/friend/${anna.id}.${anna.key}` },
       });
-      fireEvent.click(within(panel).getByRole('button', { name: 'Lägg till' }));
+      fireEvent.click(within(pasted).getByRole('button', { name: 'Lägg till' }));
       const second = await screen.findByRole('dialog', { name: 'Lägg till en vän' });
       fireEvent.click(within(second).getByRole('button', { name: 'Lägg till' }));
       fireEvent.click(await within(second).findByRole('button', { name: 'Inte nu' }));

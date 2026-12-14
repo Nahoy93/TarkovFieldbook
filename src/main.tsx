@@ -16,6 +16,8 @@ import App from './App.tsx';
 import { installBackClose } from './app/back.ts';
 import { asksQuietly, hasProgress, keepStorage, savedState } from './app/backup.ts';
 import { setupPwa } from './app/pwa.ts';
+import { loadNewer, watchUpdates } from './app/updates.ts';
+import { followOtherWindows } from './app/windows.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useStore } from './state/store.ts';
 
@@ -30,7 +32,7 @@ addEventListener('vite:preloadError', (event) => {
   if (Date.now() - last < 60_000) return;
   event.preventDefault();
   sessionStorage.setItem(key, String(Date.now()));
-  location.reload();
+  loadNewer();
 });
 
 // Back closes the open panel first.
@@ -38,6 +40,12 @@ installBackClose();
 
 // Works without a network and can be installed as an app.
 setupPwa();
+
+// An app left open loads the newer build (new data every night) when it is back after a while, or offers it.
+watchUpdates();
+
+// An installed app and a browser tab read what the other saves, so neither writes over the other.
+followOtherWindows();
 
 // Ask the browser to keep the progress (where it answers without asking the player).
 if (asksQuietly() && hasProgress(savedState())) void keepStorage();

@@ -6,6 +6,7 @@
  * Nothing is sent before the player turns sync on or shares with a friend, and nothing when the site
  * has no sync server.
  */
+import { fromOtherWindow } from '../app/windows.ts';
 import type { GameMode } from '../data/types.ts';
 import i18n from '../i18n/index.ts';
 import { FRESH } from '../map/position.ts';
@@ -242,12 +243,15 @@ async function readFriends(all: boolean, every: number): Promise<void> {
 let watching = false;
 let started = false;
 
-/** Counts every change of the progress on this device as one to send. */
+/**
+ * Counts every change of the progress on this device as one to send: not one read from another window
+ * of the app (an installed app and a browser tab), which sends it itself.
+ */
 export function watchProgress() {
   if (watching) return;
   watching = true;
   useStore.subscribe((s, before) => {
-    if (s.profiles !== before.profiles && !applying) changed();
+    if (s.profiles !== before.profiles && !applying && !fromOtherWindow()) changed();
   });
 }
 

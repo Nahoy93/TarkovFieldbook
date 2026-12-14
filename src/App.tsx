@@ -5,12 +5,13 @@ import { Ico, type IconName } from './app/icons.tsx';
 import { useLive } from './app/liveFlag.ts';
 import { permission, savedFolder, setFollowing, wasFollowing, type LogsFolder } from './app/logsFolder.ts';
 import { closeTour, useNews } from './app/news.ts';
-import { themeColor, usePwa } from './app/pwa.ts';
+import { installed, themeColor, usePwa } from './app/pwa.ts';
 import { useBundle, useModel, type Model } from './app/model.ts';
 import { go, href, replace, useRoute, type Page } from './app/route.ts';
 import { resumeShots } from './app/shots.ts';
 import { useTimerAlerts } from './app/timers.ts';
 import { Lightbox, toast, Toasts, typing, useUI } from './app/ui.tsx';
+import { loadNewer, useUpdates } from './app/updates.ts';
 import { staleDays } from './data/freshness.ts';
 import { useFormat } from './format.ts';
 import i18n from './i18n/index.ts';
@@ -125,9 +126,15 @@ function Shell() {
   const route = useRoute();
   const ui = useUI();
   const onboarded = useStore((s) => s.settings.onboarded);
+  const install = usePwa((s) => s.install);
   const gAt = useRef(0);
   // The hideout's countdowns: the app says when one is done.
   useTimerAlerts(m.stationName);
+
+  // The page's name in the window's title: an installed app's window, the taskbar and the tab show it.
+  useEffect(() => {
+    document.title = route.page === 'overview' ? 'TarkovFieldbook' : `${t(`nav.${route.page}`)} · TarkovFieldbook`;
+  }, [route.page, t]);
 
   // A new page starts at its top: the main area (or, on a phone, the page) keeps its scroll otherwise.
   useEffect(() => {
@@ -248,6 +255,13 @@ function Shell() {
           ))}
         </div>
         <div className="sp" />
+        {/* While the browser offers it (Chrome and Edge): the app gets its own window and works without a network. */}
+        {install && !installed() && (
+          <button type="button" className="nv" onClick={() => void install()} title={t('nav.installTitle')}>
+            <Ico n="download" />
+            {t('nav.install')}
+          </button>
+        )}
         <button type="button" className="nv" onClick={() => ui.set({ keys: true })} title={t('nav.keysTitle')}>
           <Ico n="keyboard" />
           {t('nav.keys')}
@@ -262,6 +276,7 @@ function Shell() {
 
       <main className={`main${fill ? ' fill' : ''}`} id="main" tabIndex={-1}>
         {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
+        <Update />
         <Offline />
         <StaleData />
         <ErrorBoundary resetKey={`${route.page}/${route.arg ?? ''}`}>
@@ -292,6 +307,26 @@ function Shell() {
       {onboarded && <Tour />}
       <Lightbox />
       <Toasts />
+    </div>
+  );
+}
+
+/** Offers a newer build of the site, found while the app is in use: new data from the night, or a new version. */
+function Update() {
+  const { t } = useTranslation();
+  const next = useUpdates((s) => s.next);
+  const dismissed = useUpdates((s) => s.dismissed);
+  if (!next || next === dismissed) return null;
+  return (
+    <div className="banner upd" role="status">
+      <span>{t('app.update')}</span>
+      <button type="button" className="btn sm" onClick={loadNewer}>
+        <Ico n="refresh" className="sm" />
+        {t('app.updateNow')}
+      </button>
+      <button type="button" className="btn ghost ic sm" onClick={() => useUpdates.setState({ dismissed: next })} aria-label={t('app.updateLater')} title={t('app.updateLater')}>
+        <Ico n="close" className="sm" />
+      </button>
     </div>
   );
 }

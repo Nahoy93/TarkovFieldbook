@@ -1,7 +1,7 @@
 /**
  * Sharing and sync, in the settings panel: the name friends see; this device's sync with the
- * player's other devices (a link or QR code to open there); a link for each friend to share with;
- * and the friends whose links the player has added.
+ * player's other devices (a link or QR code to open there, or to paste here); a link for each friend
+ * to share with; and the friends whose links the player has added.
  */
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -99,6 +99,7 @@ function Devices() {
           <Ico n="info" className="sm" />
           {t('sync.joinHelp')}
         </p>
+        <PasteLink label={t('sync.pasteDevice')} id="sync-bad-device" />
       </div>
     );
 
@@ -263,21 +264,7 @@ function Friends() {
   const format = useFormat();
   const mode = useStore((s) => s.settings.mode);
   const friends = useSync((s) => s.friends);
-  const [paste, setPaste] = useState('');
-  const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const add = (e: FormEvent) => {
-    e.preventDefault();
-    const link = readLink(paste);
-    if (!link) {
-      setBad(true);
-      return;
-    }
-    setBad(false);
-    setPaste('');
-    useUI.getState().set({ link });
-  };
 
   const refresh = async () => {
     setBusy(true);
@@ -302,31 +289,7 @@ function Friends() {
     <div className="sec">
       <span className="lbl">{t('sync.friends')}</span>
       <p className="mut small">{t('sync.friendsHelp')}</p>
-      <form className="addrow" onSubmit={add}>
-        <span className="fld">
-          <input
-            value={paste}
-            onChange={(e) => {
-              setPaste(e.target.value);
-              setBad(false);
-            }}
-            placeholder={t('sync.pasteFriend')}
-            aria-label={t('sync.pasteFriend')}
-            aria-invalid={bad || undefined}
-            aria-describedby={bad ? 'sync-bad' : undefined}
-          />
-        </span>
-        <button type="submit" className="btn" disabled={!paste.trim()}>
-          <Ico n="plus" />
-          {t('sync.add')}
-        </button>
-      </form>
-      {bad && (
-        <p className="note warn" id="sync-bad" role="alert">
-          <Ico n="alert" className="sm" />
-          {t('sync.badLink')}
-        </p>
-      )}
+      <PasteLink label={t('sync.pasteFriend')} id="sync-bad" />
       {friends.length > 0 && (
         <>
           <ul className="archive" aria-label={t('sync.friends')}>
@@ -362,5 +325,58 @@ function Friends() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * A field to paste a device or friend link in, either kind: the dialog asks what to do with it. An
+ * installed app is not always where a link opens (the browser may open it, and on an iPhone or iPad
+ * the app keeps its own progress, apart from Safari's).
+ */
+function PasteLink({ label, id }: { label: string; id: string }) {
+  const { t } = useTranslation();
+  const [paste, setPaste] = useState('');
+  const [bad, setBad] = useState(false);
+
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const link = readLink(paste);
+    if (!link) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
+    setPaste('');
+    useUI.getState().set({ link });
+  };
+
+  return (
+    <>
+      <form className="addrow" onSubmit={add}>
+        <span className="fld">
+          <input
+            value={paste}
+            onChange={(e) => {
+              setPaste(e.target.value);
+              setBad(false);
+            }}
+            placeholder={label}
+            aria-label={label}
+            aria-invalid={bad || undefined}
+            aria-describedby={bad ? id : undefined}
+          />
+        </span>
+        <button type="submit" className="btn" disabled={!paste.trim()}>
+          <Ico n="plus" />
+          {t('sync.add')}
+        </button>
+      </form>
+      {bad && (
+        <p className="note warn" id={id} role="alert">
+          <Ico n="alert" className="sm" />
+          {t('sync.badLink')}
+        </p>
+      )}
+    </>
   );
 }

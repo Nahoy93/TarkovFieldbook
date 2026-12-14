@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setupPwa, themeColor, usePwa } from './pwa.ts';
+import { openLaunches, setupPwa, themeColor, usePwa } from './pwa.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,5 +40,40 @@ describe('the installed app', () => {
     document.documentElement.style.setProperty('--bg', '#e6d9bd');
     themeColor();
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#e6d9bd');
+  });
+});
+
+describe('an installed app opened again while it is open', () => {
+  /** Chrome's and Edge's queue of the addresses the app is opened with. */
+  function launches() {
+    let consumer: ((params: { targetURL?: string }) => void) | null = null;
+    vi.stubGlobal('launchQueue', { setConsumer: (fn: typeof consumer) => (consumer = fn) });
+    openLaunches();
+    return (targetURL?: string) => consumer!({ targetURL });
+  }
+
+  afterEach(() => {
+    window.location.hash = '';
+  });
+
+  it('goes to the page of a shortcut, and to a sync or friend link', () => {
+    window.location.hash = '#/quests/debut';
+    const launch = launches();
+    // The address the app started with is the page already.
+    launch(window.location.href);
+    expect(window.location.hash).toBe('#/quests/debut');
+    launch(new URL('#/map', window.location.href).href);
+    expect(window.location.hash).toBe('#/map');
+    launch(new URL(`#/friend/${'a'.repeat(22)}.${'k'.repeat(43)}`, window.location.href).href);
+    expect(window.location.hash).toBe(`#/friend/${'a'.repeat(22)}.${'k'.repeat(43)}`);
+  });
+
+  it('stays on the page when opened from its icon', () => {
+    window.location.hash = '#/hideout';
+    const launch = launches();
+    launch(new URL('#/map', window.location.href).href);
+    launch(`${window.location.origin}${window.location.pathname}`);
+    launch(undefined);
+    expect(window.location.hash).toBe('#/map');
   });
 });
