@@ -11,8 +11,8 @@
 | quest-requirements | Quest requirements checked against the wiki; traders opened by a quest (Jaeger, BTR Driver), choices, waits, maybe quests on the map | On main (30 Nov 2026, on top of the quest sorting) |
 | redesign | The whole app in the design of the clickable prototype: overview, search everything, compact quest list, full-screen map panel, hideout and item filters, keep or sell, progress from the game's log folder, first visit; Interchange's hidden caches | On main, live (#5; faction, level and loyalty from the log #6) |
 | improvements-batch-1 | Step 1 of 7 of the review's improvements, design and safety: touch targets, Back closes panels, search keeps the first keys and reads objectives, contrast and screen readers, the phone map, the remembered logs folder, a new season with an archive, undo per change, an error boundary, backup reminders, the daily update kept alive, a content security policy | Done, live (#7) |
-| improvements-batch-2 | Step 2 of 7, quests and planning: started quests (by hand, from the log), the map worth a raid and why, a Kappa and Lightkeeper planner, skills in the hideout | Pull request (14 Dec 2026) |
-| improvements-batch-3 | Step 3 of 7, data: the game's quest ids from tarkov.dev, a dry run for a patch and a new season, a stop on big drops and "Nytt i datan", hand-made data dated and checked, the level before in the hideout and hand-overs that name no item | Built (14 Dec 2026); pull request after step 2 merges |
+| improvements-batch-2 | Step 2 of 7, quests and planning: started quests (by hand, from the log), the map worth a raid and why, a Kappa and Lightkeeper planner, skills in the hideout | Done, live (#8) |
+| improvements-batch-3 | Step 3 of 7, data: the game's quest ids from tarkov.dev, a dry run for a patch and a new season, a stop on big drops and "Nytt i datan", hand-made data dated and checked, the level before in the hideout and hand-overs that name no item | Pull request (14 Dec 2026) |
 
 ## Cross-cutting notes
 
