@@ -23,6 +23,13 @@ export type QuestScope = 'available' | 'remaining';
 const CURRENCY = /^(roubles|dollars|euros)$/i;
 export const isCurrency = (item: ItemRef) => CURRENCY.test(item.name);
 
+/**
+ * Hand-overs that name no item ("any 10 items from the Food category") are needs of their own: the
+ * item is the objective's words, under the objective's id.
+ */
+const TEXT_NEED = 'text:';
+export const isTextItem = (item: ItemRef) => item.id.startsWith(TEXT_NEED);
+
 class NeedList {
   private needs = new Map<string, ItemNeed>();
 
@@ -82,6 +89,8 @@ export function questNeeds(tasks: Task[], states: Map<string, TaskState>, scope:
         needs.add(objective.items, objective.foundInRaid === true, count, source(count));
       } else if (objective.type === 'mark' && objective.markerItem) {
         needs.add([objective.markerItem], false, 1, source(1));
+      } else if (objective.type === 'giveItem' && objective.itemText && objective.count) {
+        needs.add([{ id: `${TEXT_NEED}${objective.id}`, name: objective.itemText }], objective.foundInRaid === true, objective.count, source(objective.count));
       }
     }
   }

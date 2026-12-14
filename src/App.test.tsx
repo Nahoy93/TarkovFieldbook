@@ -389,6 +389,17 @@ describe('hideout and items', () => {
     expect(window.location.hash).toBe('#/items/machinery-key');
     expect(screen.getByRole('link', { name: 'Checking' }).closest('li')?.textContent).toContain('nyckel till questen · låst än');
   });
+
+  it('counts a hand-over that names no item as a row of its own', async () => {
+    await open('#/items');
+    fireEvent.click(await screen.findByRole('button', { name: 'Allt kvar' }));
+    // "Hand over 7 USEC dogtags" links to no item page: its words are the item, with no link.
+    const name = screen.getByText('Hand over 7 USEC dogtags');
+    expect(name.closest('a')).toBeNull();
+    const counter = screen.getByRole('button', { name: '0/7 · Har samlat alla Hand over 7 USEC dogtags' });
+    fireEvent.click(counter);
+    expect(useStore.getState().profiles.pvp.items).toEqual({ 'text:friend-from-the-west-part-1-2': 7 });
+  });
 });
 
 describe('maps', () => {

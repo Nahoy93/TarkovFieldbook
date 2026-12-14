@@ -81,6 +81,8 @@ export interface Objective {
   items?: ItemRef[];
   count?: number;
   foundInRaid?: boolean;
+  /** What to hand over when the wiki names no item page (any items of a category or brand), in its words: counted as an item of its own. */
+  itemText?: string;
   questItem?: ItemRef;
   markerItem?: ItemRef;
   zones?: Zone[];
