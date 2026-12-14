@@ -10,11 +10,17 @@
  * same of the level). What the quests give instead is in logHints.
  */
 import type { LogsFolder } from './logsFolder.ts';
+import { loadGameIds } from '../data/load.ts';
 import type { Faction, GameMode, Task, Trader } from '../data/types.ts';
 
-/** The game's quest ids are tarkov.dev's old ids: the table that gives the wiki's is loaded when logs are read. */
+/**
+ * The game's quest ids → the wiki's, loaded when logs are read: the data step's table
+ * (public/data/game-ids.json, which tarkov.dev keeps up to date), or the one made once from tarkov.dev
+ * when that file cannot be had.
+ */
 type TaskIds = Record<string, string>;
-const taskIds = (): Promise<TaskIds> => import('../state/legacy-ids.json').then((m) => (m.default as { tasks: TaskIds }).tasks);
+const taskIds = async (): Promise<TaskIds> =>
+  (await loadGameIds()) ?? (await import('../state/legacy-ids.json').then((m) => (m.default as { tasks: TaskIds }).tasks));
 
 export type LogStatus = 'started' | 'failed' | 'finished';
 

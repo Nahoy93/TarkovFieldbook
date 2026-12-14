@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameData, GameMode, Task } from '../../src/data/types.ts';
-import { buildSnapshot, objectiveType, slug, thumb } from './build.ts';
+import { buildSnapshot, objectiveType, slug, textItems, thumb } from './build.ts';
+import type { WikiObjective } from './wiki-pages.ts';
 import { fetchWiki, type WikiBundle } from './wiki.ts';
 import { fileUrl, parseStoreText, storeGet } from './wiki-store.ts';
 
@@ -449,6 +450,32 @@ describe('helpers', () => {
   });
 });
 
+describe('hand-overs that name no item', () => {
+  const line = (text: string, more: Partial<WikiObjective> = {}): WikiObjective => ({ text, optional: false, links: [], foundInRaid: /found in raid/i.test(text), ...more });
+
+  it('count their own words as the item, by the first number or "any"', () => {
+    expect(textItems(line('Hand over any 10 items from the Food category'))).toEqual({ itemText: 'Hand over any 10 items from the Food category', count: 10 });
+    expect(textItems(line('Hand over 50 found in raid WARTECH brand equipment'))).toEqual({
+      itemText: 'Hand over 50 found in raid WARTECH brand equipment',
+      count: 50,
+      foundInRaid: true,
+    });
+    expect(textItems(line('Hand over 10 any in raid Russian grenades to Prapor'))).toMatchObject({ count: 10, foundInRaid: true });
+    expect(textItems(line('Hand over any PMC figurine'))).toMatchObject({ count: 1 });
+    expect(textItems(line("Hand over one of Reshala's guards' armor vest"))).toMatchObject({ count: 1 });
+  });
+
+  it('take "Hand over the items" from the find line before it', () => {
+    const find = line('Find 4 items from the Medkits category in raid');
+    expect(textItems(line('Hand over the items'), find)).toEqual({ itemText: 'Find 4 items from the Medkits category in raid', count: 4, foundInRaid: true });
+  });
+
+  it('leave lines without a count alone', () => {
+    expect(textItems(line('Hand over the items'))).toEqual({});
+    expect(textItems(line('Hand over the SV-98 rifle'))).toEqual({});
+  });
+});
+
 describe('buildSnapshot', () => {
   it('builds the quests with ids from their titles, leaving out those of the past and of Arena', async () => {
     const pvp = await build('pvp');
@@ -609,7 +636,11 @@ describe('buildSnapshot', () => {
     });
     expect(generator.levels[1]).toMatchObject({
       items: [{ item: { id: 'salewa-first-aid-kit', name: 'Salewa first aid kit' }, count: 1, foundInRaid: false }],
-      stations: [{ stationId: 'workbench', level: 1 }],
+      // The wiki's table leaves out the level before.
+      stations: [
+        { stationId: 'generator', level: 1 },
+        { stationId: 'workbench', level: 1 },
+      ],
       skills: [{ name: 'Strength', level: 2 }],
       traders: [{ traderId: 'mechanic', level: 2 }],
     });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combineNeeds, hideoutNeeds, needTotals, questNeeds } from './items.ts';
+import { combineNeeds, hideoutNeeds, isTextItem, needTotals, questNeeds } from './items.ts';
 import { computeTaskStates } from './quests.ts';
 import { item, makeLevel, makeStation, makeTask } from './testing.ts';
 
@@ -90,6 +90,30 @@ describe('questNeeds', () => {
     expect(questNeeds(choice, open, 'remaining').find((n) => n.key === 'hose')?.count).toBe(4);
     const chosen = computeTaskStates(choice, { faction: 'usec', level: 1, tasks: { 'big-customer': 'done' } });
     expect(questNeeds(choice, chosen, 'remaining').find((n) => n.key === 'hose')).toBeUndefined();
+  });
+
+  it('counts a hand-over that names no item as an item of its own', () => {
+    const food = makeTask('acquaintance', {
+      objectives: [
+        { id: 'acquaintance-1', type: 'giveItem', description: 'Hand over any 10 items from the Food category', optional: false, mapIds: [], itemText: 'Hand over any 10 items from the Food category', count: 10 },
+        // Without a count there is nothing to count.
+        { id: 'acquaintance-2', type: 'giveItem', description: 'Hand over the gear', optional: false, mapIds: [] },
+      ],
+    });
+    const open = computeTaskStates([food], { faction: 'usec', level: 1, tasks: {} });
+    const needs = questNeeds([food], open, 'available');
+    expect(needs).toEqual([
+      {
+        key: 'text:acquaintance-1',
+        item: { id: 'text:acquaintance-1', name: 'Hand over any 10 items from the Food category' },
+        alternatives: [],
+        foundInRaid: false,
+        count: 10,
+        sources: [{ kind: 'task', taskId: 'acquaintance', count: 10 }],
+      },
+    ]);
+    expect(isTextItem(needs[0].item)).toBe(true);
+    expect(isTextItem(salewa)).toBe(false);
   });
 
   it('combines with hideout needs and totals what is still missing', () => {

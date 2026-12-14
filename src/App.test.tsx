@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
+import { FIXTURE_GAME_TASKS, fixtureGameIds, fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
 import App from './App.tsx';
 import { applyLiveEvent } from './app/live.ts';
 import { loadBundle } from './app/model.ts';
@@ -11,6 +11,7 @@ import { useUI } from './app/ui.tsx';
 import type { GameData, GameMode, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useQuestFilters } from './app/filters.ts';
+import legacyIds from './state/legacy-ids.json';
 import { MODES } from './state/profile.ts';
 import { useStore } from './state/store.ts';
 
@@ -35,12 +36,17 @@ beforeAll(async () => {
   // The snapshots the sample wiki pages give, built once per mode.
   const built = new Map<GameMode, Promise<GameData>>();
   let maps: Promise<MapData> | undefined;
+  let gameIds: Promise<unknown> | undefined;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       if (url.includes('/maps.json')) {
         maps ??= fixtureMapData(TODAY);
         return new Response(JSON.stringify(await maps));
+      }
+      if (url.includes('/game-ids.json')) {
+        gameIds ??= fixtureGameIds(TODAY, legacyIds.tasks);
+        return new Response(JSON.stringify(await gameIds));
       }
       const mode = MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp';
       if (!built.has(mode)) built.set(mode, fixtureSnapshot(mode, TODAY));
@@ -382,6 +388,17 @@ describe('hideout and items', () => {
     expect(await screen.findByRole('heading', { name: 'Machinery key', level: 3 })).toBeTruthy();
     expect(window.location.hash).toBe('#/items/machinery-key');
     expect(screen.getByRole('link', { name: 'Checking' }).closest('li')?.textContent).toContain('nyckel till questen · låst än');
+  });
+
+  it('counts a hand-over that names no item as a row of its own', async () => {
+    await open('#/items');
+    fireEvent.click(await screen.findByRole('button', { name: 'Allt kvar' }));
+    // "Hand over 7 USEC dogtags" links to no item page: its words are the item, with no link.
+    const name = screen.getByText('Hand over 7 USEC dogtags');
+    expect(name.closest('a')).toBeNull();
+    const counter = screen.getByRole('button', { name: '0/7 · Har samlat alla Hand over 7 USEC dogtags' });
+    fireEvent.click(counter);
+    expect(useStore.getState().profiles.pvp.items).toEqual({ 'text:friend-from-the-west-part-1-2': 7 });
   });
 });
 
@@ -766,6 +783,44 @@ describe('quests and planning', () => {
   });
 });
 
+describe('new in the data', () => {
+  it('says what the wiki changed in the quests once, and lists it in the settings', async () => {
+    const b = await loadBundle('pvp');
+    b.data.meta.changes = [
+      {
+        date: '2026-11-27',
+        added: [{ id: 'checking', name: 'Checking' }],
+        changed: [{ id: 'debut', name: 'Debut', what: ['objectives', 'level'] }],
+        removed: [{ id: 'gone', name: 'Gone Quest' }],
+      },
+    ];
+    try {
+      localStorage.removeItem('tarkovfieldbook.changesSeen');
+      act(() => useStore.getState().markTasks({ shortage: 'done' }));
+      await open('#/');
+      const note = await screen.findByRole('region', { name: 'Nytt i datan' });
+      expect(note.textContent).toContain('Nya: Checking');
+      expect(note.textContent).toContain('Ändrade: Debut (mål, nivå)');
+      // A removed quest has no page to go to.
+      expect(within(note).getByText('Gone Quest').closest('a')).toBeNull();
+      expect(within(note).getByRole('link', { name: 'Debut' }).getAttribute('href')).toBe('#/quests/debut');
+      fireEvent.click(within(note).getByRole('button', { name: 'Okej' }));
+      expect(screen.queryByRole('region', { name: 'Nytt i datan' })).toBeNull();
+      expect(localStorage.getItem('tarkovfieldbook.changesSeen')).toBe('2026-11-27');
+
+      // The settings list the changes, and when what is written by hand was checked.
+      act(() => useUI.setState({ sheet: 'settings' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Inställningar' });
+      fireEvent.click(within(sheet).getByText('Ändringar i questarna de senaste 14 dagarna'));
+      expect(within(sheet).getByRole('link', { name: 'Checking' })).toBeTruthy();
+      expect(within(sheet).getByRole('link', { name: /^Story: .*, patch 1\.3\.0\.2$/ })).toBeTruthy();
+      expect(within(sheet).getByText(/^Platser i guidernas kartbilder: /)).toBeTruthy();
+    } finally {
+      delete b.data.meta.changes;
+    }
+  });
+});
+
 describe('progress from the game', () => {
   // Introduction and Textile - Part 1 by the game's ids (src/state/legacy-ids.json).
   const INTRODUCTION = '5d2495a886f77425cd51e403';
@@ -804,6 +859,25 @@ describe('progress from the game', () => {
     expect(pvp.started).toEqual({ 'textile-part-1': true });
     expect(pvp.tasks['textile-part-1']).toBeUndefined();
     expect(toasts().textContent).toContain('PvP: 1 klara, 0 misslyckade och 1 påbörjade i loggen · nivå 12 · Ragman LL2');
+  });
+
+  it('knows the quests that the data step found game ids for', async () => {
+    await open('#/');
+    act(() => useUI.setState({ sheet: 'import' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Hämta från spelet' });
+    const input = sheet.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [
+          file('application_000.log', [line('19:00:00.000', 'application|Session mode: Regular'), line('19:00:01.000', 'application|SelectProfile ProfileId:66aa11bb22cc33dd44ee55ff AccountId:1234567')].join('\n')),
+          // Checking by an id that only the data step's table has (made up for the sample pages), and an id that nothing has.
+          file('notifications_000.log', [chat('19:10:00.000', 12, FIXTURE_GAME_TASKS[0].id), chat('19:20:00.000', 12, 'ffffffffffffffffffffffff')].join('\n')),
+        ],
+      },
+    });
+    expect(await within(sheet).findByText('1 quest i loggen känns inte igen än. Nya quests känns igen när datan har uppdaterats.')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Uppdatera min profil' }));
+    expect(useStore.getState().profiles.pvp.tasks.checking).toBe('done');
   });
 
   it('raises the level and marks quests while it follows the game', async () => {

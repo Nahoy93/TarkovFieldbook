@@ -96,6 +96,23 @@ export const objectiveType = (text: string) => OBJECTIVE_TYPES.find(([re]) => re
 
 const CURRENCIES = /^(roubles|dollars|euros)$/i;
 
+/**
+ * A hand-over that names no item page ("Hand over any 10 items from the Food category", "Hand over
+ * 50 found in raid WARTECH brand equipment") counts its own words as the item. "Hand over the items"
+ * after such a find line ("Find 4 items from the Medkits category in raid") hands over what that names.
+ */
+export function textItems(line: WikiObjective, found?: WikiObjective): Pick<Objective, 'itemText' | 'count' | 'foundInRaid'> {
+  const back = found && /^(?:find and )?(?:hand ?over|turn in) the items?\b/i.test(line.text);
+  const named = back ? found : line;
+  // The line has no link to count before, so its first number counts ("Hand over any 10 items …").
+  const number = /(?:^|\s)(\d[\d,]*)(?=\s|$)/.exec(named.text)?.[1];
+  const count = named.count ?? (number ? Number(number.replace(/,/g, '')) : /\b(?:any|one)\b/i.test(named.text) ? 1 : undefined);
+  if (!count) return {};
+  // "Find 4 items … in raid" and "Hand over 10 any in raid …" ask for items found in raid too.
+  const fir = named.foundInRaid || line.foundInRaid || /\bin raid\b/i.test(named.text);
+  return { itemText: named.text, count, ...(fir ? { foundInRaid: true } : {}) };
+}
+
 export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, source: DataMeta['source'] = 'wiki'): GameData {
   const title = (t: string) => resolveTitle(wiki.aliases, t);
   const imageUrl = (file: string | undefined, width?: number) => {
@@ -179,6 +196,7 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
     let found: WikiObjective | undefined;
     return quest.objectives.map((o: WikiObjective, i): Objective => {
       const type = objectiveType(o.text);
+      const line = o;
       const objective: Objective = {
         id: `${id}-${i + 1}`,
         type,
@@ -208,6 +226,8 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
           objective.count = countOf(o, goods[0]);
           if (o.foundInRaid || (type === 'giveItem' && goods.some((l) => firFound.has(title(l))))) objective.foundInRaid = true;
         }
+      } else if (type === 'giveItem' && !linked.length && !line.optional) {
+        Object.assign(objective, textItems(line, found));
       }
       return objective;
     });
@@ -501,10 +521,16 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
         level: level.level,
         constructionTime: level.time ?? 0,
         items: level.items.map((i) => ({ item: item(i.title), count: i.count, foundInRaid: i.foundInRaid && !noFir })),
-        stations: level.stations.flatMap((s) => {
-          const name = stationId(s.name);
-          return name ? [{ stationId: slug(name), level: s.level }] : [];
-        }),
+        stations: [
+          // The wiki's table leaves out the level before, which every level needs.
+          ...(level.level > 1 && station.levels.some((l) => l.level === level.level - 1) && !level.stations.some((s) => stationId(s.name) === station.name)
+            ? [{ stationId: slug(station.name), level: level.level - 1 }]
+            : []),
+          ...level.stations.flatMap((s) => {
+            const name = stationId(s.name);
+            return name ? [{ stationId: slug(name), level: s.level }] : [];
+          }),
+        ],
         skills: level.levels.filter((l) => !isTrader(l.name)).map((l) => ({ name: l.name, level: l.level })),
         traders: level.levels.flatMap((l) => {
           const id = isTrader(l.name) ? traderId(l.name, true) : undefined;

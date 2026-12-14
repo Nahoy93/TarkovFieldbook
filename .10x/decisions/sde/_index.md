@@ -11,12 +11,15 @@
 | quest-requirements | Quest requirements checked against the wiki; traders opened by a quest (Jaeger, BTR Driver), choices, waits, maybe quests on the map | On main (30 Nov 2026, on top of the quest sorting) |
 | redesign | The whole app in the design of the clickable prototype: overview, search everything, compact quest list, full-screen map panel, hideout and item filters, keep or sell, progress from the game's log folder, first visit; Interchange's hidden caches | On main, live (#5; faction, level and loyalty from the log #6) |
 | improvements-batch-1 | Step 1 of 7 of the review's improvements, design and safety: touch targets, Back closes panels, search keeps the first keys and reads objectives, contrast and screen readers, the phone map, the remembered logs folder, a new season with an archive, undo per change, an error boundary, backup reminders, the daily update kept alive, a content security policy | Done, live (#7) |
-| improvements-batch-2 | Step 2 of 7, quests and planning: started quests (by hand, from the log), the map worth a raid and why, a Kappa and Lightkeeper planner, skills in the hideout | Pull request (14 Dec 2026) |
+| improvements-batch-2 | Step 2 of 7, quests and planning: started quests (by hand, from the log), the map worth a raid and why, a Kappa and Lightkeeper planner, skills in the hideout | Done, live (#8) |
+| improvements-batch-3 | Step 3 of 7, data: the game's quest ids from tarkov.dev, a dry run for a patch and a new season, a stop on big drops and "Nytt i datan", hand-made data dated and checked, the level before in the hideout and hand-overs that name no item | Pull request (14 Dec 2026) |
 
 ## Cross-cutting notes
 
 - Stack: Vite 8 + React 19 + TypeScript 7 (strict), zustand 5 (persist), i18next 27, Vitest 5, oxlint. Node >= 22.18 runs the `.ts` scripts directly (type stripping).
-- The app never calls the wiki's API at runtime. `scripts/fetch-data.ts` reads the Escape from Tarkov Wiki (the only source, owner's decision of 28 Nov 2026) and writes `public/data/{pvp,pve,seasonal}.json`; the app reads those. Pictures load from the wiki's image server.
+- The app never calls the wiki's API at runtime. `scripts/fetch-data.ts` reads the Escape from Tarkov Wiki (the game data's only source, owner's decision of 28 Nov 2026) and writes `public/data/{pvp,pve,seasonal}.json`; the app reads those. Pictures load from the wiki's image server.
+- The one exception: the data step reads the game's quest ids from tarkov.dev into `public/data/game-ids.json` (owner's go-ahead of 13 Dec 2026, quest ids only). The log reading uses them. If tarkov.dev cannot be read, the ids from before are kept.
+- The deploy compares the new data with the published data and stops before writing when a count drops by more than 10 %; a run by hand with `allow_drop` writes anyway. Warnings about what needs work by hand (`scripts/data/checks.ts`) never stop a deploy.
 - Wiki texts shown in the app are CC BY-SA; the footer credits the wiki.
 - Ids are slugs of wiki page titles. Saved state and exports carry a version; version 1 (tarkov.dev ids) is migrated through `src/state/legacy-ids.json`.
 - Pure logic lives in `src/domain/` and `scripts/data/` and is unit tested. Views stay thin.
@@ -27,6 +30,6 @@
 - Every page sits in an error boundary (`src/app/ErrorBoundary.tsx`), and so do search and the settings panel.
 - Panels opened through `useUI` (search, the settings panel, the keyboard help) and the picture viewer add a history step, so Back closes them (`src/app/back.ts`); a new panel should go through the same layers.
 - The built page has a content security policy (`CSP` in `vite.config.ts`): a new picture or data host must be added there.
-- Things other than the profile that the browser keeps: `tarkovfieldbook.archive` (archived seasons), `.backupAt`, `.backupReminder`, `.backupSnooze`, `.follow`, `.news`, and the logs folder in IndexedDB (`tarkovfieldbook` / `handles`).
+- Things other than the profile that the browser keeps: `tarkovfieldbook.archive` (archived seasons), `.backupAt`, `.backupReminder`, `.backupSnooze`, `.changesSeen`, `.follow`, `.news`, and the logs folder in IndexedDB (`tarkovfieldbook` / `handles`).
 - The quest list's filters live in `src/app/filters.ts` with the hideout's; `showQuests` opens the list with a collection's quests.
 - Profile parts besides the marks: `started` (quests under way) and `skills` (by the wiki's skill name). Both are keyed parts of `undoPatches`.

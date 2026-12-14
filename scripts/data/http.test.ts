@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HttpError, getJson } from './http.ts';
+import { HttpError, getJson, postJson } from './http.ts';
 
 /** A fetch that answers with the given responses in order, repeating the last; an Error is thrown instead. */
 const fakeFetch = (answers: (() => Response | Error)[]) => {
@@ -48,5 +48,18 @@ describe('getJson', () => {
       'HTTP 502 for https://x/a: <html>Bad gateway</html>',
     );
     expect(api.calls()).toBe(3);
+  });
+});
+
+describe('postJson', () => {
+  it('sends the body as JSON in a POST', async () => {
+    let seen: RequestInit | undefined;
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      seen = init;
+      return new Response('{"data":{"ok":true}}');
+    }) as typeof fetch;
+    expect(await postJson('https://x/graphql', { query: '{ a }' }, { fetchImpl, sleep: noWait })).toEqual({ data: { ok: true } });
+    expect(seen).toMatchObject({ method: 'POST', body: '{"query":"{ a }"}' });
+    expect(seen?.headers).toMatchObject({ 'content-type': 'application/json', accept: 'application/json' });
   });
 });

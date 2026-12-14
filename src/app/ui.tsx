@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
 import type { HideoutStation, ItemRef, Trader } from '../data/types.ts';
+import { isTextItem } from '../domain/items.ts';
 import type { TaskStatus } from '../domain/quests.ts';
 import { Ico, type IconName } from './icons.tsx';
 
@@ -110,6 +111,13 @@ export function Toasts() {
 /** An item's icon from the wiki, or its short name when it has none. */
 export function ItemIcon({ item, size = 38, className }: { item: ItemRef; size?: number; className?: string }) {
   const box = { width: size + 2, height: size + 2 };
+  // A hand-over that names no item ("any 10 items from the Food category") has no picture.
+  if (isTextItem(item))
+    return (
+      <span className={`pic ph ${className ?? ''}`} style={box} aria-hidden="true">
+        <Ico n="hand" />
+      </span>
+    );
   if (!item.icon)
     return (
       <span className={`pic ph ${className ?? ''}`} style={box} aria-hidden="true">

@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { href } from './route.ts';
 import { Bar, Fir, ItemIcon, Step } from './ui.tsx';
-import type { ItemNeed } from '../domain/items.ts';
+import { isTextItem, type ItemNeed } from '../domain/items.ts';
 import { useProfile, useStore } from '../state/store.ts';
 
 export default function NeedRow({ need: n, sub }: { need: ItemNeed; sub: string }) {
@@ -11,15 +11,23 @@ export default function NeedRow({ need: n, sub }: { need: ItemNeed; sub: string 
   const setCollected = useStore((s) => s.setCollected);
   const have = p.items[n.key] ?? 0;
   const done = have >= n.count;
+  // A hand-over that names no item has no item page: its words are the name.
+  const text = isTextItem(n.item);
   return (
     <div className={`irow${done ? ' full' : ''}`}>
       <ItemIcon item={n.item} size={36} />
       <div className="iname">
         <div className="nl">
-          <a className="nm lnk" href={href('items', n.item.id)}>
-            {n.item.name}
-            {n.alternatives.length > 0 && <small> {t('items.orOthers', { count: n.alternatives.length })}</small>}
-          </a>
+          {text ? (
+            <span className="nm" lang="en">
+              {n.item.name}
+            </span>
+          ) : (
+            <a className="nm lnk" href={href('items', n.item.id)}>
+              {n.item.name}
+              {n.alternatives.length > 0 && <small> {t('items.orOthers', { count: n.alternatives.length })}</small>}
+            </a>
+          )}
           {n.foundInRaid && <Fir />}
         </div>
         <div className="src">{sub}</div>

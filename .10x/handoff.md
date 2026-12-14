@@ -2,7 +2,31 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** improvements, step 2 of 7: quests and planning (see `.10x/decisions/sde/improvements-batch-2.md`), in a pull request on top of step 1 (live, #7)
+**Feature:** improvements, step 3 of 7: data (see `.10x/decisions/sde/improvements-batch-3.md`), in a pull request on top of step 2 (live, #8)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- The deploy run after the merge:
+  - its summary has the count tables against the published data;
+  - "game ids" says where the ids came from (tarkov.dev, published or table);
+  - the warnings list what needs work by hand.
+- A run by hand with `allow_drop` writes even when a count drops.
+- The live site the day after: Settings → Speldata shows "Ändringar i questarna de senaste 14 dagarna" once a quest changed on the wiki. A profile with progress then gets "Nytt i datan" on the overview, and "Okej" hides it.
+- Items with live data: "Hand over any 10 items from the Food category" (Acquaintance) is a row with a hand icon and a counter.
+- Hideout: Bitcoin Farm level 2 lists Bitcoin Farm level 1.
+- The log folder: a quest newer than August 2026 is recognised if tarkov.dev has its id.
+
+**What to review**
+- `buildGameIds` and `matchGameTasks` in `scripts/data/game-ids.ts`.
+- `findDrops`, `questChanges` and `rollChanges` in `scripts/data/compare.ts`, and the order of work in `main` of `scripts/fetch-data.ts` (nothing is written before the drop check).
+- `patchWarnings` and `guideCheck` in `scripts/data/checks.ts`.
+- `textItems` and the hideout's level before in `scripts/data/build.ts`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 2: quests and planning)
+
+**Feature:** improvements, step 2 of 7: quests and planning (see `.10x/decisions/sde/improvements-batch-2.md`), on main and live (#8)
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
@@ -15,8 +39,6 @@
 **What to review**
 - `mapWorth`, `goalChain` and `goalPlan` in `src/domain/plan.ts`, and where `buildModel` uses them.
 - The started mark through `markTasks` and `setStarted` (`src/state/store.ts`), the log import (`apply` in `src/overlays/SettingsSheet.tsx`) and `applyLiveEvent` (`src/app/live.ts`).
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 1: design and safety)
 

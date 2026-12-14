@@ -113,7 +113,8 @@ export function namedDoors<T extends { title: string }>(doors: T[], texts: (stri
  * map but marks them on no map.
  */
 export interface CachePlaces {
-  [mapId: string]: { places: [x: number, y: number][] };
+  /** `checked`: when the places were last compared with their source (YYYY-MM-DD). */
+  [mapId: string]: { places: [x: number, y: number][]; checked?: string };
 }
 
 export const CACHE_TEXT = 'Marked on the wiki’s map by re3mr. Only some of these caches appear in each raid.';
@@ -128,7 +129,8 @@ export function addCaches(plans: MapPlan[], caches: CachePlaces): void {
   }
 }
 
-export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki', guide: GuidePlaces = {}, caches: CachePlaces = {}): MapData {
+/** `guideChecked`: when the guide places were last made (guide-places.json's "made"). */
+export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki', guide: GuidePlaces = {}, caches: CachePlaces = {}, guideChecked?: string): MapData {
   const title = (t: string) => resolveTitle(wiki.aliases, t);
   const imageUrl = (file?: string) => (file ? wiki.images.get(fileKey(file)) : undefined);
   const { locations, mapIdOf } = mapLookup(wiki);
@@ -204,7 +206,12 @@ export function buildMapData(wiki: WikiBundle, source: MapData['source'] = 'wiki
     if (found.length) pins[id] = found;
   }
 
-  return { fetchedAt: wiki.fetchedAt, source, plans, pictures, pins };
+  // When the places made by hand were last checked, for the app to say.
+  const cachesChecked = Object.fromEntries(
+    Object.entries(caches).flatMap(([mapId, c]) => (c.checked && c.places.length && maps.has(mapId) ? [[mapId, c.checked]] : [])),
+  );
+  const checked = { ...(guideChecked ? { guidePlaces: guideChecked } : {}), ...(Object.keys(cachesChecked).length ? { caches: cachesChecked } : {}) };
+  return { fetchedAt: wiki.fetchedAt, source, plans, pictures, pins, ...(Object.keys(checked).length ? { checked } : {}) };
 }
 
 /**
