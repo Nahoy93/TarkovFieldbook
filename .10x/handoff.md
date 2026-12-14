@@ -2,6 +2,20 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** a quest's marker opens the quest in the map's list (see `.10x/decisions/sde/map-marker-opens-quest.md`)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- On a map with active quests, the panel open: a quest's marker shows its card and opens the quest in the list (the quests tab, its row open, brought into view in a long list); the map does not move. A wiki marker leaves the list as it is.
+- With the panel folded away (a phone's default), a marker shows its card and the list is unchanged when it is opened.
+
+**What to review**
+- `selectOnMap`, `reveal` and its effect, and `rowRef` in `src/pages/MapPage.tsx`.
+
+## Handoff history
+
+### SDE → QA / review (the chat button always shows, and the chat says what it takes)
+
 **Feature:** the chat button always shows, and the chat says what it takes (see `.10x/decisions/sde/friends-chat.md`, "Later changes")
 
 **What to test**
@@ -12,8 +26,6 @@
 
 **What to review**
 - `ChatButton` in `src/App.tsx`; `chatting` and `behind` in `src/overlays/ChatSheet.tsx`; the texts `chat.nobody`, `chat.howTo` and `chat.notYet`; `.chatfoot > .chatnote` in `src/styles/more.css`.
-
-## Handoff history
 
 ### SDE → QA / review (a live chat between friends, with Morse code)
 

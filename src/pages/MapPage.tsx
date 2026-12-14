@@ -98,6 +98,9 @@ function MapView({ info }: { info: MapInfo }) {
   const [collapsed, setCollapsed] = useState(() => !wide && !ui.focus);
   const wrap = useRef<HTMLDivElement>(null);
   const controls = useRef<MapControls | null>(null);
+  // The list's quest rows, by quest, and the one to bring into view.
+  const rows = useRef(new Map<string, HTMLElement>());
+  const [reveal, setReveal] = useState<{ id: string } | null>(null);
   const lock = useRef<{ release: () => Promise<void> } | null>(null);
 
   const pins: Placed[] = useMemo(
@@ -193,6 +196,30 @@ function MapView({ info }: { info: MapInfo }) {
 
   const flyTo = (points: { x: number; y: number }[]) => {
     if (points.length) setFly({ key: Date.now(), points });
+  };
+
+  // A quest's marker chosen on the map also opens that quest in the list beside it, where the list
+  // shows (not folded away). The map stays where it is.
+  const selectOnMap = (next: Sel | null) => {
+    setSel(next);
+    if (next?.type !== 'pin' || collapsed) return;
+    setFocus(next.taskId);
+    setTab('quests');
+    setReveal({ id: next.taskId });
+  };
+  // The quest opened from its marker comes to the top of the list when it is out of view, or when
+  // it runs out of view below and is not near the top already.
+  useEffect(() => {
+    const row = reveal && rows.current.get(reveal.id);
+    const box = row?.closest('.mscroll');
+    if (!row || !box) return;
+    const r = row.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (r.top < b.top || (r.bottom > b.bottom && r.top > b.top + 48)) box.scrollTo?.({ top: box.scrollTop + r.top - b.top - 8, behavior: 'smooth' });
+  }, [reveal]);
+  const rowRef = (id: string) => (el: HTMLDivElement | null) => {
+    if (el) rows.current.set(id, el);
+    else rows.current.delete(id);
   };
 
   // The quest and raid mode asked for on arrival are taken; the map flies to that quest once it is drawn.
@@ -368,7 +395,7 @@ function MapView({ info }: { info: MapInfo }) {
             pins={allPins}
             sel={sel}
             focus={focus}
-            onSelect={setSel}
+            onSelect={selectOnMap}
             fly={fly}
             room={room}
             compact={!wide}
@@ -477,7 +504,7 @@ function MapView({ info }: { info: MapInfo }) {
                     const left = here.filter(({ o }) => !o.optional && !p.objectives[o.id]).length;
                     const mates = around.shared.get(q.task.id);
                     return (
-                      <div className={`mq${on ? ' on' : ''}`} key={q.task.id}>
+                      <div className={`mq${on ? ' on' : ''}`} key={q.task.id} ref={rowRef(q.task.id)}>
                         <button
                           type="button"
                           onClick={() => {
@@ -588,7 +615,7 @@ function MapView({ info }: { info: MapInfo }) {
                       {around.theirs.map((q) => {
                         const on = focus === q.task.id;
                         return (
-                          <div className={`mq fr${on ? ' on' : ''}`} key={q.task.id}>
+                          <div className={`mq fr${on ? ' on' : ''}`} key={q.task.id} ref={rowRef(q.task.id)}>
                             <button
                               type="button"
                               aria-pressed={on}

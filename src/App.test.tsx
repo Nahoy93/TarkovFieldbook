@@ -645,6 +645,40 @@ describe('maps', () => {
     expect(screen.queryByRole('region', { name: 'ZB-1011' })).toBeNull();
   });
 
+  it('opens a quest in the list when its marker is chosen on the map, where the list shows', async () => {
+    act(() => {
+      useStore.getState().setLevel(2);
+      useStore.getState().markTasks({ debut: 'done' });
+    });
+    await open('#/map/customs');
+    const panel = await screen.findByRole('region', { name: 'Quests på Customs' });
+    await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Checking: Tanker Truck"]')).toBeTruthy());
+    const marker = () => document.querySelector('.leaflet-marker-icon[title="Checking: Tanker Truck"]') as HTMLElement;
+    const checking = () => within(panel).getByRole('button', { name: /^Checking/ });
+    expect(checking().getAttribute('aria-expanded')).toBe('false');
+
+    // From another tab: the quests come back, and Checking opens there with its objectives, beside its place's card.
+    fireEvent.click(within(panel).getByRole('tab', { name: /^Ta med/ }));
+    fireEvent.click(marker());
+    expect(within(panel).getByRole('tab', { name: /^Quests/ }).getAttribute('aria-selected')).toBe('true');
+    expect(checking().getAttribute('aria-expanded')).toBe('true');
+    expect(within(panel).getByText('Find the Bronze pocket watch on Customs')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Tanker Truck' })).toBeTruthy();
+
+    // A marker of the wiki leaves the list as it is.
+    fireEvent.click(document.querySelector('.leaflet-marker-icon[title="ZB-1011"]') as HTMLElement);
+    expect(checking().getAttribute('aria-expanded')).toBe('true');
+
+    // With the panel folded away, the marker shows its card and leaves the list alone.
+    fireEvent.click(checking());
+    expect(checking().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Fäll ihop panelen' }));
+    fireEvent.click(marker());
+    expect(screen.getByRole('region', { name: 'Tanker Truck' })).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Visa panelen' }));
+    expect(checking().getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('shows a place approved for several objectives under each of them, and its card offers them all', async () => {
     const b = await loadBundle('pvp');
     // The Tanker Truck is the door of a key the quest needs; approved by hand for both objectives.
