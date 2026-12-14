@@ -2,7 +2,7 @@
 
 Step 6 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1.md`): F5 (move progress with a QR code), F12 (a group view with friends) and F6 (optional sync between devices). It is built after step 7, whose service worker it uses. The owner chose, on 13 Dec 2026, an own small server at Cloudflare ("Egen liten server hos Cloudflare") over a shared service or files moved by hand. His note on F12: share with the friends he picks, permanently, and see their quests on the map.
 
-Nothing was read from Cloudflare from the sandbox. Its hosts answer 403 there, and reading its documentation waits for the owner's go-ahead. The server was run locally with wrangler and tested with a stand-in for the Workers runtime.
+The owner allowed reading Cloudflare's documentation on 14 Dec 2026. Its pages on the free plan's Durable Objects (pricing, limits, lifecycle), deploying from GitHub Actions, API tokens, the account ID and workers.dev were read; nothing else from Cloudflare. The server was run locally with wrangler and tested with a stand-in for the Workers runtime.
 
 ## What was built
 
@@ -41,7 +41,8 @@ Nothing was read from Cloudflare from the sandbox. Its hosts answer 403 there, a
 ## For the owner
 
 - A guide in Swedish to the Cloudflare account, token, secrets and variable: `/mnt/project-files/granskning/guide-cloudflare-synk.md` (project files). Steps 1–4 can be done any time; steps 5–7 need this step merged.
-- The guide has not been checked against Cloudflare's current pages, since reading them waits for the owner's go-ahead.
+- The guide and `sync/README.md` follow Cloudflare's documentation as of 14 Dec 2026: an account API token with the Edit Cloudflare Workers template, the account ID under Workers & Pages → Account Details, and the free plan's limits (100,000 Durable Object requests a day, 5 GB, reset at 00:00 UTC).
+- The Durable Object is declared in `exports` (`storage: "sqlite"`), which Cloudflare asks new Workers to use instead of `migrations`. Checked with a dry run of the deploy and with wrangler dev.
 
 ## Deviations, trade-offs and risks
 
