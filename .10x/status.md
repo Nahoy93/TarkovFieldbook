@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each. Step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), and step 2, quests and planning (`improvements-batch-2.md`), are on `main` and live (#7, #8); step 3, data (`improvements-batch-3.md`), is in a pull request for the owner to merge. Before it: the redesign and faction, level and loyalty from the log, on `main` and live.
+Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each. Step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), and step 2, quests and planning (`improvements-batch-2.md`), are on `main` and live (#7, #8); step 3, data (`improvements-batch-3.md`), is in a pull request for the owner to merge. Before it: the redesign and faction, level and loyalty from the log, on `main` and live. Step 4, the map (`improvements-batch-4.md`), is built in part; the rest follows in a second pull request.
 
 ## Tasks
 
@@ -27,7 +27,7 @@ Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals
 | Step 1, design and safety: U1–U9, K1, F7, F15–F18, O1, O3 | SDE | Done, live (#7) |
 | Step 2, quests and planning: F1, F8, F9, F14 | SDE | Done, live (#8) |
 | Step 3, data: D1–D5 | SDE | Pull request, waiting for the owner's merge |
-| Step 4, the map: K3a, K7, K4, K6, K9, K3b | SDE | To do |
+| Step 4, the map: K3a, K7, K4, K6, K9, K3b | SDE | K3a, K7 and K4's layers built; K9 needs no change (the wiki has no newer Customs picture); K4's cultist circles, K6 and K3b follow in a second pull request, after a second read of the wiki |
 | Step 5, the log: F2, F3 | SDE | To do |
 | Step 6, share and sync with friends (own small Cloudflare server, the owner's choice): F5, F12, F6 | SDE | To do; the owner needs a short guide to the Cloudflare account and token first |
 | Step 7, hideout and offline: F4, F10, F13, F19 | SDE | To do |

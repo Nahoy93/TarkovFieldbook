@@ -13,6 +13,7 @@
 | improvements-batch-1 | Step 1 of 7 of the review's improvements, design and safety: touch targets, Back closes panels, search keeps the first keys and reads objectives, contrast and screen readers, the phone map, the remembered logs folder, a new season with an archive, undo per change, an error boundary, backup reminders, the daily update kept alive, a content security policy | Done, live (#7) |
 | improvements-batch-2 | Step 2 of 7, quests and planning: started quests (by hand, from the log), the map worth a raid and why, a Kappa and Lightkeeper planner, skills in the hideout | Done, live (#8) |
 | improvements-batch-3 | Step 3 of 7, data: the game's quest ids from tarkov.dev, a dry run for a patch and a new season, a stop on big drops and "Nytt i datan", hand-made data dated and checked, the level before in the hideout and hand-overs that name no item | Pull request (14 Dec 2026) |
+| improvements-batch-4 | Step 4 of 7, the map: the guides' places linked to their objectives, a filter per container type, a layer each for cultists, raiders and snipers; no newer Customs picture exists; the cultist circles, items on the map and more guide places follow in a second pull request | Built in part (14 Dec 2026) |
 
 ## Cross-cutting notes
 

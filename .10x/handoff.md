@@ -2,6 +2,23 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** improvements, step 4 of 7: the map (see `.10x/decisions/sde/improvements-batch-4.md`), built in part on top of step 3 (pull request); the cultist circles, items on the map and more guide places follow in a second pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- With live data, Woods: open Search Mission in the panel; its objective has a button to its places, and the place's card says "Mål 1 av 2" and ticks the objective.
+- Interchange, Fuel Crisis: a place that could be for several objectives offers each of them, and is done once they all are.
+- Streets: Lager → Behållare lists the types, the most common first; choosing PC and Toolbox shows only those, "Alla" shows all again.
+- The layers "Kultister", "Raiders, rogues och Black Division" and "Prickskyttar" each draw their own markers with their own glyph.
+
+**What to review**
+- `linkPins` and `pinChoices` in `src/map/quests.ts` (when a place is linked to one objective, and the words that do not count).
+- `boxType` in `src/map/layers.ts` and the type list in the layer panel of `src/pages/MapPage.tsx`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 3: data)
+
 **Feature:** improvements, step 3 of 7: data (see `.10x/decisions/sde/improvements-batch-3.md`), in a pull request on top of step 2 (live, #8)
 
 **What to test**
@@ -21,8 +38,6 @@
 - `findDrops`, `questChanges` and `rollChanges` in `scripts/data/compare.ts`, and the order of work in `main` of `scripts/fetch-data.ts` (nothing is written before the drop check).
 - `patchWarnings` and `guideCheck` in `scripts/data/checks.ts`.
 - `textItems` and the hideout's level before in `scripts/data/build.ts`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 2: quests and planning)
 
