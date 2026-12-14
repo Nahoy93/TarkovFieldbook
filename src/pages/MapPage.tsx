@@ -3,7 +3,7 @@
  * objectives to tick and their places, what to bring, the items to collect (tickable while the map
  * is open, with where they are found) and what the wiki says about the map. Layers come in presets,
  * one of them the containers and caches that may hold what the player needs; raid mode keeps the
- * screen awake.
+ * screen awake, and ending it (or opening another map in it) takes the player's position off the map.
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,8 +12,8 @@ import { setTaskMark } from '../app/actions.ts';
 import { Ico, objectiveIcon } from '../app/icons.tsx';
 import { canFollow } from '../app/logsFolder.ts';
 import { objectiveOn, type MapInfo } from '../app/model.ts';
-import { go, href, replace } from '../app/route.ts';
-import { followShots, stopShots, useShots } from '../app/shots.ts';
+import { go, href, parseRoute, replace } from '../app/route.ts';
+import { clearShot, followShots, stopShots, useShots } from '../app/shots.ts';
 import { Av, Chk, Fir, ItemIcon, Seg, Step, Tabs, toast, useMedia, useUI, WIDE } from '../app/ui.tsx';
 import { tabPanel } from '../app/tabs.ts';
 import { wikiThumb } from '../data/pictures.ts';
@@ -220,6 +220,16 @@ function MapView({ info }: { info: MapInfo }) {
     };
   }, [raid]);
 
+  // Another map opened from raid mode (the picker, the search, Back) ends it, and with it the raid: the
+  // position does not go along. Another page, such as the quests in the middle of a raid, keeps it.
+  useEffect(() => {
+    if (!raid) return;
+    return () => {
+      const next = parseRoute(window.location.hash);
+      if (next.page === 'map' && next.arg && next.arg !== mapId) clearShot();
+    };
+  }, [raid, mapId]);
+
   useEffect(() => {
     const on = () => setFull(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', on);
@@ -236,6 +246,12 @@ function MapView({ info }: { info: MapInfo }) {
     setRaid(true);
     setLayers(new Set(PRESETS[0].layers));
     setTab('quests');
+  };
+  // The raid is over: the player's position leaves the map, and friends no longer see it, until the
+  // next screenshot (so it does not stay on the next map).
+  const endRaid = () => {
+    setRaid(false);
+    clearShot();
   };
 
   const items = m.needsNext.filter((n) => !isCurrency(n.item));
@@ -395,7 +411,7 @@ function MapView({ info }: { info: MapInfo }) {
           <span className="dotlive" />
           <b>{t('map.raidMode')}</b>
           <span className="mut onlyd">{t('map.raidStatus', { map: info.map.name, count: info.open })}</span>
-          <button type="button" className="btn sm" onClick={() => setRaid(false)}>
+          <button type="button" className="btn sm" onClick={endRaid}>
             {t('map.raidEnd')}
           </button>
         </div>
@@ -684,7 +700,7 @@ function MapView({ info }: { info: MapInfo }) {
             <button
               type="button"
               aria-pressed={raid}
-              onClick={() => (raid ? setRaid(false) : startRaid())}
+              onClick={() => (raid ? endRaid() : startRaid())}
               title={t('map.raidTitle')}
               aria-label={t('map.raidMode')}
             >

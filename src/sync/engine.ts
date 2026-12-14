@@ -257,7 +257,8 @@ export function watchProgress() {
 
 /**
  * The player's position from their screenshots, for the shares (null: none): written a moment
- * later, when friends may see it.
+ * later, when friends may see it; once gone, at once, so friends stop seeing it even if the app
+ * closes right after.
  */
 export function setPosition(position: SharedPosition | null) {
   const s = useSync.getState();
@@ -265,6 +266,11 @@ export function setPosition(position: SharedPosition | null) {
   useSync.setState({ position });
   if (!s.sharePosition || !s.shares.length) return;
   if (positionTimer) clearTimeout(positionTimer);
+  positionTimer = null;
+  if (!position) {
+    void syncNow();
+    return;
+  }
   positionTimer = setTimeout(() => {
     positionTimer = null;
     void syncNow();
