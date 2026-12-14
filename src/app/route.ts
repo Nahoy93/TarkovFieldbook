@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { onPanelStep } from './back.ts';
 
-/** The pages, in the order of the menu. */
-export const PAGES = ['overview', 'quests', 'map', 'hideout', 'items', 'story'] as const;
+/** The pages: those in the menu, in its order, then the Kappa and Lightkeeper planner (opened from the overview and the quest list). */
+export const PAGES = ['overview', 'quests', 'map', 'hideout', 'items', 'story', 'goals'] as const;
 export type Page = (typeof PAGES)[number];
 
 export interface Route {

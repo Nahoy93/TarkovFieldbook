@@ -5,65 +5,22 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { create } from 'zustand';
 import { useM } from '../App.tsx';
 import { setTaskMark } from '../app/actions.ts';
+import { ALL_EVENTS, SORT_KEY, useQuestFilters, type EventFilter, type Show } from '../app/filters.ts';
 import { Ico } from '../app/icons.tsx';
-import { fold, isActive } from '../app/model.ts';
+import { fold, isActive, planFor, type Goal } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
 import { searchIndex } from '../app/search.ts';
 import { reasonText } from '../app/text.ts';
 import { Av, Chk, Status, Step, typing, useMedia, useUI, WIDE } from '../app/ui.tsx';
 import type { GameEvent, Task } from '../data/types.ts';
 import { daysLeft, localDay } from '../domain/events.ts';
-import { isChosenAway, isQuestSort, QUEST_SORTS, sortQuests, type QuestSort } from '../domain/quests.ts';
+import { needTotals } from '../domain/items.ts';
+import { isChosenAway, isQuestSort, QUEST_SORTS, sortQuests } from '../domain/quests.ts';
 import { num, useFormat } from '../format.ts';
 import { useStore } from '../state/store.ts';
 import QuestDetail from './QuestDetail.tsx';
-
-type Show = 'todo' | 'locked' | 'done' | 'all';
-/** Every quest (null), the quests of all running events ('*'), or one event's id. */
-type EventFilter = string | null;
-export const ALL_EVENTS = '*';
-
-/** The chosen order is remembered in this browser only; it is not part of the saved progress. */
-const SORT_KEY = 'tarkovfieldbook.questSort';
-function savedSort(): QuestSort {
-  try {
-    const value = localStorage.getItem(SORT_KEY);
-    return isQuestSort(value) ? value : 'trader';
-  } catch {
-    return 'trader';
-  }
-}
-
-interface Filters {
-  q: string;
-  show: Show;
-  trader: string | null;
-  /** A map id, '' for every map, or 'none' for quests on any map. */
-  mapId: string;
-  kappa: boolean;
-  lk: boolean;
-  sort: QuestSort;
-  event: EventFilter;
-  set: (patch: Partial<Omit<Filters, 'set' | 'clear'>>) => void;
-  clear: () => void;
-}
-
-/** The filters stay as they are while the player looks at other pages. */
-export const useQuestFilters = create<Filters>((set) => ({
-  q: '',
-  show: 'todo',
-  trader: null,
-  mapId: '',
-  kappa: false,
-  lk: false,
-  sort: savedSort(),
-  event: null,
-  set: (patch) => set(patch),
-  clear: () => set({ q: '', trader: null, mapId: '', kappa: false, lk: false, event: null }),
-}));
 
 export default function Quests({ id }: { id?: string }) {
   const { t } = useTranslation();
@@ -88,6 +45,7 @@ export default function Quests({ id }: { id?: string }) {
     const out = m.tasks.filter((task) => {
       const s = m.states.get(task.id)!;
       if (f.show === 'todo' && !isActive(s)) return false;
+      if (f.show === 'started' && !m.started.has(task.id)) return false;
       if (f.show === 'locked' && s.status !== 'locked') return false;
       if (f.show === 'done' && s.status !== 'done' && s.status !== 'failed') return false;
       if (f.trader && task.traderId !== f.trader) return false;
@@ -161,8 +119,10 @@ export default function Quests({ id }: { id?: string }) {
   } else groups.push({ key: 'all', tasks: list });
 
   const filtered = !!(f.q || f.trader || f.mapId || f.kappa || f.lk || event);
+  // The started tab shows once a quest is started (or while it is chosen).
   const shows: [Show, number][] = [
     ['todo', m.counts.todo],
+    ...(m.counts.started || f.show === 'started' ? [['started', m.counts.started] as [Show, number]] : []),
     ['locked', m.counts.locked],
     ['done', m.counts.done + m.counts.failed],
     ['all', m.tasks.length],
@@ -269,6 +229,7 @@ export default function Quests({ id }: { id?: string }) {
           )}
         </p>
         {p.faction === null && <p className="hint">{t('quests.chooseFaction')}</p>}
+        {(f.kappa || f.lk) && <GoalBanner goal={f.kappa ? 'kappa' : 'lightkeeper'} />}
 
         {groups.map((g) => {
           const trader = g.traderId ? m.trader.get(g.traderId) : undefined;
@@ -346,6 +307,36 @@ export default function Quests({ id }: { id?: string }) {
           </aside>
         )
       )}
+    </div>
+  );
+}
+
+/** With the Kappa or Lightkeeper filter on: what the goal still needs, in a line, and the way to the planner. */
+function GoalBanner({ goal }: { goal: Goal }) {
+  const { t } = useTranslation();
+  const m = useM();
+  const p = m.profile;
+  const plan = useMemo(() => planFor(m, goal), [m, goal]);
+  const name = goal === 'kappa' ? 'Kappa' : 'Lightkeeper';
+  const items = needTotals(plan.items, p.items).missing;
+  const loyalty = plan.traders.filter((r) => (p.traders[r.traderId] ?? 1) < r.need).length;
+  const parts = [
+    plan.left.length > 0 && t('goals.sumQuests', { count: plan.left.length }),
+    plan.level && p.level < plan.level.need && t('goals.sumLevel', { level: plan.level.need }),
+    loyalty > 0 && t('goals.sumLoyalty', { count: loyalty }),
+    items > 0 && t('goals.sumItems', { count: items }),
+  ].filter(Boolean);
+  return (
+    <div className="gbanner">
+      <Ico n={goal === 'kappa' ? 'star' : 'beacon'} />
+      <span className="grow">
+        <b>{parts.length ? t('goals.bannerTitle', { goal: name }) : t('goals.reached', { goal: name })}</b>
+        {parts.length > 0 && <small>{parts.join(' · ')}</small>}
+      </span>
+      <a className="btn sm" href={href('goals', goal)}>
+        {t('goals.plan')}
+        <Ico n="right" className="sm" />
+      </a>
     </div>
   );
 }
@@ -438,6 +429,12 @@ function Row({ task, selected, refCb }: { task: Task; selected: boolean; refCb: 
           )}
         </div>
         <div className="sub">
+          {m.started.has(task.id) && (
+            <span className="chip ac">
+              <Ico n="play" />
+              {t('status.started')}
+            </span>
+          )}
           {s.status !== 'available' && s.status !== 'locked' && <Status s={s.status} />}
           {isChosenAway(s) && <span className="chip bad">{t('quests.chosenAway')}</span>}
           {events.map((e) => (

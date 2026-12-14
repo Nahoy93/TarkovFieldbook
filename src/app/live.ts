@@ -59,8 +59,14 @@ export function applyLiveEvent(e: LogEvent) {
   const profile = st.profiles[mode];
   const mark: TaskMark | null = e.status === 'finished' ? 'done' : e.status === 'failed' ? 'failed' : null;
   const marked = mark !== null && profile.tasks[id] !== mark;
-  if (marked) st.replaceProfile({ ...profile, tasks: { ...profile.tasks, [id]: mark } }, mode);
-  const markTitle = (quest: string) => i18n.t(mark === 'done' ? 'live.done' : 'live.failed', { quest });
+  const begun = e.status === 'started' && !profile.tasks[id] && !profile.started[id];
+  if (marked) {
+    const started = { ...profile.started };
+    delete started[id];
+    st.replaceProfile({ ...profile, tasks: { ...profile.tasks, [id]: mark }, started }, mode);
+  } else if (begun) st.replaceProfile({ ...profile, started: { ...profile.started, [id]: true } }, mode);
+  const changed = marked || begun;
+  const markTitle = (quest: string) => i18n.t(begun ? 'live.started' : mark === 'done' ? 'live.done' : 'live.failed', { quest });
   void loadBundle(mode).then(
     (b) => {
       const tasks = new Map(b.data.tasks.map((t) => [t.id, t]));
@@ -70,11 +76,11 @@ export function applyLiveEvent(e: LogEvent) {
         trader: (x) => b.data.traders.find((t) => t.id === x)?.name ?? x,
       });
       if (changes.length) useStore.getState().replaceProfile(next, mode);
-      if (!marked && !changes.length) return;
-      toast({ title: marked ? markTitle(quest) : i18n.t('live.profile'), sub: changes.map((c) => c.text).join(' · ') || undefined, icon: 'live' });
+      if (!changed && !changes.length) return;
+      toast({ title: changed ? markTitle(quest) : i18n.t('live.profile'), sub: changes.map((c) => c.text).join(' · ') || undefined, icon: 'live' });
     },
     () => {
-      if (marked) toast({ title: markTitle(id), icon: 'live' });
+      if (changed) toast({ title: markTitle(id), icon: 'live' });
     },
   );
 }

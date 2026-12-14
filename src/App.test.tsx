@@ -10,7 +10,7 @@ import { useNews } from './app/news.ts';
 import { useUI } from './app/ui.tsx';
 import type { GameData, GameMode, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
-import { useQuestFilters } from './pages/Quests.tsx';
+import { useQuestFilters } from './app/filters.ts';
 import { MODES } from './state/profile.ts';
 import { useStore } from './state/store.ts';
 
@@ -679,6 +679,93 @@ describe('design and safety', () => {
   });
 });
 
+describe('quests and planning', () => {
+  it('marks a quest as started: a chip on its row, its own tab, and done takes the mark away', async () => {
+    act(() => useStore.getState().setLevel(2));
+    await open('#/quests/debut');
+    const detail = await details('Debut');
+    fireEvent.click(within(detail).getByRole('button', { name: 'Pågår', pressed: false }));
+    expect(useStore.getState().profiles.pvp.started).toEqual({ debut: true });
+    expect(within(toasts()).getByText('Påbörjad: Debut')).toBeTruthy();
+    expect(within(detail).getByRole('button', { name: 'Pågår', pressed: true })).toBeTruthy();
+    expect(within(row('Debut')).getByText('Pågår')).toBeTruthy();
+
+    show(/^Pågår/);
+    expect(listed()).toEqual(['Debut']);
+
+    fireEvent.click(within(row('Debut')).getByRole('checkbox', { name: 'Markera Debut som klar' }));
+    expect(useStore.getState().profiles.pvp).toMatchObject({ tasks: { debut: 'done' }, started: {} });
+  });
+
+  it('suggests the map worth the most, says why, and puts started quests first', async () => {
+    act(() => {
+      useStore.getState().setLevel(10);
+      useStore.getState().markTasks({ 'gunsmith-mp-133': 'done' });
+    });
+    await open('#/');
+    // Debut on Customs counts for Kappa and opens two quests; Introduction on Woods opens one.
+    expect(await screen.findByRole('heading', { level: 3, name: 'Customs' })).toBeTruthy();
+    const why = within(screen.getByRole('list', { name: 'Varför den här banan' }));
+    expect(why.getByText('1 quest för Kappa')).toBeTruthy();
+    expect(why.getByText('öppnar 2 quests till')).toBeTruthy();
+
+    // A started quest counts more than both.
+    act(() => useStore.getState().setStarted('introduction', true));
+    expect(await screen.findByRole('heading', { level: 3, name: 'Woods' })).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Varför den här banan' })).getByText('1 påbörjad')).toBeTruthy();
+
+    // The map shows the started quests, and all active ones a tap away.
+    act(() => useStore.getState().setStarted('debut', true));
+    cleanup();
+    await open('#/map/customs');
+    const which = await screen.findByRole('group', { name: 'Vilka quests' });
+    expect(within(which).getByRole('button', { name: /^Pågår/, pressed: true })).toBeTruthy();
+    expect(within(which).getByRole('button', { name: /^Alla aktiva/, pressed: false })).toBeTruthy();
+  });
+
+  it('shows what Kappa still needs, and marks its quests from there', async () => {
+    await open('#/goals/kappa');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Det här saknas för Kappa' })).toBeTruthy();
+    expect(screen.getByText('Nivå 40')).toBeTruthy();
+    expect(screen.getByText('Prapor LL4')).toBeTruthy();
+    expect(screen.getByText('Fence: rykte 3')).toBeTruthy();
+    expect(screen.getByText('0 av 6 klara')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Markera Debut som klar' }));
+    expect(useStore.getState().profiles.pvp.tasks).toEqual({ debut: 'done' });
+    expect(await screen.findByText('1 av 6 klara')).toBeTruthy();
+
+    // The fixtures have no Lightkeeper quests.
+    fireEvent.click(screen.getByRole('tab', { name: /Lightkeeper/ }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Allt som Lightkeeper kräver är klart' })).toBeTruthy();
+    expect(window.location.hash).toBe('#/goals/lightkeeper');
+
+    // The quest list with the Kappa filter says what is left and leads here.
+    act(() => useQuestFilters.setState({ kappa: true, show: 'all' }));
+    act(() => {
+      window.location.hash = '#/quests';
+    });
+    expect(await screen.findByText('Kvar till Kappa')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Planera/ }).getAttribute('href')).toBe('#/goals/kappa');
+  });
+
+  it('counts the skills a hideout level needs once one is entered', async () => {
+    act(() => {
+      useStore.getState().setStationLevel('generator', 2);
+      useStore.getState().setStationLevel('lavatory', 2);
+    });
+    await open('#/hideout');
+    const card = (await screen.findByText('Skills för hideouten')).closest('details') as HTMLElement;
+    expect(within(card).getByText('Räknas inte än')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Lavatory/ }).textContent).not.toContain('Kräver Strength');
+
+    fireEvent.click(within(card).getByRole('button', { name: 'En till: Din nivå i Strength' }));
+    expect(useStore.getState().profiles.pvp.skills).toEqual({ Strength: 1 });
+    expect(within(card).getByText('0 av 2 räcker')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Lavatory/ }).textContent).toContain('Kräver Strength nivå 2');
+  });
+});
+
 describe('progress from the game', () => {
   // Introduction and Textile - Part 1 by the game's ids (src/state/legacy-ids.json).
   const INTRODUCTION = '5d2495a886f77425cd51e403';
@@ -713,7 +800,10 @@ describe('progress from the game', () => {
     const pvp = useStore.getState().profiles.pvp;
     expect(pvp).toMatchObject({ level: 12, faction: null, traders: { ragman: 2 }, source: 'logs', accountId: '1234567' });
     expect(pvp.tasks.introduction).toBe('done');
-    expect(toasts().textContent).toContain('PvP: 1 klara och 0 misslyckade i loggen · nivå 12 · Ragman LL2');
+    // Textile - Part 1 was started last: it is started, and what it needs first is done.
+    expect(pvp.started).toEqual({ 'textile-part-1': true });
+    expect(pvp.tasks['textile-part-1']).toBeUndefined();
+    expect(toasts().textContent).toContain('PvP: 1 klara, 0 misslyckade och 1 påbörjade i loggen · nivå 12 · Ragman LL2');
   });
 
   it('raises the level and marks quests while it follows the game', async () => {
@@ -723,8 +813,8 @@ describe('progress from the game', () => {
       applyLiveEvent(event('textile-part-1', 'started'));
       await loadBundle('pvp');
     });
-    expect(useStore.getState().profiles.pvp).toMatchObject({ level: 12, traders: { ragman: 2 } });
-    expect(toasts().textContent).toContain('Profilen uppdaterad från spelet');
+    expect(useStore.getState().profiles.pvp).toMatchObject({ level: 12, traders: { ragman: 2 }, started: { 'textile-part-1': true } });
+    expect(toasts().textContent).toContain('Påbörjad i spelet: Textile - Part 1');
     expect(toasts().textContent).toContain('Nivå 12: Textile - Part 1 kräver det · Ragman LL2: Textile - Part 1 kräver det');
 
     // A quest that needs less leaves the level as it is.
@@ -734,5 +824,12 @@ describe('progress from the game', () => {
     });
     expect(useStore.getState().profiles.pvp).toMatchObject({ level: 12, tasks: { debut: 'done' } });
     expect(toasts().textContent).toContain('Klar i spelet: Debut');
+
+    // Finishing a started quest takes the started mark away.
+    await act(async () => {
+      applyLiveEvent(event('textile-part-1', 'finished'));
+      await loadBundle('pvp');
+    });
+    expect(useStore.getState().profiles.pvp).toMatchObject({ tasks: { 'textile-part-1': 'done' }, started: {} });
   });
 });

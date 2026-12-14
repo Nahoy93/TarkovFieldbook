@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { GameData, GameEvent, GameMap, GameMode, HideoutStation, ItemRef, MapData, MapPlan, Task, Trader } from '../data/types.ts';
 import { loadGameData, loadMapData } from '../data/load.ts';
 import { eventsByTask, localDay, runningEvents } from '../domain/events.ts';
-import { builtLevel, stationState, type StationState } from '../domain/hideout.ts';
+import { builtLevel, missingSkills, stationState, type StationState } from '../domain/hideout.ts';
 import { combineNeeds, hideoutNeeds, isCurrency, questNeeds, type ItemNeed } from '../domain/items.ts';
 import {
   completedByTier,
@@ -22,6 +22,7 @@ import {
   type TaskState,
   type TaskStatus,
 } from '../domain/quests.ts';
+import { goalChain, goalPlan, mapWorth, type GoalPlan, type MapWorth } from '../domain/plan.ts';
 import { bringList, questsOnMap, type QuestOnMap } from '../map/quests.ts';
 import { emptyProfile, type Profile } from '../state/profile.ts';
 
@@ -77,7 +78,10 @@ export function useBundle(mode: GameMode) {
 export type StationStatus = 'ready' | 'items' | 'locked' | 'max';
 
 /** What else a station's next level waits for, besides items. */
-export type Blocker = { kind: 'station'; stationId: string; level: number } | { kind: 'trader'; traderId: string; level: number };
+export type Blocker =
+  | { kind: 'station'; stationId: string; level: number }
+  | { kind: 'trader'; traderId: string; level: number }
+  | { kind: 'skill'; name: string; level: number };
 
 export interface StationInfo extends StationState {
   status: StationStatus;
@@ -90,11 +94,15 @@ export interface StationInfo extends StationState {
 export interface MapInfo {
   map: GameMap;
   plan?: MapPlan;
-  /** The active quests here (available, or maybe available), with their places and pictures. */
+  /** The active quests here (available, maybe available, or started), started ones first, with their places and pictures. */
   quests: QuestOnMap[];
   /** Objectives of those quests here that are not ticked. */
   open: number;
   bring: { item: ItemRef; count: number }[];
+  /** Keys those quests need here. */
+  keys: number;
+  /** What a raid here is worth, and why (see domain/plan.ts): the maps are sorted by it. */
+  worth: MapWorth;
 }
 
 export interface Model {
@@ -106,7 +114,9 @@ export interface Model {
   map: Map<string, GameMap>;
   station: Map<string, HideoutStation>;
   states: Map<string, TaskState>;
-  counts: Record<TaskStatus | 'todo', number>;
+  /** Quests the player has started that are not done, failed or ruled out by a choice. */
+  started: Set<string>;
+  counts: Record<TaskStatus | 'todo' | 'started', number>;
   unlocks: Map<string, string[]>;
   maps: MapInfo[];
   stations: StationInfo[];
@@ -177,15 +187,18 @@ export function buildModel(b: Bundle, profile: Profile, today: string): Model {
     data.tasks.filter((t) => isForFaction(t, profile.faction)),
     data.traders,
   );
-  const progress: QuestProgress = { faction: profile.faction, level: profile.level, tasks: profile.tasks, traders: profile.traders };
+  const progress: QuestProgress = { faction: profile.faction, level: profile.level, tasks: profile.tasks, traders: profile.traders, started: profile.started };
   const states = computeTaskStates(tasks, progress);
 
-  const counts: Model['counts'] = { done: 0, failed: 0, available: 0, maybe: 0, locked: 0, todo: 0 };
+  const started = new Set<string>();
+  const counts: Model['counts'] = { done: 0, failed: 0, available: 0, maybe: 0, locked: 0, todo: 0, started: 0 };
   for (const t of tasks) {
     const s = states.get(t.id)!;
     counts[s.status] += 1;
     if (isActive(s)) counts.todo += 1;
+    if (profile.started[t.id] && s.status !== 'done' && s.status !== 'failed' && !isChosenAway(s)) started.add(t.id);
   }
+  counts.started = started.size;
 
   const unlocks = new Map<string, string[]>();
   for (const t of tasks) {
@@ -196,19 +209,26 @@ export function buildModel(b: Bundle, profile: Profile, today: string): Model {
     }
   }
 
-  const active = tasks.filter((t) => isActive(states.get(t.id)) && !isChosenAway(states.get(t.id)));
+  // A started quest is on the maps even if the app thinks it locked (a level not updated yet): the player is on it.
+  const active = tasks.filter((t) => (isActive(states.get(t.id)) || started.has(t.id)) && !isChosenAway(states.get(t.id)));
+  const kappa = new Set(goalChain(tasks, (t) => t.kappa).map((t) => t.id));
+  const opens = (id: string) => (unlocks.get(id) ?? []).filter((u) => !profile.tasks[u]).length;
   const maps: MapInfo[] = data.maps
     .map((m) => {
-      const quests = questsOnMap(active, m.id, b.maps);
+      const quests = questsOnMap(active, m.id, b.maps).sort((a, c) => Number(started.has(c.task.id)) - Number(started.has(a.task.id)));
       let open = 0;
+      const keys = new Set<string>();
       for (const q of quests) {
         q.task.objectives.forEach((o, i) => {
           if (!o.optional && objectiveOn(q.task, i, m.id) && !profile.objectives[o.id]) open += 1;
         });
+        for (const g of q.task.keys) if (!g.mapId || g.mapId === m.id) g.keys.forEach((k) => keys.add(k.id));
       }
-      return { map: m, plan: b.plans.get(m.id), quests, open, bring: bringList(quests, m.id) };
+      const worth = mapWorth(quests.map((q) => ({ started: started.has(q.task.id), kappa: kappa.has(q.task.id), opens: opens(q.task.id) })));
+      return { map: m, plan: b.plans.get(m.id), quests, open, bring: bringList(quests, m.id), keys: keys.size, worth };
     })
-    .sort((a, c) => c.quests.length - a.quests.length || c.open - a.open);
+    // Fewer keys to find breaks a tie: the raid needs less to prepare.
+    .sort((a, c) => c.worth.score - a.worth.score || c.open - a.open || a.keys - c.keys || c.quests.length - a.quests.length);
 
   const levels = profile.hideout;
   const stations: StationInfo[] = data.hideout.map((s) => {
@@ -218,6 +238,7 @@ export function buildModel(b: Bundle, profile: Profile, today: string): Model {
     for (const r of st.next.traders) {
       if ((profile.traders[r.traderId] ?? 1) < r.level) blockers.push({ kind: 'trader', traderId: r.traderId, level: r.level });
     }
+    for (const r of missingSkills(st.next.skills, profile.skills)) blockers.push({ kind: 'skill', name: r.name, level: r.level });
     let missingItems = 0;
     let totalItems = 0;
     for (const r of st.next.items) {
@@ -259,6 +280,7 @@ export function buildModel(b: Bundle, profile: Profile, today: string): Model {
     map,
     station,
     states,
+    started,
     counts,
     unlocks,
     maps,
@@ -278,6 +300,16 @@ export function buildModel(b: Bundle, profile: Profile, today: string): Model {
     stationName: (id) => station.get(id)?.name ?? id,
   };
 }
+
+/* ---------- Long goals ---------- */
+
+export const GOALS = ['kappa', 'lightkeeper'] as const;
+export type Goal = (typeof GOALS)[number];
+export const isGoal = (value: unknown): value is Goal => GOALS.includes(value as Goal);
+const goalPick: Record<Goal, (task: Task) => boolean> = { kappa: (t) => t.kappa, lightkeeper: (t) => t.lightkeeper };
+
+/** What Kappa or Lightkeeper still needs: the quests, level, loyalty levels and items (see domain/plan.ts). */
+export const planFor = (m: Model, goal: Goal): GoalPlan => goalPlan(m.tasks, goalPick[goal], m.profile.tasks, m.states, m.profile, m.b.data.traders);
 
 /* ---------- Keep or sell ---------- */
 

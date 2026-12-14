@@ -2,8 +2,9 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
-import { markChain, setTaskMark } from '../app/actions.ts';
+import { markChain, setStarted, setTaskMark } from '../app/actions.ts';
 import { Ico, objectiveIcon, objectiveKind } from '../app/icons.tsx';
+import { isActive } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
 import { reasonText } from '../app/text.ts';
 import { Av, Chk, Fir, ItemIcon, Status, useUI } from '../app/ui.tsx';
@@ -35,6 +36,7 @@ export default function QuestDetail({ task }: { task: Task }) {
   const ll = p.traders[task.traderId] ?? 1;
   const done = s.status === 'done';
   const finished = done || s.status === 'failed';
+  const started = m.started.has(task.id);
   const maps = new Set<string>([...(task.mapId ? [task.mapId] : []), ...task.objectives.flatMap((o) => o.mapIds)]);
   const pins = m.b.maps.pins[task.id] ?? [];
   const mapForPins = task.mapId ?? pins[0]?.mapId ?? [...maps][0];
@@ -84,6 +86,12 @@ export default function QuestDetail({ task }: { task: Task }) {
           <span className={`chip ${stateChip}`}>
             <Status s={s.status} />
           </span>
+          {started && (
+            <span className="chip ac">
+              <Ico n="play" />
+              {t('status.started')}
+            </span>
+          )}
           {[...maps].map((id) => (
             <a key={id} className="chip out" href={href('map', id)}>
               <Ico n="pin" />
@@ -140,6 +148,18 @@ export default function QuestDetail({ task }: { task: Task }) {
               {t('quests.markDone')}
             </button>
           ) : null}
+          {!finished && !isChosenAway(s) && (isActive(s) || started) && (
+            <button
+              type="button"
+              className="btn tog"
+              aria-pressed={started}
+              onClick={() => setStarted(m, task.id, !started)}
+              title={started ? t('detail.startedTitle') : t('detail.startTitle')}
+            >
+              <Ico n={started ? 'check' : 'play'} />
+              {t('status.started')}
+            </button>
+          )}
           {!finished && s.status !== 'locked' && (
             <button type="button" className="btn ghost" onClick={() => setTaskMark(m, task.id, 'failed')}>
               {t('quests.markFailed')}

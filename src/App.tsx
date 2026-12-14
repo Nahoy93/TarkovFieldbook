@@ -29,6 +29,7 @@ const loadPalette = () => import('./overlays/Palette.tsx');
 const Palette = lazy(loadPalette);
 const SettingsSheet = lazy(() => import('./overlays/SettingsSheet.tsx'));
 const Story = lazy(() => import('./pages/Story.tsx'));
+const Goals = lazy(() => import('./pages/Goals.tsx'));
 
 /** Follows the game again in the remembered folder; `ask` lets the browser ask for its permission (a click). */
 async function resumeFollowing(folder: LogsFolder, ask: boolean) {
@@ -108,6 +109,9 @@ const NAV: { page: Page; icon: IconName; key: string }[] = [
   { page: 'items', icon: 'items', key: 'i' },
   { page: 'story', icon: 'story', key: 's' },
 ];
+
+/** The menu item a page belongs to: the Kappa and Lightkeeper planner is part of the quests. */
+const current = (page: Page): Page => (page === 'goals' ? 'quests' : page);
 
 function Shell() {
   const { t } = useTranslation();
@@ -195,6 +199,7 @@ function Shell() {
   else if (route.page === 'hideout') page = <Hideout id={route.arg} />;
   else if (route.page === 'items') page = <Items id={route.arg} />;
   else if (route.page === 'story') page = <Story />;
+  else if (route.page === 'goals') page = <Goals id={route.arg} />;
   else page = <Overview />;
 
   return (
@@ -208,7 +213,7 @@ function Shell() {
         </a>
         <div className="nav">
           {NAV.map((n) => (
-            <a key={n.page} className="nv" href={href(n.page)} aria-current={route.page === n.page ? 'page' : undefined}>
+            <a key={n.page} className="nv" href={href(n.page)} aria-current={current(route.page) === n.page ? 'page' : undefined}>
               <Ico n={n.icon} />
               {t(`nav.${n.page}`)}
               {!!badge[n.page] && <span className="bdg">{badge[n.page]}</span>}
@@ -239,7 +244,7 @@ function Shell() {
 
       <nav className="bnav" aria-label={t('nav.label')}>
         {NAV.map((n) => (
-          <a key={n.page} className="nv" href={href(n.page)} aria-current={route.page === n.page ? 'page' : undefined}>
+          <a key={n.page} className="nv" href={href(n.page)} aria-current={current(route.page) === n.page ? 'page' : undefined}>
             <Ico n={n.icon} />
             {t(`nav.${n.page}`)}
             {!!badge[n.page] && <span className="bdg">{badge[n.page]}</span>}
@@ -317,6 +322,7 @@ function TopBar({ page }: { page: Page }) {
     hideout: t('top.hideout', { built: m.hideoutLevels.built, total: m.hideoutLevels.total }),
     items: t('top.items'),
     story: t('top.story'),
+    goals: t('top.goals'),
   };
   return (
     <header className="top">

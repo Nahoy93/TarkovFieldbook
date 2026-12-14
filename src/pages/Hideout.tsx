@@ -3,6 +3,7 @@
  * locked, max), filtered by those states; a station's panel counts the next level's items and
  * builds it in one click (the items are used up), with every later level below.
  */
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { buildLevel } from '../app/actions.ts';
@@ -12,8 +13,10 @@ import { needKey, type Blocker, type Model, type StationInfo, type StationStatus
 import { go, href } from '../app/route.ts';
 import { Bar, Fir, ItemIcon, Sheet, StationPic, Step, useUI } from '../app/ui.tsx';
 import type { HideoutLevel } from '../data/types.ts';
+import { builtLevel } from '../domain/hideout.ts';
 import { isCurrency } from '../domain/items.ts';
 import { num, shortDuration } from '../format.ts';
+import { MAX_SKILL_LEVEL } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 
 const ORDER: StationStatus[] = ['ready', 'items', 'locked', 'max'];
@@ -64,6 +67,7 @@ export default function Hideout({ id }: { id?: string }) {
           </button>
         ))}
       </div>
+      <Skills />
       <div className="hgrid">
         {list.map((s) => (
           <Tile key={s.station.id} s={s} />
@@ -81,7 +85,70 @@ function useBlockerText() {
   return (b: Blocker) =>
     b.kind === 'station'
       ? t('hideout.stationReq', { station: m.stationName(b.stationId), level: b.level })
-      : t('hideout.traderReq', { trader: m.traderName(b.traderId), level: b.level });
+      : b.kind === 'trader'
+        ? t('hideout.traderReq', { trader: m.traderName(b.traderId), level: b.level })
+        : t('hideout.skillReq', { skill: b.name, level: b.level });
+}
+
+/**
+ * The skills the hideout needs, with the player's level of each. The game's log has no skills, so
+ * they are entered by hand; once one is entered, every skill requirement counts.
+ */
+function Skills() {
+  const { t } = useTranslation();
+  const m = useM();
+  const skills = m.profile.skills;
+  const setSkill = useStore((x) => x.setSkill);
+  const { skills: open, setSkills: setOpen } = useHideoutFilter();
+  const ref = useRef<HTMLDetailsElement>(null);
+  // Each skill once, with the highest level a station still to build needs, and where.
+  const needs = new Map<string, { level: number; where: string[] }>();
+  for (const s of m.b.data.hideout) {
+    const built = builtLevel(s, m.profile.hideout);
+    for (const l of s.levels) {
+      if (l.level <= built) continue;
+      for (const r of l.skills) {
+        const n = needs.get(r.name) ?? { level: 0, where: [] };
+        n.level = Math.max(n.level, r.level);
+        n.where.push(`${s.name} ${l.level}`);
+        needs.set(r.name, n);
+      }
+    }
+  }
+  useEffect(() => {
+    if (open) ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open]);
+  if (!needs.size) return null;
+  const counted = Object.keys(skills).length > 0;
+  const enough = [...needs].filter(([name, n]) => (skills[name] ?? 0) >= n.level).length;
+  return (
+    <details className="card hskills" ref={ref} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        <Ico n="star" />
+        <b>{t('hideout.skillsTitle')}</b>
+        <span className={`chip ${counted ? (enough === needs.size ? 'ok' : 'warn') : 'info'}`}>
+          {counted ? t('hideout.skillsEnough', { count: enough, total: needs.size }) : t('hideout.skillsOff')}
+        </span>
+        <Ico n="down" className="sm caret" />
+      </summary>
+      <p className="mut">{t('hideout.skillsHint')}</p>
+      <ul>
+        {[...needs].map(([name, n]) => {
+          const have = skills[name] ?? 0;
+          const ok = have >= n.level;
+          return (
+            <li key={name} className={counted ? (ok ? 'ok' : 'no') : ''}>
+              <span className="grow">
+                <b lang="en">{name}</b>
+                <small>{t('hideout.skillsNeed', { level: n.level, where: n.where.join(', ') })}</small>
+              </span>
+              <Step sm value={have} max={MAX_SKILL_LEVEL} onChange={(v) => setSkill(name, v)} label={t('hideout.skillLevel', { skill: name })} />
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
 }
 
 function Tile({ s }: { s: StationInfo }) {
@@ -202,12 +269,26 @@ function Level({ level, next, s }: { level: HideoutLevel; next?: boolean; s: Sta
               </button>
             );
           })}
-          {level.skills.map((r) => (
-            <span key={r.name} className="chip info" title={t('hideout.skillTitle')}>
-              <Ico n="info" />
-              {t('hideout.skillReq', { skill: r.name, level: r.level })}
-            </span>
-          ))}
+          {level.skills.map((r) => {
+            const counted = Object.keys(p.skills).length > 0;
+            const have = p.skills[r.name] ?? 0;
+            const ok = have >= r.level;
+            return (
+              <button
+                key={r.name}
+                type="button"
+                className={`chip ${counted ? (ok ? 'ok' : 'bad') : 'info'}`}
+                title={counted ? t('hideout.skillHave', { level: have }) : t('hideout.skillTitle')}
+                onClick={() => {
+                  useHideoutFilter.getState().setSkills(true);
+                  go('hideout');
+                }}
+              >
+                <Ico n={counted ? (ok ? 'check' : 'lock') : 'info'} />
+                {t('hideout.skillReq', { skill: r.name, level: r.level })}
+              </button>
+            );
+          })}
         </div>
       )}
       {level.items.map((r) => {

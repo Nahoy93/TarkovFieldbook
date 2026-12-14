@@ -1830,10 +1830,10 @@ input[type='range'] {
  * (WCAG 2.2), so the look stays the same and stressed thumbs still hit.
  */
 @media (pointer: coarse) {
-  :is(.chk, .step button, .fchip, .btn.sm, .seg button, button.lnk, .ll, .mrank, .kpi, a.chip, .tabs [role='tab'], .search, .pchip, .newsbtn, .livechip):not(.lightbox .btn) {
+  :is(.chk, .step button, .fchip, .btn.sm, .seg button, button.lnk, .ll, .mrank, .kpi, a.chip, button.chip, .tabs [role='tab'], .search, .pchip, .newsbtn, .livechip):not(.lightbox .btn) {
     position: relative;
   }
-  :is(.chk, .step button, .fchip, .btn.sm, .seg button, button.lnk, .ll, .mrank, .kpi, a.chip, .tabs [role='tab'], .search, .pchip, .newsbtn, .livechip)::before {
+  :is(.chk, .step button, .fchip, .btn.sm, .seg button, button.lnk, .ll, .mrank, .kpi, a.chip, button.chip, .tabs [role='tab'], .search, .pchip, .newsbtn, .livechip)::before {
     content: '';
     position: absolute;
     left: 50%;
@@ -1852,4 +1852,215 @@ input[type='range'] {
 /* The light styles: a light toast (its grey second line would be too faint on the darker raised colour) */
 :is([data-theme='desert'], [data-theme='winter'], [data-theme='daylight']) .toast {
   background: color-mix(in oklab, var(--s1) 96%, transparent);
+}
+
+/* A quest the player has started: the toggle in its details */
+.btn.tog[aria-pressed='true'] {
+  background: var(--ac-soft);
+  border-color: color-mix(in oklab, var(--ac) 50%, transparent);
+  color: var(--ac);
+}
+
+/* Why the overview suggests a map */
+.why {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 6px 0 2px;
+  padding: 0;
+}
+.mapsrank + .mut.small {
+  margin-top: 10px;
+}
+
+/* The overview's ways to the Kappa and Lightkeeper planner */
+.goallinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.goallinks .lnk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The quest list with the Kappa or Lightkeeper filter: what is left, and the way to the planner */
+.gbanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--r2);
+  background: var(--warn-soft);
+  border: 1px solid color-mix(in oklab, var(--warn) 35%, transparent);
+}
+.gbanner > .ico {
+  color: var(--warn);
+  flex: none;
+}
+.gbanner .grow {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gbanner small {
+  color: var(--tx2);
+  font-size: 13.5px;
+}
+
+/* The Kappa and Lightkeeper planner */
+.goals > .seg.tabs {
+  margin-bottom: 18px;
+}
+.ghero {
+  align-items: center;
+}
+.ghero .ringwrap {
+  flex: none;
+}
+.ghero .grow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.greqs,
+.glist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.greqs li,
+.glist li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 2px;
+  border-top: 1px solid var(--ln);
+}
+.greqs li:first-child,
+.glist li:first-child {
+  border-top: 0;
+}
+.greqs .grow,
+.glist .grow {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.greqs small,
+.glist small {
+  color: var(--tx2);
+  font-size: 13.5px;
+}
+.greqs li > .ico {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border-radius: 50%;
+}
+.greqs li.ok > .ico {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.greqs li.no > .ico {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.greqs li.info > .ico {
+  background: var(--info-soft);
+  color: var(--info);
+}
+.greqs li.ok b {
+  color: var(--tx2);
+}
+.glist .nm {
+  font-weight: 600;
+  color: var(--tx);
+}
+
+/* The hideout's skills */
+.hskills {
+  margin-bottom: 18px;
+  padding: 0;
+}
+.hskills > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--r3);
+}
+.hskills > summary::-webkit-details-marker {
+  display: none;
+}
+.hskills > summary:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.hskills > summary .caret {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+.hskills[open] > summary .caret {
+  transform: rotate(180deg);
+}
+.hskills > p,
+.hskills > ul {
+  margin: 0 16px;
+}
+.hskills > ul {
+  list-style: none;
+  padding: 0 0 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0 24px;
+}
+.hskills li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--ln);
+}
+.hskills li .grow {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hskills li small {
+  color: var(--tx2);
+  font-size: 13px;
+}
+.hskills li.no b {
+  color: var(--bad);
+}
+.hskills li.ok b::after {
+  content: ' ✓';
+  color: var(--ok);
+}
+
+/* The map panel's choice between started quests and all */
+.mscroll > .seg {
+  margin: 0 0 10px;
+  display: flex;
+}
+.mscroll > .seg button {
+  flex: 1;
+}
+.goals .irow .prog {
+  display: none;
+}
+.greqs li.no b {
+  color: var(--bad);
 }

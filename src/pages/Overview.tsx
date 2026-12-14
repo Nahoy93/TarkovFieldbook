@@ -7,8 +7,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { BACKUP_DAYS, backupDue, downloadBackup, savedState, snoozeBackup } from '../app/backup.ts';
-import { useHideoutFilter } from '../app/filters.ts';
-import { Ico } from '../app/icons.tsx';
+import { ALL_EVENTS, showQuests, useHideoutFilter, useQuestFilters } from '../app/filters.ts';
+import { Ico, type IconName } from '../app/icons.tsx';
 import type { MapInfo } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
 import { nearUnlocks, reasonText } from '../app/text.ts';
@@ -17,13 +17,7 @@ import { wikiThumb } from '../data/pictures.ts';
 import { daysLeft, localDay } from '../domain/events.ts';
 import { num } from '../format.ts';
 import { useStore } from '../state/store.ts';
-import { ALL_EVENTS, useQuestFilters } from './Quests.tsx';
 
-/** A figure opens the quests it counts: all of them, with the done ones struck through. */
-function showQuests(only: { kappa?: boolean; lk?: boolean }) {
-  useQuestFilters.getState().set({ q: '', show: 'all', trader: null, mapId: '', event: null, kappa: false, lk: false, ...only });
-  go('quests');
-}
 
 export default function Overview() {
   const { t } = useTranslation();
@@ -85,11 +79,15 @@ export default function Overview() {
                         <b>{x.map.name}</b>
                         <em>{x.quests.length}</em>
                       </span>
-                      <span>{t('overview.objectivesLeft', { count: x.open })}</span>
-                      <Bar p={x.quests.length / withQuests[0].quests.length} />
+                      <span>
+                        {x.worth.started > 0 && `${t('overview.whyStarted', { count: x.worth.started })} · `}
+                        {t('overview.objectivesLeft', { count: x.open })}
+                      </span>
+                      <Bar p={x.worth.score / withQuests[0].worth.score} />
                     </button>
                   ))}
                 </div>
+                <p className="mut small">{t('overview.whyHint')}</p>
               </div>
             </section>
           )}
@@ -138,6 +136,16 @@ export default function Overview() {
                     go('hideout');
                   }}
                 />
+              </div>
+              <div className="goallinks">
+                <a className="lnk" href={href('goals', 'kappa')}>
+                  <Ico n="star" className="sm" />
+                  {t('goals.open', { goal: 'Kappa' })}
+                </a>
+                <a className="lnk" href={href('goals', 'lightkeeper')}>
+                  <Ico n="beacon" className="sm" />
+                  {t('goals.open', { goal: 'Lightkeeper' })}
+                </a>
               </div>
             </div>
           </section>
@@ -341,6 +349,7 @@ function Hero({ info, best }: { info: MapInfo; best: boolean }) {
           {best ? t('overview.bestMap') : t('overview.planRaid')}
         </span>
         <h3>{info.map.name}</h3>
+        <Why info={info} />
         <div className="facts">
           <div className="fact">
             <b>{info.quests.length}</b>
@@ -400,6 +409,28 @@ function Hero({ info, best }: { info: MapInfo; best: boolean }) {
         </span>
       </div>
     </section>
+  );
+}
+
+/** Why a map is worth a raid: what counts for more than one more quest (see domain/plan.ts). */
+function Why({ info }: { info: MapInfo }) {
+  const { t } = useTranslation();
+  const w = info.worth;
+  const reasons: { key: string; cls: string; icon: IconName; text: string }[] = [];
+  if (w.started) reasons.push({ key: 'started', cls: 'ac', icon: 'play', text: t('overview.whyStarted', { count: w.started }) });
+  if (w.kappa) reasons.push({ key: 'kappa', cls: 'warn', icon: 'star', text: t('overview.whyKappa', { count: w.kappa }) });
+  if (w.opens) reasons.push({ key: 'opens', cls: 'ok', icon: 'unlock', text: t('overview.whyOpens', { count: w.opens }) });
+  if (info.keys) reasons.push({ key: 'keys', cls: 'out', icon: 'key', text: t('overview.whyKeys', { count: info.keys }) });
+  if (!reasons.length) return null;
+  return (
+    <ul className="why" aria-label={t('overview.whyTitle')}>
+      {reasons.map((r) => (
+        <li key={r.key} className={`chip ${r.cls}`}>
+          <Ico n={r.icon} />
+          {r.text}
+        </li>
+      ))}
+    </ul>
   );
 }
 

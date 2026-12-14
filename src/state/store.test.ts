@@ -28,6 +28,8 @@ describe('saved progress', () => {
       items: { 'salewa-first-aid-kit:fir': 2 },
       story: { goal: null, choices: {}, checks: {} },
       objectives: {},
+      started: {},
+      skills: {},
     });
     expect(profiles.pve).toEqual(emptyProfile());
     // Saved again under the new version, so it is moved only once.

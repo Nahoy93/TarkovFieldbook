@@ -1778,8 +1778,10 @@ button.kpi[aria-pressed='true'] {
 .irow.full .nm {
   color: var(--ok);
 }
-.irow.full {
-  opacity: 0.72;
+/* A collected item steps back without its text losing contrast. */
+.irow.full > .pic,
+.irow.full .prog {
+  opacity: 0.6;
 }
 
 /* ---------- Map ---------- */

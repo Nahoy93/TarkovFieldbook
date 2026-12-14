@@ -415,20 +415,36 @@ function ImportTab() {
     const tasks = targetData?.mode === target ? targetData.data.tasks : m.tasks;
     let marks: Record<string, TaskMark> = {};
     if (chain) for (const id of res.done) marks = { ...marks, ...marksWithPrerequisites(id, tasks, { ...profile.tasks, ...marks }) };
+    // A started quest needs what came before it done, but is not done itself.
+    if (chain)
+      for (const id of res.active) {
+        const before = marksWithPrerequisites(id, tasks, { ...profile.tasks, ...marks });
+        delete before[id];
+        marks = { ...marks, ...before };
+      }
     for (const id of res.done) marks[id] = 'done';
     for (const id of res.failed) marks[id] = 'failed';
+    const tasksAfter = { ...profile.tasks, ...marks };
+    const started = { ...profile.started };
+    for (const id of res.active) if (!tasksAfter[id]) started[id] = true;
+    for (const id of Object.keys(started)) if (tasksAfter[id]) delete started[id];
+    const newlyStarted = res.active.filter((id) => started[id] && !profile.started[id]).length;
     const account = scan.accounts.find((a) => a.mode === target)?.id ?? scan.accounts[0]?.id;
     // Level and loyalty only go up: the log gives the lowest they can be.
     const { profile: next, changes } = raiseProfile(
-      { ...profile, tasks: { ...profile.tasks, ...marks }, source: 'logs', accountId: account ?? profile.accountId },
+      { ...profile, tasks: tasksAfter, started, source: 'logs', accountId: account ?? profile.accountId },
       hints,
       { quest: questName, trader: traderName },
     );
     st.setMode(target);
     st.replaceProfile(next, target);
+    const updated = Object.keys(marks).length + newlyStarted;
     toast({
-      title: t('import.updated', { count: Object.keys(marks).length, n: num(Object.keys(marks).length) }),
-      sub: [t('import.updatedSub', { mode: t(`modes.${target}`), done: res.done.length, failed: res.failed.length }), ...changes.map((c) => c.short)].join(' · '),
+      title: t('import.updated', { count: updated, n: num(updated) }),
+      sub: [
+        t('import.updatedSub', { mode: t(`modes.${target}`), done: res.done.length, failed: res.failed.length, started: res.active.filter((id) => started[id]).length }),
+        ...changes.map((c) => c.short),
+      ].join(' · '),
       icon: 'download',
       undo: () => useStore.getState().replaceState(before),
     });

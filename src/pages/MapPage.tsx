@@ -11,13 +11,14 @@ import { setTaskMark } from '../app/actions.ts';
 import { Ico, objectiveIcon } from '../app/icons.tsx';
 import { objectiveOn, type MapInfo } from '../app/model.ts';
 import { go, href, replace } from '../app/route.ts';
-import { Av, Chk, Fir, ItemIcon, Step, Tabs, toast, useMedia, useUI, WIDE } from '../app/ui.tsx';
+import { Av, Chk, Fir, ItemIcon, Seg, Step, Tabs, toast, useMedia, useUI, WIDE } from '../app/ui.tsx';
 import { tabPanel } from '../app/tabs.ts';
 import { wikiThumb } from '../data/pictures.ts';
 import type { GameMap } from '../data/types.ts';
 import { isCurrency } from '../domain/items.ts';
 import { useFormat } from '../format.ts';
 import { defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
+import { bringList } from '../map/quests.ts';
 import { useStore } from '../state/store.ts';
 import type { MapControls, Placed, Sel } from './LMap.tsx';
 
@@ -57,6 +58,13 @@ function MapView({ info }: { info: MapInfo }) {
   const [tab, setTab] = useState<Tab>(plan ? 'quests' : 'about');
   const [layers, setLayers] = useState<Set<LayerId>>(() => (ui.raid ? new Set(PRESETS[0].layers) : defaultLayers()));
   const [sel, setSel] = useState<Sel | null>(null);
+  // With quests started here, the map shows those first; the rest are one tap away.
+  const startedHere = useMemo(() => info.quests.filter((q) => m.started.has(q.task.id)), [info, m.started]);
+  const [which, setWhich] = useState<'started' | 'all'>(() =>
+    startedHere.length && !(ui.focus && !startedHere.some((q) => q.task.id === ui.focus)) ? 'started' : 'all',
+  );
+  const shown = which === 'started' && startedHere.length ? startedHere : info.quests;
+  const bring = useMemo(() => (shown === info.quests ? info.bring : bringList(shown, info.map.id)), [shown, info]);
   // A quest opened from its details is shown on arrival.
   const [focus, setFocus] = useState<string | null>(() => {
     const id = ui.focus;
@@ -74,7 +82,7 @@ function MapView({ info }: { info: MapInfo }) {
 
   const pins: Placed[] = useMemo(
     () =>
-      info.quests.flatMap((q) =>
+      shown.flatMap((q) =>
         q.pins.map((pin, index) => ({
           taskId: q.task.id,
           name: q.task.name,
@@ -83,7 +91,7 @@ function MapView({ info }: { info: MapInfo }) {
           done: pin.objective !== undefined && !!p.objectives[q.task.objectives[pin.objective]?.id],
         })),
       ),
-    [info, p.objectives],
+    [shown, p.objectives],
   );
 
   const flyTo = (points: { x: number; y: number }[]) => {
@@ -216,8 +224,8 @@ function MapView({ info }: { info: MapInfo }) {
               value={tab}
               onChange={setTab}
               options={[
-                { id: 'quests', label: <>{t('nav.quests')} <span className="n">{info.quests.length}</span></> },
-                { id: 'bring', label: <>{t('map.bringTab')} <span className="n">{info.bring.length}</span></> },
+                { id: 'quests', label: <>{t('nav.quests')} <span className="n">{shown.length}</span></> },
+                { id: 'bring', label: <>{t('map.bringTab')} <span className="n">{bring.length}</span></> },
                 { id: 'items', label: <>{t('nav.items')} <span className="n">{missingItems.length}</span></> },
                 { id: 'about', label: t('map.aboutTab') },
               ]}
@@ -225,13 +233,24 @@ function MapView({ info }: { info: MapInfo }) {
             <div className="mscroll" {...tabPanel('mside', tab)}>
               {tab === 'quests' && (
                 <>
+                  {startedHere.length > 0 && (
+                    <Seg
+                      label={t('map.which')}
+                      value={which}
+                      onChange={setWhich}
+                      options={[
+                        { id: 'started', label: t('status.started'), n: startedHere.length },
+                        { id: 'all', label: t('map.allActive'), n: info.quests.length },
+                      ]}
+                    />
+                  )}
                   {!info.quests.length && (
                     <div className="empty">
                       <h3>{t('map.noQuests')}</h3>
                       <p>{t('map.noQuestsHint')}</p>
                     </div>
                   )}
-                  {info.quests.map((q) => {
+                  {shown.map((q) => {
                     const on = focus === q.task.id;
                     const maybe = m.states.get(q.task.id)?.status === 'maybe';
                     const here = q.task.objectives.map((o, i) => ({ o, i })).filter(({ i }) => objectiveOn(q.task, i, mapId));
@@ -251,7 +270,7 @@ function MapView({ info }: { info: MapInfo }) {
                           <span className="grow">
                             <b>{q.task.name}</b>
                             <small>
-                              {maybe && `${t('status.maybe')} · `}
+                              {m.started.has(q.task.id) ? `${t('status.started')} · ` : maybe && `${t('status.maybe')} · `}
                               {left ? t('map.objectivesLeft', { count: left }) : t('map.allTicked')} · {t('map.places', { count: q.pins.length })}
                             </small>
                           </span>
@@ -321,8 +340,8 @@ function MapView({ info }: { info: MapInfo }) {
               )}
               {tab === 'bring' && (
                 <div className="mbring">
-                  {!info.bring.length && <p className="mut">{t('map.nothingToBring')}</p>}
-                  {info.bring.map(({ item, count }) => (
+                  {!bring.length && <p className="mut">{t('map.nothingToBring')}</p>}
+                  {bring.map(({ item, count }) => (
                     <div className="bringitem" key={item.id}>
                       <ItemIcon item={item} size={30} />
                       <span className="grow">{item.name}</span>
@@ -512,7 +531,7 @@ function MapView({ info }: { info: MapInfo }) {
       {wide && !raid && plan && (
         <div className="ovl float mbottom">
           <span>
-            <b>{t('map.sumQuests', { count: info.quests.length })}</b> · {t('map.places', { count: pins.length })} · {t('map.sumBring', { count: info.bring.length })}
+            <b>{t('map.sumQuests', { count: shown.length })}</b> · {t('map.places', { count: pins.length })} · {t('map.sumBring', { count: bring.length })}
           </span>
           <button type="button" className="btn sm pri" onClick={startRaid}>
             <Ico n="raid" className="sm" />
