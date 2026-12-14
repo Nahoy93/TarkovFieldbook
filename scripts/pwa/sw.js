@@ -11,7 +11,7 @@
  * A new version takes over at once: the open page keeps the code it has, and the next start uses
  * the new one. The data comes from the network first anyway, so it is never older than it must be.
  * version.json, which names the newest build, is left to the network: an app left open reads it to
- * see that it should load again (src/app/updates.ts).
+ * see that it should load again (src/app/updates.ts). So is the browser add-on's zip.
  *
  * A click on a notification (a hideout countdown that is done) shows the app.
  */
@@ -52,6 +52,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin === scope.origin && url.pathname === `${scope.pathname}version.json`) return;
+  // The browser add-on's zip (src/app/morseKey.ts) too: it is new whenever the add-on is, and a
+  // download the browser asks for as a page would be saved as the page.
+  if (url.origin === scope.origin && url.pathname.endsWith('.zip')) return;
   if (inScope(url)) {
     // The page is asked of the server each time (it answers "not changed" when it is not): the
     // browser's own copy may be ten minutes old (GitHub Pages' max-age), and a new build would wait.

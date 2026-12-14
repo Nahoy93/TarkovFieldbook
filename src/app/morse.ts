@@ -2,6 +2,8 @@
  * Morse code for the chat: a friend's new message is heard as short and long tones (sync/chat.ts).
  * Each message's tones are put on the audio clock at once, so they keep time while the app is behind
  * the game, where the browser slows its timers down. One message plays at a time; a few more wait.
+ * The player's own keying is heard here too (morseKey.ts): a tone while the key is down, and a short
+ * signal when a message goes or a letter is not known.
  */
 import { useMorse } from '../sync/chatState.ts';
 
@@ -24,6 +26,11 @@ export const MAX_SECONDS = 20;
 const MAX_WAITING = 3;
 const PITCH = 650;
 const VOLUME = 0.18;
+
+const DECODE: Record<string, string> = Object.fromEntries(Object.entries(CODE).map(([ch, code]) => [code, ch]));
+
+/** The letter a code stands for ('.-' is A), or null for none. */
+export const fromMorse = (code: string): string | null => DECODE[code] ?? null;
 
 /** A text in Morse code: the letters' codes with a space between, a word's with " / " (letters it has no code for are left out). */
 export function toMorse(text: string): string {
@@ -61,6 +68,11 @@ export function tones(text: string): { tones: [number, number][]; units: number;
 }
 
 let audio: AudioContext | null = null;
+/** The player's key tone while their key is down. */
+let key: { osc: OscillatorNode; gain: GainNode } | null = null;
+let resting: ReturnType<typeof setTimeout> | undefined;
+/** The pitch of the player's own keying, a little above the friends'. */
+const KEY_PITCH = 750;
 /** The messages put on the audio clock: when each starts and ends (in the clock's seconds). */
 let queue: { osc: OscillatorNode; start: number; end: number; text: string; from: string }[] = [];
 let timers: ReturnType<typeof setTimeout>[] = [];
@@ -96,8 +108,7 @@ function follow(ctx: AudioContext) {
         () => {
           queue = [];
           useMorse.setState({ playing: null });
-          // Quiet until the next message: the sound card may rest.
-          void ctx.suspend().catch(() => undefined);
+          rest(ctx);
         },
         Math.max(0, (last.end - ctx.currentTime) * 1000),
       ),
@@ -138,6 +149,83 @@ export async function playMorse(text: string, from: string): Promise<boolean> {
   queue.push({ osc, start, end, text, from });
   follow(ctx);
   return true;
+}
+
+/** Quiet until the next sound: the sound card may rest, unless the player keys or a message plays. */
+function rest(ctx: AudioContext) {
+  clearTimeout(resting);
+  resting = setTimeout(() => {
+    if (!key && !queue.some((item) => item.end > ctx.currentTime)) void ctx.suspend().catch(() => undefined);
+  }, 1500);
+}
+
+/** The audio, woken for the player's keying (the browser allows it once the player has clicked in the app). */
+function awake(): AudioContext | null {
+  const ctx = context();
+  if (!ctx) return null;
+  clearTimeout(resting);
+  if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+  return ctx;
+}
+
+/** A tone on the audio clock: from `at` for `length` seconds, rising and falling so it does not click. */
+function tone(ctx: AudioContext, pitch: number, at: number, length: number) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = pitch;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(VOLUME, at + 0.005);
+  gain.gain.setValueAtTime(VOLUME, at + length - 0.005);
+  gain.gain.linearRampToValueAtTime(0, at + length);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(at);
+  osc.stop(at + length);
+}
+
+/** The player's key goes down: its tone sounds until toneOff. */
+export function toneOn() {
+  const ctx = awake();
+  if (!ctx || key) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = KEY_PITCH;
+  gain.gain.setValueAtTime(0, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(VOLUME, ctx.currentTime + 0.005);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(ctx.currentTime);
+  key = { osc, gain };
+}
+
+/** … and comes up. */
+export function toneOff() {
+  const ctx = audio;
+  if (!ctx || !key) return;
+  const now = ctx.currentTime;
+  key.gain.gain.setValueAtTime(VOLUME, now);
+  key.gain.gain.linearRampToValueAtTime(0, now + 0.005);
+  key.osc.stop(now + 0.01);
+  key = null;
+  rest(ctx);
+}
+
+/** A dot or a dash keyed on a key of its own (the browser add-on's), heard for its length in seconds. */
+export function toneFor(seconds: number) {
+  const ctx = awake();
+  if (!ctx) return;
+  tone(ctx, KEY_PITCH, ctx.currentTime + 0.01, seconds);
+  rest(ctx);
+}
+
+/** A message went (two short rising tones), or did not, or a letter was not known (one low tone). */
+export function beep(ok: boolean) {
+  const ctx = awake();
+  if (!ctx) return;
+  const at = ctx.currentTime + 0.01;
+  if (ok) {
+    tone(ctx, 880, at, 0.07);
+    tone(ctx, 1320, at + 0.09, 0.07);
+  } else tone(ctx, 220, at, 0.25);
+  rest(ctx);
 }
 
 /** Stops the Morse code playing, and the messages waiting. */

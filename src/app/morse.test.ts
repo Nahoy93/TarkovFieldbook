@@ -78,6 +78,17 @@ describe('Morse code', () => {
     expect(toMorse('# ☺ ')).toBe('');
   });
 
+  it('reads Morse code back into letters, every one it writes', async () => {
+    const { fromMorse, toMorse } = await load();
+    expect(fromMorse('.-')).toBe('A');
+    expect(fromMorse('.--.-')).toBe('Å');
+    expect(fromMorse('..--..')).toBe('?');
+    expect(fromMorse('.-.-.-.-')).toBeNull();
+    expect(fromMorse('')).toBeNull();
+    const text = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖÉÜ0123456789.,?\'!/()&:;=+-_"@';
+    expect([...text].map((ch) => fromMorse(toMorse(ch))).join('')).toBe(text);
+  });
+
   it('times the tones: a dash three dots, three between letters and seven between words, and no more than it may play', async () => {
     const { tones, MAX_SECONDS, UNIT } = await load();
     expect(tones('E')).toEqual({ tones: [[0, 1]], units: 4, cut: false });
@@ -118,6 +129,38 @@ describe('Morse code', () => {
     expect(await playMorse('E', 'Erik')).toBe(true);
     await vi.advanceTimersByTimeAsync(2000);
     expect(useMorse.getState().playing).toBeNull();
+    expect(audio.suspend).toHaveBeenCalled();
+  });
+
+  it("sounds the player's key while it is down, a dot or dash of its own for its length, and a signal for sent or not", async () => {
+    const { toneOn, toneOff, toneFor, beep } = await load();
+    toneOn();
+    const audio = FakeAudio.last!;
+    expect(audio.oscillators).toHaveLength(1);
+    expect(audio.oscillators[0].frequency.value).toBe(750);
+    // Down twice is one tone; it ends when the key comes up.
+    toneOn();
+    expect(audio.oscillators).toHaveLength(1);
+    expect(audio.oscillators[0].stops).toEqual([]);
+    audio.currentTime = 0.3;
+    toneOff();
+    expect(audio.oscillators[0].stops).toEqual([expect.closeTo(0.31)]);
+    toneOff();
+    expect(audio.oscillators[0].stops).toHaveLength(1);
+
+    toneFor(0.1);
+    expect(audio.oscillators[1].started).toBeCloseTo(0.31);
+    expect(audio.oscillators[1].stops).toEqual([expect.closeTo(0.41)]);
+    beep(true);
+    expect(audio.oscillators.slice(2).map((osc) => osc.frequency.value)).toEqual([880, 1320]);
+    beep(false);
+    expect(audio.oscillators.at(-1)!.frequency.value).toBe(220);
+    // Quiet a moment later: the sound card may rest, but not while the key is down.
+    toneOn();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(audio.suspend).not.toHaveBeenCalled();
+    toneOff();
+    await vi.advanceTimersByTimeAsync(2000);
     expect(audio.suspend).toHaveBeenCalled();
   });
 

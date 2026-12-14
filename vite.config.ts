@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { addon } from './scripts/addon/plugin.ts'
 import { serviceWorker } from './scripts/pwa/plugin.ts'
 
 /** The origin of the sync server (VITE_SYNC_URL), or '' when the build has none. */
@@ -55,7 +56,7 @@ const BUILD_ID = Date.now().toString(36)
 export default defineConfig(({ mode }) => ({
   base: process.env.BASE_PATH ?? '/',
   define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
-  plugins: [react(), csp(contentPolicy(syncOrigin(loadEnv(mode, process.cwd(), 'VITE_').VITE_SYNC_URL))), serviceWorker(BUILD_ID)],
+  plugins: [react(), csp(contentPolicy(syncOrigin(loadEnv(mode, process.cwd(), 'VITE_').VITE_SYNC_URL))), serviceWorker(BUILD_ID), addon()],
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'sync/**/*.test.ts'],
     // The sync server's runtime module, for its tests in Node.
