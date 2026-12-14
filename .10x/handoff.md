@@ -2,6 +2,27 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** a live chat between friends, with Morse code (see `.10x/decisions/sde/friends-chat.md`)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`; `cd sync && npm ci && npx wrangler deploy --dry-run` builds the server with both Durable Object classes.
+- After the merge, the workflow **Deploy the sync server** runs (the `Room` class is declared in `exports` in `sync/wrangler.jsonc`, like `Profile`); check its log, then the site after the Pages deploy.
+- Two players who share with each other (Dela och synka): a chat button shows in the top bar. One writes (Enter sends): the message shows with its time once the server has it; the other gets a toast, a count on the button, and hears it as Morse code with a bar that can stop it. Opening the chat clears the count.
+- The chat's "Morse" section: turning off "Låt vänner höra mina meddelanden som morse" makes the friend's app keep quiet for your messages; "Spela vännernas nya meddelanden som morse" off keeps yours quiet; with "Spela morse i raidläget" off, raid mode on the map keeps it quiet, and on again it plays.
+- On a computer, with the installed app behind the game: a friend's message is heard (after one click in the app since it opened, where the browser asks for that).
+- No network: a message counts as not sent after 10 seconds and can be sent again; the chat connects again by itself.
+- Stop sharing with a friend: that friend's app no longer gets your messages (their chat button goes when no one else's room is left); the friends who are left keep chatting with you.
+
+**What to review**
+- `Room`, the claim, the `gone` mark and the alarm in `sync/worker.ts`, and the routes in `toRoom`.
+- `ensureRoom`, `replaceRoom`, the room in `adopt`, `devicePayload` and the shares' view in `src/sync/engine.ts`; `newerRoom` in `src/sync/merge.ts`.
+- `src/sync/chat.ts` (connections, reconnects, confirmations by tag, what plays as Morse code) and `src/app/morse.ts` (the audio clock).
+- The chat panel `src/overlays/ChatSheet.tsx`, the button and the Morse bar in `src/App.tsx`, `raiding` set by `src/pages/MapPage.tsx`, the content security policy in `vite.config.ts`.
+
+## Handoff history
+
+### SDE → QA / review (ending raid mode takes the position off the map, for friends too)
+
 **Feature:** ending raid mode takes the position off the map, for friends too (see `.10x/decisions/sde/raid-end-clears-position.md`)
 
 **What to test**
@@ -15,8 +36,6 @@
 - `clearShot` and `ended` in `src/app/shots.ts`, and `shotOrder` in `src/map/position.ts`.
 - The `null` path in `watchPosition` (`src/sync/position.ts`), and `setPosition` writing at once when the position goes (`src/sync/engine.ts`).
 - `endRaid` and the raid effect that sees another map open, in `src/pages/MapPage.tsx`; the banner offsets in `src/styles/more.css`.
-
-## Handoff history
 
 ### SDE → QA / review (the app on a computer, kept up to date, with sync in the installed app)
 

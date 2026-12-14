@@ -19,7 +19,8 @@
 | improvements-batch-6 | Step 6 of 7, share and sync with friends (own Cloudflare Worker, end-to-end encrypted): sync between devices with a link or QR code, a link per friend, friends' quests on the map and the overview | Done, live (#12); the site offers sharing once the owner has set the server's address (`SYNC_URL`) |
 | position-follow-and-share | After the review, from the owner: the position follows new screenshots by itself after a reload (one click when the browser asks), and friends who get a share see it on the same map | Done, live (#17) |
 | desktop-app-and-updates | From the owner: install the app on a computer from Chrome or Edge (the owner's choice over an .exe), shortcuts and links into an open app, the app looks for new data and versions while open, the app's windows keep in step, and links can be pasted in the installed app | Done, live (#18) |
-| raid-end-clears-position | From the owner: ending raid mode (or opening another map in it) takes the player's position off the map until the next screenshot, also after a reload, and out of the friends' shares at once; banners on the map no longer cover the raid bar | In a pull request (14 Dec 2026) |
+| raid-end-clears-position | From the owner: ending raid mode (or opening another map in it) takes the player's position off the map until the next screenshot, also after a reload, and out of the friends' shares at once; banners on the map no longer cover the raid bar | Done, live (#19) |
+| friends-chat | From the owner: a live chat between friends over WebSockets (a room per player at the sync server, claimed before it is shared, end-to-end encrypted, a week's messages), with friends' new messages played as Morse code and switches for hearing it, in raid mode, and for letting friends hear yours | In a pull request (14 Dec 2026) |
 
 ## Cross-cutting notes
 
