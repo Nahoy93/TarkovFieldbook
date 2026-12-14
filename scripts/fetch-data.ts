@@ -3,6 +3,7 @@
  * all from the Escape from Tarkov Wiki, and public/data/maps.json with the interactive maps and the
  * quests' pictures and places, which every mode shares. The wiki is read once (scripts/data/wiki.ts)
  * and every file is built from what it says (scripts/data/build.ts, scripts/data/build-maps.ts).
+ * public/data/game-ids.json gives the game's quest ids for reading its logs (scripts/data/game-ids.ts).
  *
  *   node scripts/fetch-data.ts                      read the wiki and build every mode
  *   node scripts/fetch-data.ts --mode pve           build one mode
@@ -17,8 +18,9 @@ import { parseArgs } from 'node:util';
 import type { DataMeta, GameData, GameMode } from '../src/data/types.ts';
 import { buildMapData, type CachePlaces, type GuidePlaces } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
-import { FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
-import { getJson } from './data/http.ts';
+import { FIXTURE_GAME_TASKS, FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
+import { buildGameIds, missingText } from './data/game-ids.ts';
+import { getJson, postJson } from './data/http.ts';
 import { WIKI_AGENT, fetchWiki, type Get, type WikiBundle } from './data/wiki.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,9 +30,23 @@ const MODES: GameMode[] = ['pvp', 'pve', 'seasonal'];
 /** The places the guides' map pictures mark (made by matching them with the maps, see README). */
 const readGuidePlaces = (): GuidePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'guide-places.json'), 'utf8')).pictures;
 const readCachePlaces = (): CachePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'cache-places.json'), 'utf8')).maps;
+/** The game ids made once from tarkov.dev, which the app also uses for progress saved before the wiki. */
+const readIdTable = (): Record<string, string> => JSON.parse(readFileSync(join(ROOT, 'src', 'state', 'legacy-ids.json'), 'utf8')).tasks;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** Text for a GitHub Actions workflow command, where %, line breaks (and in a title : and ,) have codes. */
+const escape = (text: string, title = false) => {
+  const out = text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+  return title ? out.replace(/:/g, '%3A').replace(/,/g, '%2C') : out;
+};
+
+/** A warning: an annotation on the run in GitHub Actions (for real data), a line of the log otherwise. */
+export function warning(title: string, text: string, annotate = process.env.GITHUB_ACTIONS === 'true') {
+  if (annotate) console.log(`::warning title=${escape(title, true)}::${escape(text)}`);
+  else console.warn(`  ! ${title}: ${text}`);
+}
 
 export interface FetchOptions {
   get?: Get;
@@ -84,9 +100,11 @@ async function main() {
     }
     return true;
   };
+  const idsPath = join(OUT_DIR, 'game-ids.json');
   const wanted = modes.filter((mode) => missing(outPath(mode)));
   const mapsWanted = missing(mapsPath);
-  if (!wanted.length && !mapsWanted) return;
+  const idsWanted = missing(idsPath);
+  if (!wanted.length && !mapsWanted && !idsWanted) return;
 
   const today = todayIso();
   const sample = async () => {
@@ -106,8 +124,13 @@ async function main() {
     }
   }
 
+  const fixtures = read.source === 'fixtures';
+  // The game ids are for every mode's quests, so every mode is built for them.
+  const built = new Map<GameMode, GameData>();
+  for (const mode of idsWanted ? MODES : wanted) built.set(mode, snapshotOf(read.wiki, mode, today, read.source));
+
   for (const mode of wanted) {
-    const data = snapshotOf(read.wiki, mode, today, read.source);
+    const data = built.get(mode) as GameData;
     const json = JSON.stringify(data);
     writeFileSync(outPath(mode), json);
     const { counts } = data.meta;
@@ -117,7 +140,6 @@ async function main() {
     );
   }
   if (mapsWanted) {
-    const fixtures = read.source === 'fixtures';
     const maps = buildMapData(read.wiki, read.source, fixtures ? FIXTURE_GUIDE_PLACES : readGuidePlaces(), fixtures ? {} : readCachePlaces());
     const json = JSON.stringify(maps);
     writeFileSync(mapsPath, json);
@@ -129,6 +151,23 @@ async function main() {
     console.log(
       `${relative(ROOT, mapsPath)}: ${maps.plans.length} maps, ${markers} markers, ${pictures} pictures of ${Object.keys(maps.pictures).length} quests, pins for ${Object.keys(maps.pins).length} quests (${total} pins, ${marked} marked in guide pictures), ${size} MB`,
     );
+  }
+  if (idsWanted) {
+    const annotate = !fixtures && process.env.GITHUB_ACTIONS === 'true';
+    const { ids, missing: without } = await buildGameIds({
+      quests: [...built.values()].flatMap((data) => data.tasks),
+      table: readIdTable(),
+      wiki: read.wiki,
+      ...(fixtures
+        ? { tasks: FIXTURE_GAME_TASKS }
+        : { readers: { get: (url: string) => getJson(url), post: (url: string, body: unknown) => postJson(url, body, { retries: 1 }) } }),
+      fetchedAt: read.wiki.fetchedAt,
+      log: console.log,
+      warn: (title, text) => warning(title, text, annotate),
+    });
+    writeFileSync(idsPath, JSON.stringify(ids));
+    console.log(`${relative(ROOT, idsPath)}: ${Object.keys(ids.tasks).length} game ids (${ids.source})`);
+    if (without.length) warning('Quests without a game id', missingText(without), annotate);
   }
 }
 

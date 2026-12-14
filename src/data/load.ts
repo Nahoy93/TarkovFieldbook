@@ -1,4 +1,5 @@
 /** Loads the snapshots the build wrote to public/data: one per game mode, and the maps every mode shares. */
+import { gameIdTable } from './gameIds.ts';
 import type { GameData, GameMode, MapData } from './types.ts';
 
 const games = new Map<GameMode, Promise<GameData>>();
@@ -31,4 +32,21 @@ export function loadMapData(): Promise<MapData> {
     maps = pending;
   }
   return maps;
+}
+
+let gameIds: Promise<Record<string, string> | undefined> | null = null;
+
+/**
+ * The game's quest ids → the wiki's (public/data/game-ids.json), for reading the logs; nothing when
+ * the file is missing or is not one. Loaded once; a failed load is retried on the next call.
+ */
+export function loadGameIds(): Promise<Record<string, string> | undefined> {
+  if (!gameIds) {
+    const pending = json<unknown>('game-ids.json').then(gameIdTable);
+    gameIds = pending.catch(() => {
+      gameIds = null;
+      return undefined;
+    });
+  }
+  return gameIds;
 }

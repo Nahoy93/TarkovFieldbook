@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
+import { FIXTURE_GAME_TASKS, fixtureGameIds, fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
 import App from './App.tsx';
 import { applyLiveEvent } from './app/live.ts';
 import { loadBundle } from './app/model.ts';
@@ -11,6 +11,7 @@ import { useUI } from './app/ui.tsx';
 import type { GameData, GameMode, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useQuestFilters } from './app/filters.ts';
+import legacyIds from './state/legacy-ids.json';
 import { MODES } from './state/profile.ts';
 import { useStore } from './state/store.ts';
 
@@ -35,12 +36,17 @@ beforeAll(async () => {
   // The snapshots the sample wiki pages give, built once per mode.
   const built = new Map<GameMode, Promise<GameData>>();
   let maps: Promise<MapData> | undefined;
+  let gameIds: Promise<unknown> | undefined;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       if (url.includes('/maps.json')) {
         maps ??= fixtureMapData(TODAY);
         return new Response(JSON.stringify(await maps));
+      }
+      if (url.includes('/game-ids.json')) {
+        gameIds ??= fixtureGameIds(TODAY, legacyIds.tasks);
+        return new Response(JSON.stringify(await gameIds));
       }
       const mode = MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp';
       if (!built.has(mode)) built.set(mode, fixtureSnapshot(mode, TODAY));
@@ -804,6 +810,25 @@ describe('progress from the game', () => {
     expect(pvp.started).toEqual({ 'textile-part-1': true });
     expect(pvp.tasks['textile-part-1']).toBeUndefined();
     expect(toasts().textContent).toContain('PvP: 1 klara, 0 misslyckade och 1 påbörjade i loggen · nivå 12 · Ragman LL2');
+  });
+
+  it('knows the quests that the data step found game ids for', async () => {
+    await open('#/');
+    act(() => useUI.setState({ sheet: 'import' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Hämta från spelet' });
+    const input = sheet.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [
+          file('application_000.log', [line('19:00:00.000', 'application|Session mode: Regular'), line('19:00:01.000', 'application|SelectProfile ProfileId:66aa11bb22cc33dd44ee55ff AccountId:1234567')].join('\n')),
+          // Checking by an id that only the data step's table has (made up for the sample pages), and an id that nothing has.
+          file('notifications_000.log', [chat('19:10:00.000', 12, FIXTURE_GAME_TASKS[0].id), chat('19:20:00.000', 12, 'ffffffffffffffffffffffff')].join('\n')),
+        ],
+      },
+    });
+    expect(await within(sheet).findByText('1 quest i loggen känns inte igen än. Nya quests känns igen när datan har uppdaterats.')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Uppdatera min profil' }));
+    expect(useStore.getState().profiles.pvp.tasks.checking).toBe('done');
   });
 
   it('raises the level and marks quests while it follows the game', async () => {
