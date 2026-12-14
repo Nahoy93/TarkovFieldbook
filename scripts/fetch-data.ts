@@ -19,11 +19,12 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import type { DataMeta, GameData, GameMode } from '../src/data/types.ts';
+import type { ChangedQuest, DataMeta, GameData, GameMode } from '../src/data/types.ts';
 import { buildMapData, type CachePlaces, type GuidePlaces } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
 import { FIXTURE_GAME_TASKS, FIXTURE_GUIDE_MADE, FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
 import { CHANGES_FORMAT, DROP_LIMIT, countTable, dropText, findDrops, mapCounts, questChanges, readChanges, rollChanges, snapshotCounts, type Counts, type Drop } from './data/compare.ts';
+import { guideCheck, guideWarnings, patchWarnings } from './data/checks.ts';
 import { buildGameIds, missingText } from './data/game-ids.ts';
 import { getJson, postJson } from './data/http.ts';
 import { readPublished, type Published } from './data/published.ts';
@@ -159,6 +160,7 @@ async function main() {
     drops.push(...found);
     tables.push(countTable(file, before, after, found));
   };
+  const changed: ChangedQuest[] = [];
   for (const mode of wanted) {
     const data = built.get(mode) as GameData;
     data.meta.changesFormat = CHANGES_FORMAT;
@@ -167,6 +169,7 @@ async function main() {
     if (before) {
       const day = questChanges(before, data, before.meta.changesFormat === CHANGES_FORMAT);
       data.meta.changes = rollChanges(readChanges(before.meta.changes), day, today);
+      changed.push(...day.changed);
       console.log(`  ${mode}: ${day.added.length} new, ${day.changed.length} changed and ${day.removed.length} removed quests since the published data`);
     }
     compare(`${mode}.json`, before && snapshotCounts(before), snapshotCounts(data));
@@ -189,6 +192,14 @@ async function main() {
       })
     : undefined;
   if (gameIds?.missing.length) warn('Quests without a game id', missingText(gameIds.missing));
+
+  // What a patch brought that needs work by hand, and the data written by hand next to the new data.
+  // These only warn: they never stop a deploy.
+  for (const [title, text] of patchWarnings(read.wiki, built, maps, published?.snapshots)) warn(title, text);
+  if (maps) {
+    const check = guideCheck(maps, [...built.values()], guide.pictures, fixtures ? undefined : published?.maps, changed);
+    for (const [title, text] of guideWarnings(check)) warn(title, text);
+  }
 
   // 4. Stop before writing if much would be lost, unless that is allowed (a patch removed it).
   if (process.env.GITHUB_STEP_SUMMARY && published) {
