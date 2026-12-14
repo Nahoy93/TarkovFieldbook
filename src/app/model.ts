@@ -4,8 +4,8 @@
  * the pages put it into the chosen language.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { GameData, GameEvent, GameMap, GameMode, HideoutStation, ItemRef, MapData, MapPlan, Task, Trader } from '../data/types.ts';
-import { loadGameData, loadMapData } from '../data/load.ts';
+import type { GameData, GameEvent, GameMap, GameMode, HideoutStation, ItemData, ItemRef, MapData, MapPlan, Task, Trader } from '../data/types.ts';
+import { loadGameData, loadItemData, loadMapData } from '../data/load.ts';
 import { eventsByTask, localDay, runningEvents } from '../domain/events.ts';
 import { builtLevel, missingSkills, stationState, type StationState } from '../domain/hideout.ts';
 import { combineNeeds, hideoutNeeds, isCurrency, questNeeds, type ItemNeed } from '../domain/items.ts';
@@ -36,9 +36,12 @@ export interface Bundle {
   /** Why maps.json could not be read: the maps then have no pictures, the rest works. */
   mapsError?: string;
   plans: Map<string, MapPlan>;
+  /** Where items are found, crafts and trades (items.json): empty when it could not be read. */
+  itemInfo: ItemData;
 }
 
 const NO_MAPS: MapData = { fetchedAt: '', source: 'wiki', plans: [], pictures: {}, pins: {} } as unknown as MapData;
+const NO_ITEMS: ItemData = { fetchedAt: '', source: 'wiki', items: {}, found: {}, crafts: [], barters: [] };
 
 const bundles = new Map<GameMode, Promise<Bundle>>();
 
@@ -51,7 +54,12 @@ export function loadBundle(mode: GameMode): Promise<Bundle> {
         (maps) => ({ maps, error: undefined }),
         (e: unknown) => ({ maps: NO_MAPS, error: e instanceof Error ? e.message : String(e) }),
       ),
-    ]).then(([data, { maps, error }]) => ({ mode, data, maps, mapsError: error, plans: new Map(maps.plans.map((p) => [p.mapId, p])) }));
+      // Older builds have no items.json: the app then shows no places, crafts or trades.
+      loadItemData().then(
+        (items) => (Array.isArray(items?.crafts) && Array.isArray(items.barters) && items.found && items.items ? items : NO_ITEMS),
+        () => NO_ITEMS,
+      ),
+    ]).then(([data, { maps, error }, itemInfo]) => ({ mode, data, maps, mapsError: error, plans: new Map(maps.plans.map((p) => [p.mapId, p])), itemInfo }));
     pending.catch(() => bundles.delete(mode));
     bundles.set(mode, pending);
   }
@@ -143,10 +151,14 @@ export interface Model {
 export const isActive = (s: TaskState | undefined) => s?.status === 'available' || s?.status === 'maybe';
 
 
+/** An item by id: its reference in the snapshot or in items.json, or one named by the id. */
+export const itemById = (m: Model, id: string): ItemRef => m.items.get(id) ?? { id, name: id };
+
 /** The key an item need is counted under: found-in-raid items apart from the rest. */
 export const needKey = (itemId: string, foundInRaid: boolean | undefined) => (foundInRaid ? `${itemId}:fir` : itemId);
 
-function allItems(data: GameData): Map<string, ItemRef> {
+/** Every item the data names: the snapshot's, then those only the crafts, trades and places name. */
+function allItems({ data, itemInfo }: Bundle): Map<string, ItemRef> {
   const items = new Map<string, ItemRef>();
   const add = (item: ItemRef | undefined) => {
     if (item && !items.has(item.id)) items.set(item.id, item);
@@ -165,10 +177,11 @@ function allItems(data: GameData): Map<string, ItemRef> {
   }
   for (const s of data.hideout) for (const l of s.levels) for (const r of l.items) add(r.item);
   for (const m of data.maps) m.keys.forEach((k) => add(k));
+  for (const item of Object.values(itemInfo.items)) add(item);
   return items;
 }
 
-const itemCache = new WeakMap<GameData, Map<string, ItemRef>>();
+const itemCache = new WeakMap<Bundle, Map<string, ItemRef>>();
 
 export function useModel(b: Bundle | undefined, profile: Profile): Model | undefined {
   // The day matters for the events: it is read when the progress or the data changes.
@@ -251,8 +264,8 @@ export function buildModel(b: Bundle, profile: Profile, today: string): Model {
   const needsNext = combineNeeds(questNeeds(tasks, states, 'available'), hideoutNeeds(data.hideout, levels, 'next'));
   const needsAll = combineNeeds(questNeeds(tasks, states, 'remaining'), hideoutNeeds(data.hideout, levels, 'all'));
 
-  let items = itemCache.get(data);
-  if (!items) itemCache.set(data, (items = allItems(data)));
+  let items = itemCache.get(b);
+  if (!items) itemCache.set(b, (items = allItems(b)));
 
   const share = (pick: (t: Task) => boolean) => {
     const list = tasks.filter(pick);

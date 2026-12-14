@@ -418,6 +418,61 @@ export interface MapData {
   checked?: { guidePlaces?: string; caches?: Record<string, string> };
 }
 
+/** One item of a craft or trade: by id, the item's name and icon are in ItemData.items. */
+export interface TradeItem {
+  id: string;
+  count: number;
+  /** A tool the craft gives back. */
+  tool?: true;
+}
+
+/** What unlocks a craft or a trade besides the station's or trader's level, per the wiki. */
+export interface TradeUnlock {
+  /** Any one of these quests, done ('complete') or accepted ('active'). */
+  taskIds?: string[];
+  status?: 'complete' | 'active';
+  /** A story chapter the player must have reached (the wiki's name). */
+  chapter?: string;
+  /** Anything else, in the wiki's words (English). */
+  note?: string;
+}
+
+export interface Craft {
+  stationId: string;
+  /** Missing for the Bitcoin farm, which the wiki lists without a level. */
+  level?: number;
+  /** Seconds; missing when the wiki gives no time. */
+  time?: number;
+  needs: TradeItem[];
+  gives: TradeItem;
+  unlock?: TradeUnlock;
+  /** The station needs power for the whole craft. */
+  power?: true;
+}
+
+export interface Barter {
+  traderId: string;
+  level: number;
+  needs: TradeItem[];
+  gives: TradeItem;
+  unlock?: TradeUnlock;
+}
+
+/**
+ * Where items are found, and how they are crafted and traded (public/data/items.json), shared by
+ * the modes: from the item pages' "Location" sections and the Crafts and Barter trades pages.
+ */
+export interface ItemData {
+  fetchedAt: string;
+  source: 'wiki' | 'fixtures';
+  /** Every item the crafts, trades and places name. */
+  items: Record<string, ItemRef>;
+  /** Item id → where its page says it is found: containers and places (the wiki's names, English). */
+  found: Record<string, string[]>;
+  crafts: Craft[];
+  barters: Barter[];
+}
+
 export interface GameData {
   meta: DataMeta;
   tasks: Task[];

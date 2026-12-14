@@ -2,7 +2,7 @@
  * The new data next to the published data (published.ts): counts that must not drop much, and what
  * changed in the quests, kept for 14 days in each snapshot (meta.changes) for the app to show.
  */
-import type { ChangedQuest, DataChanges, GameData, MapData, QuestChange, Task } from '../../src/data/types.ts';
+import type { ChangedQuest, DataChanges, GameData, ItemData, MapData, QuestChange, Task } from '../../src/data/types.ts';
 
 /** A count may fall by this much (10 %) from one deploy to the next before the deploy stops. */
 export const DROP_LIMIT = 0.1;
@@ -37,6 +37,11 @@ export function mapCounts(maps: MapData): Counts {
   };
   for (const plan of maps.plans) out[`markers on ${plan.mapId}`] = plan.markers.length;
   return out;
+}
+
+/** What items.json must keep: the crafts, the trades and the items whose places are known. */
+export function itemCounts(items: ItemData): Counts {
+  return { crafts: items.crafts.length, 'barter trades': items.barters.length, 'items with places': Object.keys(items.found).length };
 }
 
 export interface Drop {

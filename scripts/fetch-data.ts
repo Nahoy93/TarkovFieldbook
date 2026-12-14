@@ -1,8 +1,9 @@
 /**
  * Builds the game data snapshots the app reads: public/data/pvp.json, pve.json and seasonal.json,
- * all from the Escape from Tarkov Wiki, and public/data/maps.json with the interactive maps and the
- * quests' pictures and places, which every mode shares. The wiki is read once (scripts/data/wiki.ts)
- * and every file is built from what it says (scripts/data/build.ts, scripts/data/build-maps.ts).
+ * all from the Escape from Tarkov Wiki; public/data/maps.json with the interactive maps and the
+ * quests' pictures and places; and public/data/items.json with where items are found and how they
+ * are crafted and traded. Every mode shares the last two. The wiki is read once (scripts/data/wiki.ts)
+ * and every file is built from what it says (scripts/data/build.ts, build-maps.ts, build-items.ts).
  * public/data/game-ids.json gives the game's quest ids for reading its logs (scripts/data/game-ids.ts).
  *
  *   node scripts/fetch-data.ts                      read the wiki and build every mode
@@ -20,10 +21,11 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { ChangedQuest, DataMeta, GameData, GameMode } from '../src/data/types.ts';
+import { buildItemData } from './data/build-items.ts';
 import { addPositions, buildMapData, type CachePlaces, type GuidePlaces, type MapPositions } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
 import { FIXTURE_GAME_TASKS, FIXTURE_GUIDE_MADE, FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
-import { CHANGES_FORMAT, DROP_LIMIT, countTable, dropText, findDrops, mapCounts, questChanges, readChanges, rollChanges, snapshotCounts, type Counts, type Drop } from './data/compare.ts';
+import { CHANGES_FORMAT, DROP_LIMIT, countTable, dropText, findDrops, itemCounts, mapCounts, questChanges, readChanges, rollChanges, snapshotCounts, type Counts, type Drop } from './data/compare.ts';
 import { guideCheck, guideWarnings, patchWarnings } from './data/checks.ts';
 import { buildGameIds, missingText } from './data/game-ids.ts';
 import { getJson, postJson } from './data/http.ts';
@@ -109,6 +111,7 @@ async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   const outPath = (mode: GameMode) => join(OUT_DIR, `${mode}.json`);
   const mapsPath = join(OUT_DIR, 'maps.json');
+  const itemsPath = join(OUT_DIR, 'items.json');
   const idsPath = join(OUT_DIR, 'game-ids.json');
   const missing = (path: string) => {
     if (values['if-missing'] && existsSync(path)) {
@@ -119,8 +122,9 @@ async function main() {
   };
   const wanted = modes.filter((mode) => missing(outPath(mode)));
   const mapsWanted = missing(mapsPath);
+  const itemsWanted = missing(itemsPath);
   const idsWanted = missing(idsPath);
-  if (!wanted.length && !mapsWanted && !idsWanted) return;
+  if (!wanted.length && !mapsWanted && !itemsWanted && !idsWanted) return;
 
   const today = todayIso();
   const sample = async () => {
@@ -149,6 +153,7 @@ async function main() {
   const guide = fixtures ? { pictures: FIXTURE_GUIDE_PLACES, made: FIXTURE_GUIDE_MADE } : readGuidePlaces();
   const maps = mapsWanted ? buildMapData(read.wiki, read.source, guide.pictures, fixtures ? {} : readCachePlaces(), guide.made) : undefined;
   const movedPictures = maps ? addPositions(maps.plans, readPositions()) : [];
+  const items = itemsWanted ? buildItemData(read.wiki, read.source) : undefined;
 
   // 2. The data online now (the deploy passes its address): what changed, and whether much would be lost.
   let published: Published | undefined;
@@ -178,6 +183,7 @@ async function main() {
     compare(`${mode}.json`, before && snapshotCounts(before), snapshotCounts(data));
   }
   if (maps) compare('maps.json', !fixtures && published?.maps ? mapCounts(published.maps) : undefined, mapCounts(maps));
+  if (items) compare('items.json', !fixtures && published?.items ? itemCounts(published.items) : undefined, itemCounts(items));
 
   // 3. The game's quest ids, for reading its logs.
   const gameIds = idsWanted
@@ -199,6 +205,10 @@ async function main() {
   // What a patch brought that needs work by hand, and the data written by hand next to the new data.
   // These only warn: they never stop a deploy.
   for (const [title, text] of patchWarnings(read.wiki, built, maps, published?.snapshots)) warn(title, text);
+  if (items && !fixtures) {
+    if (!items.crafts.length) warn('No crafts', 'The wiki\'s Crafts page gave no crafts: its tables may have changed (scripts/data/wiki-trades.ts).');
+    if (!items.barters.length) warn('No barter trades', 'The wiki\'s Barter trades page gave no trades: its tables may have changed (scripts/data/wiki-trades.ts).');
+  }
   if (movedPictures.length)
     warn(
       'Map pictures changed',
@@ -245,6 +255,14 @@ async function main() {
     const size = (Buffer.byteLength(json) / 1e6).toFixed(1);
     console.log(
       `${relative(ROOT, mapsPath)}: ${maps.plans.length} maps, ${markers} markers, ${pictures} pictures of ${Object.keys(maps.pictures).length} quests, pins for ${Object.keys(maps.pins).length} quests (${total} pins, ${marked} marked in guide pictures), ${size} MB`,
+    );
+  }
+  if (items) {
+    const json = JSON.stringify(items);
+    writeFileSync(itemsPath, json);
+    const size = (Buffer.byteLength(json) / 1e6).toFixed(1);
+    console.log(
+      `${relative(ROOT, itemsPath)}: ${items.crafts.length} crafts, ${items.barters.length} barter trades, places for ${Object.keys(items.found).length} items, ${size} MB`,
     );
   }
   if (gameIds) {

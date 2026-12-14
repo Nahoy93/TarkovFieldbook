@@ -2,7 +2,7 @@
 import { act, cleanup, configure, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App from './App.tsx';
-import type { Faction, GameData, GameMode, MapData } from './data/types.ts';
+import type { Faction, GameData, GameMode, ItemData, MapData } from './data/types.ts';
 import { hideoutNeeds, questNeeds } from './domain/items.ts';
 import { computeTaskStates } from './domain/quests.ts';
 import { setupI18n } from './i18n/index.ts';
@@ -23,6 +23,7 @@ const snapshots: Partial<Record<GameMode, GameData>> = Object.fromEntries(
 );
 const present = MODES.filter((mode) => snapshots[mode]);
 const maps = files['../public/data/maps.json'] as unknown as MapData | undefined;
+const items = files['../public/data/items.json'] as unknown as ItemData | undefined;
 
 const availableAtStart = (data: GameData, faction: Faction) =>
   [...computeTaskStates(data.tasks, { faction, level: 1, tasks: {} }).values()].filter((s) => s.status === 'available').length;
@@ -41,13 +42,11 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
     setupI18n('en');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) =>
-        url.includes('/maps.json')
-          ? maps
-            ? new Response(JSON.stringify(maps))
-            : new Response('', { status: 404 })
-          : new Response(JSON.stringify(snapshots[MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp'])),
-      ),
+      vi.fn(async (url: string) => {
+        const shared = url.includes('/maps.json') ? maps : url.includes('/items.json') ? items : undefined;
+        if (shared || /\/(?:maps|items)\.json/.test(url)) return shared ? new Response(JSON.stringify(shared)) : new Response('', { status: 404 });
+        return new Response(JSON.stringify(snapshots[MODES.find((m) => url.includes(`/${m}.json`)) ?? 'pvp']));
+      }),
     );
   });
 
@@ -148,6 +147,32 @@ describe.skipIf(present.length === 0)('data snapshots', () => {
     expect(Object.values(data.pins).flat().filter((p) => !mapIds.has(p.mapId))).toEqual([]);
     expect(pinned.filter((id) => !taskIds.has(id)).length).toBeLessThanOrEqual(pinned.length * 0.05);
     expect(pictured.filter((id) => !taskIds.has(id)).length).toBeLessThanOrEqual(pictured.length * 0.05);
+  });
+
+  it.skipIf(!items)('items.json: crafts and trades name known stations, traders, quests and items', () => {
+    const data = items as ItemData;
+    const stationIds = new Set(present.flatMap((mode) => snapshots[mode]!.hideout.map((s) => s.id)));
+    const traderIds = new Set(present.flatMap((mode) => snapshots[mode]!.traders.map((t) => t.id)));
+    const taskIds = new Set(present.flatMap((mode) => snapshots[mode]!.tasks.map((t) => t.id)));
+    const trades = [...data.crafts, ...data.barters];
+    const quests = trades.flatMap((x) => x.unlock?.taskIds ?? []);
+    console.log(
+      `items.json (${data.source}): ${JSON.stringify({
+        crafts: data.crafts.length,
+        barters: data.barters.length,
+        itemsWithPlaces: Object.keys(data.found).length,
+        items: Object.keys(data.items).length,
+        unlockedByQuests: quests.length,
+      })}`,
+    );
+
+    // A craft at a station the hideout does not list, or a trade with an unknown trader, would never show.
+    expect(data.crafts.map((c) => c.stationId).filter((id) => !stationIds.has(id))).toEqual([]);
+    expect(data.barters.map((b) => b.traderId).filter((id) => !traderIds.has(id))).toEqual([]);
+    expect(trades.flatMap((x) => [x.gives, ...x.needs]).filter((i) => !data.items[i.id])).toEqual([]);
+    expect(Object.keys(data.found).filter((id) => !data.items[id])).toEqual([]);
+    // The wiki's crafts and trades pages may name a quest by an old name for a while.
+    expect(quests.filter((id) => !taskIds.has(id)).length).toBeLessThanOrEqual(Math.max(2, quests.length * 0.05));
   });
 
   it.each(present)('%s: every page renders', async (mode) => {

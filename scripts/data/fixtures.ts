@@ -1,5 +1,6 @@
-import type { GameData, GameMode, MapData } from '../../src/data/types.ts';
+import type { GameData, GameMode, ItemData, MapData } from '../../src/data/types.ts';
 import wikiPages from '../../fixtures/wiki/pages.ts';
+import { buildItemData } from './build-items.ts';
 import { buildMapData, type GuidePlaces } from './build-maps.ts';
 import { buildSnapshot } from './build.ts';
 import { buildGameIds, type GameIds, type GameTask } from './game-ids.ts';
@@ -32,6 +33,11 @@ export const FIXTURE_GUIDE_MADE = '2026-11-29';
 /** The map data of the sample pages (public/data/maps.json): not real game data either. */
 export async function fixtureMapData(today: string): Promise<MapData> {
   return buildMapData(await fixtureBundle(today), 'fixtures', FIXTURE_GUIDE_PLACES, {}, FIXTURE_GUIDE_MADE);
+}
+
+/** Where the sample items are found, and their crafts and trades (public/data/items.json): not real game data either. */
+export async function fixtureItemData(today: string): Promise<ItemData> {
+  return buildItemData(await fixtureBundle(today), 'fixtures');
 }
 
 /**

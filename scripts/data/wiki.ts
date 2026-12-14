@@ -20,6 +20,7 @@ import {
   type WikiTrader,
 } from './wiki-places.ts';
 import { bullets, sectionBody, tables, titleKey, wikiLinks } from './wikitext.ts';
+import { parseBarters, parseCrafts, type WikiBarter, type WikiCraft } from './wiki-trades.ts';
 
 export const WIKI_BASE = 'https://escapefromtarkov.fandom.com';
 export const WIKI_API = `${WIKI_BASE}/api.php`;
@@ -50,6 +51,9 @@ export interface WikiBundle {
   interactiveMaps: Map<string, WikiInteractiveMap>;
   /** The quest Lightkeeper's page says the way to him starts with ("The questline ... starts with [[X]]"). */
   lightkeeperStart?: string;
+  /** The Crafts and Barter trades pages' rows (none when a page is missing or its tables changed). */
+  crafts: WikiCraft[];
+  barters: WikiBarter[];
 }
 
 type Json = Record<string, unknown>;
@@ -210,7 +214,7 @@ export async function fetchWiki(options: WikiFetchOptions): Promise<WikiBundle> 
 
   const fixed = await fetchPages(
     get,
-    ['Events', 'Hideout', ...seasonTitles, ...locationTitles, ...traderTitles, ...locationTitles.map((t) => `Map:${t}`)],
+    ['Events', 'Hideout', 'Crafts', 'Barter trades', ...seasonTitles, ...locationTitles, ...traderTitles, ...locationTitles.map((t) => `Map:${t}`)],
     aliases,
     pause,
   );
@@ -220,6 +224,8 @@ export async function fetchWiki(options: WikiFetchOptions): Promise<WikiBundle> 
   const seasons = seasonTitles.map(page).filter((p): p is WikiPage => !!p).map(parseSeason);
   const hideoutPage = page('Hideout');
   const hideout = hideoutPage ? parseHideout(hideoutPage) : undefined;
+  const crafts = parseCrafts(page('Crafts')?.text ?? '');
+  const barters = parseBarters(page('Barter trades')?.text ?? '');
   // Locations with raids today: not the hideout, nor one of the past or still to come.
   const locations = locationTitles
     .map(page)
@@ -286,6 +292,7 @@ export async function fetchWiki(options: WikiFetchOptions): Promise<WikiBundle> 
     add(map.image);
     for (const marker of map.markers) add(marker.image);
   }
+  for (const row of [...crafts, ...barters]) for (const i of [...row.needs, ...row.gives]) add(i.icon);
   let guidePictures = 0;
   for (const quest of quests.values()) {
     if (quest.removed || quest.arena) continue;
@@ -304,7 +311,7 @@ export async function fetchWiki(options: WikiFetchOptions): Promise<WikiBundle> 
       events.filter((e) => e.active).map((e) => e.name).join(', ') || 'none'
     }; ${locations.length} locations (${interactiveMaps.size} interactive maps, ${markers} markers); ${traders.length} traders; hideout: ${
       hideout ? `${hideout.stations.length} modules` : 'missing'
-    }; ${items.size} item pages; ${guidePictures} guide pictures; ${images.size} of ${files.size} pictures`,
+    }; ${crafts.length} crafts, ${barters.length} barter trades; ${items.size} item pages; ${guidePictures} guide pictures; ${images.size} of ${files.size} pictures`,
   );
   return {
     fetchedAt: new Date().toISOString(),
@@ -320,5 +327,7 @@ export async function fetchWiki(options: WikiFetchOptions): Promise<WikiBundle> 
     images,
     interactiveMaps,
     lightkeeperStart,
+    crafts,
+    barters,
   };
 }

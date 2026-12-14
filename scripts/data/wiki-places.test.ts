@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   fileName,
   filesIn,
+  foundIn,
   headedRows,
   parseDuration,
   parseHideout,
@@ -371,6 +372,24 @@ describe('parseItem', () => {
     expect(parseItem(page('Customs', '{{Infobox location\n|image =Customs.png\n}}'))).toBeNull();
     expect(parseItem(page('Prapor', '{{Infobox character\n|image =Prapor.png\n}}'))).toBeNull();
     expect(parseItem(page('Scavs', 'No infobox here.'))).toBeNull();
+  });
+
+  it('reads where an item is found: containers by their pages, other places in words', () => {
+    const text = [
+      '{{Infobox item\n|icon =Gas analyzer icon.png\n}}',
+      '==Location==',
+      '*[[Toolbox]]',
+      '* In [[PC block]]s',
+      '*on the [[Technical supply crate|technical supply crates]].',
+      '*[[Reshala]] and his guards',
+      '*[[Toolbox]]',
+      '==Key Location==',
+      '*[[Dorms]]',
+    ].join('\n');
+    expect(foundIn(text)).toEqual(['Toolbox', 'PC block', 'Technical supply crate', 'Reshala and his guards']);
+    expect(parseItem(page('Gas analyzer', text))?.found).toEqual(['Toolbox', 'PC block', 'Technical supply crate', 'Reshala and his guards']);
+    expect(foundIn('==Locations==\n*sport bags')).toEqual(['Sport bags']);
+    expect(parseItem(page('Salewa', '{{Infobox item\n|icon =S.png\n}}'))?.found).toBeUndefined();
   });
 });
 

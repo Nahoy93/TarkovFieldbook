@@ -1,9 +1,10 @@
-/** Loads the snapshots the build wrote to public/data: one per game mode, and the maps every mode shares. */
+/** Loads the snapshots the build wrote to public/data: one per game mode, and the maps and items every mode shares. */
 import { gameIdTable } from './gameIds.ts';
-import type { GameData, GameMode, MapData } from './types.ts';
+import type { GameData, GameMode, ItemData, MapData } from './types.ts';
 
 const games = new Map<GameMode, Promise<GameData>>();
 let maps: Promise<MapData> | null = null;
+let items: Promise<ItemData> | null = null;
 
 const json = async <T,>(file: string): Promise<T> => {
   const response = await fetch(`${import.meta.env.BASE_URL}data/${file}?v=${__BUILD_ID__}`);
@@ -32,6 +33,18 @@ export function loadMapData(): Promise<MapData> {
     maps = pending;
   }
   return maps;
+}
+
+/** Loads public/data/items.json once. A failed load is retried on the next call. */
+export function loadItemData(): Promise<ItemData> {
+  if (!items) {
+    const pending = json<ItemData>('items.json');
+    pending.catch(() => {
+      items = null;
+    });
+    items = pending;
+  }
+  return items;
 }
 
 let gameIds: Promise<Record<string, string> | undefined> | null = null;
