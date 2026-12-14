@@ -18,6 +18,7 @@ import { Av, Bar, ItemIcon, Ring, useUI } from '../app/ui.tsx';
 import { wikiThumb } from '../data/pictures.ts';
 import { daysLeft, localDay } from '../domain/events.ts';
 import { num } from '../format.ts';
+import { pinDone } from '../map/quests.ts';
 import { useStore } from '../state/store.ts';
 
 
@@ -370,7 +371,7 @@ function Hero({ info, best }: { info: MapInfo; best: boolean }) {
   const dots = plan
     ? info.quests.flatMap((q) =>
         q.pins
-          .filter((pin) => pin.objective === undefined || !p.objectives[q.task.objectives[pin.objective]?.id])
+          .filter((pin) => !pinDone(q.task, pin, p.objectives))
           .map((pin, i) => ({ key: `${q.task.id}-${i}`, x: pin.x / plan.width, y: pin.y / plan.height })),
       )
     : [];

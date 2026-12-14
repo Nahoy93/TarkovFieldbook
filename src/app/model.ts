@@ -23,8 +23,11 @@ import {
   type TaskStatus,
 } from '../domain/quests.ts';
 import { goalChain, goalPlan, mapWorth, type GoalPlan, type MapWorth } from '../domain/plan.ts';
-import { bringList, questsOnMap, type QuestOnMap } from '../map/quests.ts';
+import { bringList, objectiveOn, questsOnMap, type QuestOnMap } from '../map/quests.ts';
 import { emptyProfile, type Profile } from '../state/profile.ts';
+
+/** An objective applies to a map when it names it, or names none and the quest is on that map. */
+export { objectiveOn };
 
 export interface Bundle {
   mode: GameMode;
@@ -139,11 +142,6 @@ export interface Model {
 
 export const isActive = (s: TaskState | undefined) => s?.status === 'available' || s?.status === 'maybe';
 
-/** An objective applies to a map when it names it, or names none and the quest is on that map. */
-export const objectiveOn = (task: Task, index: number, mapId: string) => {
-  const o = task.objectives[index];
-  return o.mapIds.length ? o.mapIds.includes(mapId) : task.mapId === mapId;
-};
 
 /** The key an item need is counted under: found-in-raid items apart from the rest. */
 export const needKey = (itemId: string, foundInRaid: boolean | undefined) => (foundInRaid ? `${itemId}:fir` : itemId);

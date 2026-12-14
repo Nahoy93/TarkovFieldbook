@@ -17,8 +17,8 @@ import { wikiThumb } from '../data/pictures.ts';
 import type { GameMap } from '../data/types.ts';
 import { isCurrency } from '../domain/items.ts';
 import { useFormat } from '../format.ts';
-import { defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
-import { bringList } from '../map/quests.ts';
+import { boxType, defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
+import { bringList, pinChoices, pinDone } from '../map/quests.ts';
 import { useStore } from '../state/store.ts';
 import type { MapControls, Placed, Sel } from './LMap.tsx';
 
@@ -57,6 +57,8 @@ function MapView({ info }: { info: MapInfo }) {
   const wide = useMedia(WIDE);
   const [tab, setTab] = useState<Tab>(plan ? 'quests' : 'about');
   const [layers, setLayers] = useState<Set<LayerId>>(() => (ui.raid ? new Set(PRESETS[0].layers) : defaultLayers()));
+  // The container types to show; none chosen shows them all. Kept when another map opens.
+  const [boxes, setBoxes] = useState<Set<string>>(() => new Set());
   const [sel, setSel] = useState<Sel | null>(null);
   // With quests started here, the map shows those first; the rest are one tap away.
   const startedHere = useMemo(() => info.quests.filter((q) => m.started.has(q.task.id)), [info, m.started]);
@@ -88,7 +90,7 @@ function MapView({ info }: { info: MapInfo }) {
           name: q.task.name,
           pin,
           index,
-          done: pin.objective !== undefined && !!p.objectives[q.task.objectives[pin.objective]?.id],
+          done: pinDone(q.task, pin, p.objectives),
         })),
       ),
     [shown, p.objectives],
@@ -159,13 +161,27 @@ function MapView({ info }: { info: MapInfo }) {
         image: mk.image,
         taskId: undefined,
         objective: undefined,
+        which: undefined,
+        choices: [],
       };
     }
     const q = info.quests.find((x) => x.task.id === sel.taskId);
     const pin = q?.pins[sel.index];
     if (!q || !pin) return null;
     const o = pin.objective !== undefined ? q.task.objectives[pin.objective] : undefined;
-    return { kicker: q.task.name, title: pin.title, text: pin.text ?? o?.description, image: pin.image, taskId: q.task.id, objective: o, reason: pin.reason };
+    // A guide's place that may be for several objectives offers them all.
+    const choices = o ? [] : pinChoices(q.task, pin).map((i) => q.task.objectives[i]);
+    return {
+      kicker: q.task.name,
+      title: pin.title,
+      text: pin.text ?? o?.description,
+      image: pin.image,
+      taskId: q.task.id,
+      objective: o,
+      which: o ? { n: pin.objective! + 1, count: q.task.objectives.length } : undefined,
+      choices,
+      reason: pin.reason,
+    };
   })();
 
   return (
@@ -176,6 +192,7 @@ function MapView({ info }: { info: MapInfo }) {
             plan={plan}
             quality={quality}
             layers={layers}
+            boxes={boxes}
             pins={pins}
             sel={sel}
             focus={focus}
@@ -279,18 +296,36 @@ function MapView({ info }: { info: MapInfo }) {
                         {on && (
                           <>
                             <ul className="objs" lang="en">
-                              {here.map(({ o }) => (
-                                <li key={o.id} className={`obj${p.objectives[o.id] ? ' done' : ''}`}>
-                                  <Chk on={!!p.objectives[o.id]} onChange={() => toggleObjective(o.id)} label={t('detail.tick')} />
-                                  <span className="tx">
-                                    <Ico n={objectiveIcon(o.type)} className="sm" /> {o.description}
-                                  </span>
-                                </li>
-                              ))}
+                              {here.map(({ o, i }) => {
+                                // The places linked to this objective: a button shows them on the map.
+                                const at = q.pins.flatMap((pin, k) => (pin.objective === i ? [k] : []));
+                                return (
+                                  <li key={o.id} className={`obj${p.objectives[o.id] ? ' done' : ''}${at.length ? ' at' : ''}`}>
+                                    <Chk on={!!p.objectives[o.id]} onChange={() => toggleObjective(o.id)} label={t('detail.tick')} />
+                                    <span className="tx">
+                                      <Ico n={objectiveIcon(o.type)} className="sm" /> {o.description}
+                                    </span>
+                                    {at.length > 0 && (
+                                      <button
+                                        type="button"
+                                        className="btn ghost ic sm go"
+                                        aria-label={t('map.showPlaces', { count: at.length })}
+                                        title={t('map.showPlaces', { count: at.length })}
+                                        onClick={() => {
+                                          setSel({ type: 'pin', taskId: q.task.id, index: at[0] });
+                                          flyTo(at.map((k) => q.pins[k]));
+                                        }}
+                                      >
+                                        <Ico n="pin" className="sm" />
+                                      </button>
+                                    )}
+                                  </li>
+                                );
+                              })}
                             </ul>
-                            {q.pins.length > 0 && (
+                            {q.pins.some((pin) => pin.objective === undefined || !here.some(({ i }) => i === pin.objective)) && (
                               <div className="places">
-                                {q.pins.map((pin, i) => (
+                                {q.pins.map((pin, i) => (pin.objective !== undefined && here.some((h) => h.i === pin.objective) ? null : (
                                   <button
                                     type="button"
                                     key={i}
@@ -304,7 +339,7 @@ function MapView({ info }: { info: MapInfo }) {
                                     <Ico n="pin" />
                                     {pin.title.length > 34 ? `${pin.title.slice(0, 32)}…` : pin.title}
                                   </button>
-                                ))}
+                                )))}
                               </div>
                             )}
                             {!q.pins.length && <p className="mut small">{q.pictures.length ? t('map.noPinsPictures') : t('map.noPins')}</p>}
@@ -456,10 +491,19 @@ function MapView({ info }: { info: MapInfo }) {
                 ))}
               </div>
               {LAYERS.map((l) => {
-                const n = l.id === 'quests' ? pins.length : plan.markers.filter((mk) => l.kinds.includes(mk.kind)).length;
-                if (!n && l.id !== 'quests') return null;
+                const all = plan.markers.filter((mk) => l.kinds.includes(mk.kind));
+                const shownHere = l.id === 'containers' && boxes.size ? all.filter((mk) => boxes.has(boxType(mk))) : all;
+                const n = l.id === 'quests' ? pins.length : shownHere.length;
+                if (!all.length && l.id !== 'quests') return null;
                 const on = layers.has(l.id);
-                return (
+                // The containers' types, the most common first, to show only some of them.
+                const types =
+                  l.id === 'containers' && on
+                    ? [...all.reduce((count, mk) => count.set(boxType(mk), (count.get(boxType(mk)) ?? 0) + 1), new Map<string, number>())].sort(
+                        (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+                      )
+                    : [];
+                const row = (
                   <button
                     type="button"
                     key={l.id}
@@ -477,6 +521,32 @@ function MapView({ info }: { info: MapInfo }) {
                     <span className="grow">{t(`map.layer.${l.id}`)}</span>
                     <span className="n">{n}</span>
                   </button>
+                );
+                if (types.length < 2) return row;
+                return (
+                  <div key={l.id}>
+                    {row}
+                    <div className="boxes" role="group" aria-label={t('map.boxTypes')}>
+                      <button type="button" aria-pressed={!boxes.size} onClick={() => setBoxes(new Set())}>
+                        {t('map.allBoxes')}
+                      </button>
+                      {types.map(([type, count]) => (
+                        <button
+                          type="button"
+                          key={type}
+                          aria-pressed={boxes.has(type)}
+                          onClick={() => {
+                            const next = new Set(boxes);
+                            if (next.has(type)) next.delete(type);
+                            else next.add(type);
+                            setBoxes(next);
+                          }}
+                        >
+                          <span lang="en">{type}</span> <span className="n">{count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 );
               })}
               {plan.cachesUnmarked && (
@@ -502,10 +572,26 @@ function MapView({ info }: { info: MapInfo }) {
           <span className="lbl">{selection.kicker}</span>
           <h4 lang="en">{selection.title}</h4>
           {'reason' in selection && selection.reason && <span className="mut small">{t(`map.reason.${selection.reason}`)}</span>}
+          {selection.which && <span className="lbl which">{t('map.objectiveOf', selection.which)}</span>}
           {selection.text && (
             <p className="tx" lang="en">
               {selection.text}
             </p>
+          )}
+          {selection.choices.length > 0 && (
+            <>
+              <span className="lbl which">{t('map.oneOf')}</span>
+              <ul className="objs" lang="en">
+                {selection.choices.map((o) => (
+                  <li key={o.id} className={`obj${p.objectives[o.id] ? ' done' : ''}`}>
+                    <Chk on={!!p.objectives[o.id]} onChange={() => toggleObjective(o.id)} label={t('detail.tick')} />
+                    <span className="tx">
+                      <Ico n={objectiveIcon(o.type)} className="sm" /> {o.description}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           {selection.image && (
             <button type="button" className="selimg" onClick={() => ui.set({ lightbox: { src: wikiThumb(selection.image!, 1600), caption: selection.title } })}>

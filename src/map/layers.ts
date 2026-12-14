@@ -54,6 +54,27 @@ export const layerOf = (kind: MarkerKind): Layer => BY_KIND.get(kind) ?? LAYERS[
 
 export const defaultLayers = (): Set<LayerId> => new Set(LAYERS.filter((l) => l.on).map((l) => l.id));
 
+/** Container titles that name one type in several ways ("Weapon box (6x2)", "Weapon Box (4x4)"). */
+const BOX_TYPES: [RegExp, string][] = [
+  [/weapon locker/i, 'Weapon locker'],
+  [/weapon box/i, 'Weapon box'],
+  [/\bsafe\b/i, 'Safe'],
+  [/cash register/i, 'Cash register'],
+  [/grenade box/i, 'Grenade box'],
+  [/toolbox/i, 'Toolbox'],
+  [/^jacket\b/i, 'Jacket'],
+  [/\bbody\b|^dead scav/i, 'Body'],
+];
+
+/**
+ * The type of a marker in the containers layer, for its filter: the wiki's title without details in
+ * brackets, with one name for a type the wiki writes several ways. Stationary weapons are one type.
+ */
+export function boxType(marker: { kind: MarkerKind; title: string }): string {
+  if (marker.kind === 'gun') return 'Stationary weapon';
+  return BOX_TYPES.find(([re]) => re.test(marker.title))?.[1] ?? (marker.title.replace(/\s*\(.*$/, '').trim() || marker.title);
+}
+
 /** The glyph of a quest pin by why it is there: a door, a key, a boss … */
 export const PIN_GLYPH: Record<QuestPin['reason'], Glyph> = {
   door: 'lock',
