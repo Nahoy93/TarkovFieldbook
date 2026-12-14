@@ -1,7 +1,8 @@
 /**
  * The map: the whole screen is the map. A floating panel lists the open quests here with their
  * objectives to tick and their places, what to bring, the items to collect (tickable while the map
- * is open) and what the wiki says about the map. Layers come in presets; raid mode keeps the
+ * is open, with where they are found) and what the wiki says about the map. Layers come in presets,
+ * one of them the containers and caches that may hold what the player needs; raid mode keeps the
  * screen awake.
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,9 +18,10 @@ import { Av, Chk, Fir, ItemIcon, Seg, Step, Tabs, toast, useMedia, useUI, WIDE }
 import { tabPanel } from '../app/tabs.ts';
 import { wikiThumb } from '../data/pictures.ts';
 import type { GameMap } from '../data/types.ts';
-import { isCurrency } from '../domain/items.ts';
+import { isCurrency, type ItemNeed } from '../domain/items.ts';
 import { useFormat } from '../format.ts';
 import { boxType, defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
+import { lootAt, lootByPlace, markerPlaces, placeKey } from '../map/loot.ts';
 import { placeShot } from '../map/position.ts';
 import { bringList, pinChoices, pinDone } from '../map/quests.ts';
 import { useStore } from '../state/store.ts';
@@ -197,6 +199,35 @@ function MapView({ info }: { info: MapInfo }) {
 
   const items = m.needsNext.filter((n) => !isCurrency(n.item));
   const missingItems = items.filter((n) => (p.items[n.key] ?? 0) < n.count);
+  // The containers and caches here that may hold an item still missing, by the item pages (items.json).
+  const found = m.b.itemInfo.found;
+  const loot = lootByPlace(missingItems, found);
+  const lootTypes = plan ? [...new Set(plan.markers.filter((mk) => mk.kind === 'container').map(boxType))].filter((type) => loot.has(placeKey(type))) : [];
+  const lootCaches = !!plan?.markers.some((mk) => mk.kind === 'cache' && markerPlaces(mk).some((key) => loot.has(key)));
+  const showNeeded = () => {
+    setLayers(new Set<LayerId>(['quests', 'loot', ...(lootCaches ? (['caches'] as const) : []), ...(lootTypes.length ? (['containers'] as const) : [])]));
+    setBoxes(new Set(lootTypes));
+  };
+  const lootLeft = (n: ItemNeed) => n.count - (p.items[n.key] ?? 0);
+  /** The containers and caches on this map where one item may be found, and their types: shown alone, from the items tab. */
+  const placesHere = (n: ItemNeed) => {
+    const keys = new Set((found[n.item.id] ?? []).map(placeKey));
+    const markers = plan ? plan.markers.filter((mk) => markerPlaces(mk).some((key) => keys.has(key))) : [];
+    const types = [...new Set(markers.filter((mk) => mk.kind === 'container').map(boxType))];
+    const caches = markers.some((mk) => mk.kind === 'cache');
+    return { markers, types, caches };
+  };
+  const showPlaces = (n: ItemNeed) => {
+    const { markers, types, caches } = placesHere(n);
+    const next = new Set(layers);
+    if (types.length) next.add('containers');
+    else next.delete('containers');
+    if (caches) next.add('caches');
+    setLayers(next);
+    setBoxes(new Set(types));
+    flyTo(markers);
+    toast({ title: t('map.lootShown', { item: n.item.name }), sub: [...types, ...(caches ? [t('map.layer.caches')] : [])].join(' · '), icon: 'items' });
+  };
   // On a wide screen the tools stand over the map's right edge; on a phone the map needs the whole width.
   const room: [number, number, number] = wide ? [collapsed ? 0 : 400, 0, 64] : [0, collapsed ? 70 : Math.round(innerHeight * 0.46), 0];
 
@@ -215,6 +246,7 @@ function MapView({ info }: { info: MapInfo }) {
         objective: undefined,
         which: undefined,
         choices: [],
+        loot: lootAt(mk, loot),
       };
     }
     const q = info.quests.find((x) => x.task.id === sel.taskId);
@@ -236,6 +268,7 @@ function MapView({ info }: { info: MapInfo }) {
       which: o ? { n: pin.objective! + 1, count: quest.task.objectives.length } : undefined,
       choices,
       reason: pin.reason,
+      loot: [] as ItemNeed[],
     };
   })();
 
@@ -508,6 +541,22 @@ function MapView({ info }: { info: MapInfo }) {
                           <div className="nm">
                             {n.item.shortName ?? n.item.name} {n.foundInRaid && <Fir />}
                           </div>
+                          {found[n.item.id]?.length > 0 &&
+                            (() => {
+                              const places = found[n.item.id];
+                              const text = `${places.slice(0, 3).join(' · ')}${places.length > 3 ? ' …' : ''}`;
+                              const here = placesHere(n);
+                              return here.types.length || here.caches ? (
+                                <button type="button" className="src places" onClick={() => showPlaces(n)} aria-label={t('map.lootShow', { item: n.item.name })} title={places.join(' · ')}>
+                                  <Ico n="target" className="sm" />
+                                  <span lang="en">{text}</span>
+                                </button>
+                              ) : (
+                                <div className="src" lang="en" title={places.join(' · ')}>
+                                  {text}
+                                </div>
+                              );
+                            })()}
                         </div>
                         <span className="cnt">
                           <Step sm value={Math.min(have, n.count)} max={n.count} onChange={(v) => setCollected(n.key, v)} label={n.item.name} />
@@ -605,6 +654,11 @@ function MapView({ info }: { info: MapInfo }) {
                     {t(`map.preset.${pr.id}`)}
                   </button>
                 ))}
+                {(lootTypes.length > 0 || lootCaches) && (
+                  <button type="button" onClick={showNeeded} title={t('map.preset.needTitle')}>
+                    {t('map.preset.need')}
+                  </button>
+                )}
               </div>
               {LAYERS.map((l) => {
                 const all = plan.markers.filter((mk) => l.kinds.includes(mk.kind));
@@ -646,21 +700,45 @@ function MapView({ info }: { info: MapInfo }) {
                       <button type="button" aria-pressed={!boxes.size} onClick={() => setBoxes(new Set())}>
                         {t('map.allBoxes')}
                       </button>
-                      {types.map(([type, count]) => (
+                      {lootTypes.length > 0 && (
                         <button
                           type="button"
-                          key={type}
-                          aria-pressed={boxes.has(type)}
-                          onClick={() => {
-                            const next = new Set(boxes);
-                            if (next.has(type)) next.delete(type);
-                            else next.add(type);
-                            setBoxes(next);
-                          }}
+                          aria-pressed={boxes.size === lootTypes.length && lootTypes.every((type) => boxes.has(type))}
+                          onClick={() => setBoxes(new Set(lootTypes))}
+                          title={t('map.preset.needTitle')}
                         >
-                          <span lang="en">{type}</span> <span className="n">{count}</span>
+                          <Ico n="items" className="sm" />
+                          {t('map.lootBoxes')}
                         </button>
-                      ))}
+                      )}
+                      {types.map(([type, count]) => {
+                        const needed = loot.get(placeKey(type))?.length ?? 0;
+                        return (
+                          <button
+                            type="button"
+                            key={type}
+                            aria-pressed={boxes.has(type)}
+                            onClick={() => {
+                              const next = new Set(boxes);
+                              if (next.has(type)) next.delete(type);
+                              else next.add(type);
+                              setBoxes(next);
+                            }}
+                            title={needed ? t('map.lootHere', { count: needed }) : undefined}
+                          >
+                            <span lang="en">{type}</span> <span className="n">{count}</span>
+                            {needed > 0 && (
+                              <>
+                                <span className="need" aria-hidden="true">
+                                  <Ico n="items" className="sm" />
+                                  {needed}
+                                </span>
+                                <span className="sr">, {t('map.lootHere', { count: needed })}</span>
+                              </>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -693,6 +771,24 @@ function MapView({ info }: { info: MapInfo }) {
             <p className="tx" lang="en">
               {selection.text}
             </p>
+          )}
+          {selection.loot.length > 0 && (
+            <div className="mloot">
+              <span className="lbl which">{t('map.lootTitle')}</span>
+              <ul>
+                {selection.loot.slice(0, 8).map((n) => (
+                  <li key={n.item.id}>
+                    <ItemIcon item={n.item} size={22} />
+                    <a className="lnk grow" href={href('items', n.item.id)}>
+                      {n.item.name}
+                    </a>
+                    {n.foundInRaid && <Fir />}
+                    <span className="left">×{lootLeft(n)}</span>
+                  </li>
+                ))}
+              </ul>
+              {selection.loot.length > 8 && <span className="mut small">{t('map.lootMore', { count: selection.loot.length - 8 })}</span>}
+            </div>
           )}
           {selection.choices.length > 0 && (
             <>

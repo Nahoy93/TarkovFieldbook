@@ -129,6 +129,7 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
   const compactRef = useRef(compact);
   const pinsRef = useRef(pins);
   const fitRef = useRef<((animate?: boolean) => void) | null>(null);
+  const limitRef = useRef<(() => void) | null>(null);
   useImperativeHandle(
     controlsRef,
     () => ({ zoomIn: () => mapRef.current?.zoomIn(0.75), zoomOut: () => mapRef.current?.zoomOut(0.75), fit: () => fitRef.current?.(true) }),
@@ -155,20 +156,26 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
       maxBoundsViscosity: 0.8,
     });
     const b = L.latLngBounds([-plan.height, 0], [0, plan.width]);
-    const fit = (animate = false) => {
+    // The room the panel takes is part of the view: the map may be pulled up above the panel, and out
+    // from under the tools, but not pulled back under them. The panel opens and closes, so this is
+    // set again then.
+    const limit = () => {
       const [left, bottom, right] = roomRef.current;
-      map.invalidateSize();
-      map.setMinZoom(-8);
-      const topLeft = L.point(left + 12, 12);
-      const bottomRight = L.point(right + 12, bottom + 12);
-      // The room the panel takes is part of the view: the map may not be pulled back under the panel.
-      const scale = map.getZoomScale(map.getBoundsZoom(b, false, topLeft.add(bottomRight)), 0);
+      const size = map.getSize();
+      // The scale at which the whole map fits beside the panel and the tools.
+      const scale = Math.min((size.x - left - right - 24) / plan.width, (size.y - bottom - 24) / plan.height);
       // A map without a size yet (hidden, or in tests) has no scale.
       const unit = Number.isFinite(scale) && scale > 0 ? 1 / scale : 0;
       map.setMaxBounds(
         L.latLngBounds([b.getSouth() - bottom * unit, b.getWest() - left * unit], [b.getNorth(), b.getEast() + right * unit]).pad(0.35),
       );
-      map.fitBounds(b, { paddingTopLeft: topLeft, paddingBottomRight: bottomRight, animate });
+    };
+    const fit = (animate = false) => {
+      const [left, bottom, right] = roomRef.current;
+      map.invalidateSize();
+      map.setMinZoom(-8);
+      limit();
+      map.fitBounds(b, { paddingTopLeft: L.point(left + 12, 12), paddingBottomRight: L.point(right + 12, bottom + 12), animate });
       map.setMinZoom(map.getZoom() - 1);
     };
     // The first view. On a phone the whole map is a thin strip, so it starts zoomed in until the
@@ -200,6 +207,7 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
     map.on('click', () => select.current(null));
     mapRef.current = map;
     fitRef.current = fit;
+    limitRef.current = limit;
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => map.invalidateSize()) : null;
     ro?.observe(box.current!);
     return () => {
@@ -209,6 +217,7 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
       mapRef.current = null;
       overlay.current = null;
       fitRef.current = null;
+      limitRef.current = null;
     };
     // The room only matters for the first view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -311,13 +320,23 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.key]);
 
+  // The panel opened or closed: the map may now be pulled up above it as far as it reaches.
+  const [roomLeft, roomBottom, roomRight] = room;
+  useEffect(() => limitRef.current?.(), [roomLeft, roomBottom, roomRight]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !fly || !fly.points.length) return;
     const pts = fly.points.map((p) => at(p.x, p.y));
-    const target = L.latLngBounds(pts);
+    const wide = L.latLngBounds(pts).pad(0.25);
+    // Places spread over the whole map show the whole map, as it first opened: a view wider than the
+    // map is pulled back by the max bounds, under a phone's panel.
+    const target = L.latLngBounds(
+      [Math.max(wide.getSouth(), bounds.getSouth()), Math.max(wide.getWest(), bounds.getWest())],
+      [Math.min(wide.getNorth(), bounds.getNorth()), Math.min(wide.getEast(), bounds.getEast())],
+    );
     const full = map.getBoundsZoom(bounds);
-    map.flyToBounds(target.pad(0.25), {
+    map.flyToBounds(target, {
       paddingTopLeft: [room[0] + 30, 30],
       paddingBottomRight: [room[2] + 30, room[1] + 30],
       maxZoom: Math.min(map.getMaxZoom(), full + (pts.length > 1 ? 2.2 : 1.6)),

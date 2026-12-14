@@ -1684,6 +1684,21 @@ input[type='range'] {
   }
 }
 
+/* Above an open panel on a phone the map's buttons stand in two columns, the view's beside the
+   tools', so that they end above the panel's own buttons */
+@media (max-width: 900px) {
+  .mside:not(.closed) ~ .mtools .grp {
+    display: grid;
+    grid-auto-flow: row dense;
+  }
+  .mside:not(.closed) ~ .mtools .grp > * {
+    grid-column: 1;
+  }
+  .mside:not(.closed) ~ .mtools .grp > :nth-last-child(-n + 4) {
+    grid-column: 2;
+  }
+}
+
 /* Every page in the bottom menu on a phone, the story too */
 @media (max-width: 900px) {
   .bnav {
@@ -2151,6 +2166,57 @@ details.newdata[open] > summary {
 .selcard .obj.done .tx {
   color: var(--tx3);
   text-decoration: line-through;
+}
+
+/* What a container or cache on the map may hold of what the player needs */
+.selcard .mloot ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.selcard .mloot li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.selcard .mloot .grow {
+  flex: 1;
+  min-width: 0;
+  color: var(--tx);
+}
+.selcard .mloot .left {
+  font-weight: 700;
+}
+.mitems .need button.places {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tx2);
+  text-align: left;
+  cursor: pointer;
+}
+.mitems .need button.places span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mitems .need button.places:hover {
+  color: var(--ac);
+}
+.boxes .need {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* The containers layer's types: none pressed shows them all. */

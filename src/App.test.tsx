@@ -674,6 +674,49 @@ describe('maps', () => {
     }
   });
 
+  it('points out the containers that may hold what the player still needs', async () => {
+    const b = await loadBundle('pvp');
+    const plan = b.plans.get('customs')!;
+    // The Medstation's first level needs a Salewa, which its wiki page says is found in medcases.
+    const extra = [
+      { kind: 'container' as const, x: 100, y: 100, title: 'Medcase' },
+      { kind: 'container' as const, x: 200, y: 200, title: 'Medcase' },
+    ];
+    plan.markers.push(...extra);
+    try {
+      await open('#/map/customs');
+      const panel = await screen.findByRole('region', { name: 'Quests på Customs' });
+      fireEvent.click(screen.getByRole('button', { name: 'Lager' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Behövs' }));
+      // The containers layer shows only the types that may hold something needed.
+      expect(screen.getByRole('checkbox', { name: /^Behållare/ }).getAttribute('aria-checked')).toBe('true');
+      const types = screen.getByRole('group', { name: 'Behållartyper' });
+      expect(within(types).getByRole('button', { name: 'Det du behöver' }).getAttribute('aria-pressed')).toBe('true');
+      expect(within(types).getByRole('button', { name: /^Medcase 2/ }).textContent).toContain('1 föremål du behöver kan finnas här');
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Sports Bag"]')).toBeNull());
+      expect(document.querySelectorAll('.leaflet-marker-icon[title="Medcase"]').length).toBe(2);
+
+      // A medcase says what it may hold.
+      fireEvent.click(document.querySelector('.leaflet-marker-icon[title="Medcase"]') as HTMLElement);
+      const card = screen.getByRole('region', { name: 'Medcase' });
+      expect(within(card).getByText('Kan innehålla det du behöver')).toBeTruthy();
+      expect(within(card).getByRole('link', { name: 'Salewa first aid kit' }).closest('li')?.textContent).toContain('×4');
+
+      // The items tab says where each item is found, and shows those places on the map.
+      fireEvent.click(within(types).getByRole('button', { name: 'Alla' }));
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Sports Bag"]')).toBeTruthy());
+      fireEvent.click(within(panel).getByRole('tab', { name: /^Föremål/ }));
+      const places = within(panel).getByRole('button', { name: 'Visa var Salewa first aid kit kan finnas på kartan' });
+      expect(places.textContent).toBe('Medcase · Reshala and his guards');
+      fireEvent.click(places);
+      expect(within(toasts()).getByText('Visar var Salewa first aid kit kan finnas')).toBeTruthy();
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Sports Bag"]')).toBeNull());
+      expect(document.querySelectorAll('.leaflet-marker-icon[title="Medcase"]').length).toBe(2);
+    } finally {
+      plan.markers.splice(plan.markers.length - extra.length, extra.length);
+    }
+  });
+
   it('shows where the player is from their screenshots in the game', async () => {
     const b = await loadBundle('pvp');
     const plan = b.plans.get('customs')!;
