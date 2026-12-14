@@ -2,6 +2,21 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** the chat button always shows, and the chat says what it takes (see `.10x/decisions/sde/friends-chat.md`, "Later changes")
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- On the site, with no shares and no friends: the chat button is in the top bar; the chat says "Ingen att chatta med än." and how, and "Dela med en vän" opens Dela och synka.
+- A friend whose app is older (their share has no chat room): the chat names them as needing the latest version. Once their app has it, the line goes and their messages show.
+- On a phone: the note's "Dela med en vän" sits on its own line, under the text.
+
+**What to review**
+- `ChatButton` in `src/App.tsx`; `chatting` and `behind` in `src/overlays/ChatSheet.tsx`; the texts `chat.nobody`, `chat.howTo` and `chat.notYet`; `.chatfoot > .chatnote` in `src/styles/more.css`.
+
+## Handoff history
+
+### SDE → QA / review (a live chat between friends, with Morse code)
+
 **Feature:** a live chat between friends, with Morse code (see `.10x/decisions/sde/friends-chat.md`)
 
 **What to test**
@@ -18,8 +33,6 @@
 - `ensureRoom`, `replaceRoom`, the room in `adopt`, `devicePayload` and the shares' view in `src/sync/engine.ts`; `newerRoom` in `src/sync/merge.ts`.
 - `src/sync/chat.ts` (connections, reconnects, confirmations by tag, what plays as Morse code) and `src/app/morse.ts` (the audio clock).
 - The chat panel `src/overlays/ChatSheet.tsx`, the button and the Morse bar in `src/App.tsx`, `raiding` set by `src/pages/MapPage.tsx`, the content security policy in `vite.config.ts`.
-
-## Handoff history
 
 ### SDE → QA / review (ending raid mode takes the position off the map, for friends too)
 
