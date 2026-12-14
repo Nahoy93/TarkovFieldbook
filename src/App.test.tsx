@@ -15,6 +15,9 @@ import { useQuestFilters } from './app/filters.ts';
 import legacyIds from './state/legacy-ids.json';
 import { MODES } from './state/profile.ts';
 import { useStore } from './state/store.ts';
+import { setSyncServer } from './sync/api.ts';
+import { emptySync, useSync } from './sync/state.ts';
+import { fakeServer } from './sync/testing.ts';
 
 const TODAY = '2026-11-28';
 
@@ -25,6 +28,8 @@ beforeAll(async () => {
     import('./overlays/Onboarding.tsx'),
     import('./overlays/Palette.tsx'),
     import('./overlays/SettingsSheet.tsx'),
+    import('./overlays/LinkDialog.tsx'),
+    import('./sync/engine.ts'),
     import('./pages/LMap.tsx'),
     import('./pages/Story.tsx'),
   ]);
@@ -1041,5 +1046,85 @@ describe('progress from the game', () => {
       await loadBundle('pvp');
     });
     expect(useStore.getState().profiles.pvp).toMatchObject({ tasks: { 'textile-part-1': 'done' }, started: {} });
+  });
+});
+
+describe('sharing with friends', () => {
+  it('adds friends from their links, shares back, and shows the quests you have in common', async () => {
+    const SYNC = 'https://sync.test';
+    const server = fakeServer(SYNC);
+    const data = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).startsWith(SYNC) ? server.fetch(url, init) : data(url, init))));
+    setSyncServer(SYNC);
+    try {
+      // Erik has done Checking, so Delivery from the Past is his next quest on Customs; Anna is on Checking, like you.
+      const erik = await server.share('Erik', { level: 6, tasks: { debut: 'done', checking: 'done' } });
+      const anna = await server.share('Anna', { level: 2, tasks: { debut: 'done' } });
+      act(() => {
+        useStore.getState().setLevel(2);
+        useStore.getState().markTasks({ debut: 'done' });
+      });
+      await open(`#/friend/${erik.id}.${erik.key}`);
+      // The address loses the link at once: it holds the key.
+      expect(window.location.hash).toBe('#/');
+      const dialog = await screen.findByRole('dialog', { name: 'Lägg till en vän' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lägg till' }));
+      await within(dialog).findByText('Erik är tillagd och syns nu på kartan och översikten.');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Skapa en länk till Erik' }));
+      expect(within(dialog).getByText('Skicka den här länken till Erik:')).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Visa QR-kod' }));
+      expect(within(dialog).getByRole('img', { name: 'QR-kod med länken till Erik' })).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Klar' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      // What Erik sees is written to his link a moment later, encrypted.
+      const share = useSync.getState().shares[0];
+      expect(share.label).toBe('Erik');
+      await waitFor(() => expect(server.records.has(share.id)).toBe(true), { timeout: 4000 });
+      expect(server.records.get(share.id)?.data).not.toContain('debut');
+
+      // Anna's link, pasted in the settings.
+      act(() => useUI.setState({ sheet: 'sync' }));
+      const panel = await screen.findByRole('tabpanel');
+      expect(within(panel).getByRole('button', { name: 'Slå på synk' })).toBeTruthy();
+      fireEvent.change(within(panel).getByRole('textbox', { name: 'Klistra in en länk' }), { target: { value: 'not a link' } });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Lägg till' }));
+      expect(within(panel).getByRole('alert').textContent).toBe('Det där är ingen hel länk från TarkovFieldbook.');
+      fireEvent.change(within(panel).getByRole('textbox', { name: 'Klistra in en länk' }), {
+        target: { value: `https://nahoy93.github.io/TarkovFieldbook/#/friend/${anna.id}.${anna.key}` },
+      });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Lägg till' }));
+      const second = await screen.findByRole('dialog', { name: 'Lägg till en vän' });
+      fireEvent.click(within(second).getByRole('button', { name: 'Lägg till' }));
+      fireEvent.click(await within(second).findByRole('button', { name: 'Inte nu' }));
+      const friends = within(panel).getByRole('list', { name: 'Vänner' });
+      expect(within(friends).getByText(/^Nivå 6 · 2 quests klara/)).toBeTruthy();
+      expect(within(friends).getByText(/^Nivå 2 · 1 quest klar/)).toBeTruthy();
+      expect(within(panel).getByRole('list', { name: 'Dela med vänner' }).textContent).toContain('Erik');
+      act(() => useUI.setState({ sheet: false }));
+
+      // The overview: the maps where you have quests in common.
+      const card = (await screen.findByRole('heading', { name: 'Med vänner' })).closest('section') as HTMLElement;
+      expect(within(card).getByRole('link', { name: /^Customs.*1 gemensam quest/ })).toBeTruthy();
+
+      // The map: Checking is Anna's too; Erik's Delivery from the Past is a friends' quest here.
+      act(() => {
+        window.location.hash = '#/map/customs';
+      });
+      const map = await screen.findByRole('region', { name: 'Quests på Customs' });
+      const checking = within(map).getByRole('button', { name: /^Checking/ });
+      expect(checking.textContent).toContain('Också Anna');
+      expect(within(map).getByRole('heading', { name: 'Vänners quests här' })).toBeTruthy();
+      expect(within(map).getByRole('button', { name: /^Delivery from the Past/ }).textContent).toContain('Erik');
+      fireEvent.click(within(within(map).getByRole('group', { name: 'Vilka quests' })).getByRole('button', { name: /^Med vänner/ }));
+      expect(within(map).getAllByRole('button', { name: /^Checking/ })).toHaveLength(1);
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon[title="Checking: Tanker Truck"] .fd')).toBeTruthy());
+    } finally {
+      setSyncServer('');
+      vi.stubGlobal('fetch', data);
+      act(() => {
+        useSync.setState(emptySync(), true);
+        useUI.setState({ link: null });
+      });
+    }
   });
 });

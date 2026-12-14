@@ -3,11 +3,12 @@
  * on the map picture and what to bring; then progress, what is close to opening, the traders, the
  * hideout and the events that run now.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { BACKUP_DAYS, backupDue, downloadBackup, savedState, snoozeBackup } from '../app/backup.ts';
 import ChangeList from '../app/ChangeList.tsx';
+import { FriendDots } from '../app/FriendDots.tsx';
 import { TimerText } from '../app/Countdown.tsx';
 import { markChangesSeen, unseenChanges } from '../app/changes.ts';
 import { ALL_EVENTS, showQuests, useHideoutFilter, useQuestFilters } from '../app/filters.ts';
@@ -22,6 +23,7 @@ import { num } from '../format.ts';
 import { pinDone } from '../map/quests.ts';
 import { parseTimerKey } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
+import { friendColor, sharedByMap, useFriendQuests } from '../sync/friends.ts';
 
 
 export default function Overview() {
@@ -127,6 +129,8 @@ export default function Overview() {
               </div>
             </section>
           )}
+
+          <Friends />
         </div>
 
         <div className="col">
@@ -255,6 +259,54 @@ export default function Overview() {
 }
 
 /** Now and then, a reminder to save the progress as a file (the browser can lose it). */
+/** The friends who share their progress, and the maps where they have the player's quests too. */
+function Friends() {
+  const { t } = useTranslation();
+  const m = useM();
+  const setUI = useUI((s) => s.set);
+  const friends = useFriendQuests(m);
+  const rows = useMemo(() => sharedByMap(m.maps, friends).slice(0, 4), [m.maps, friends]);
+  if (!friends.length) return null;
+  return (
+    <section className="card">
+      <header>
+        <h3>{t('overview.friends')}</h3>
+        <span className="grow" />
+        <button type="button" className="lnk" onClick={() => setUI({ sheet: 'sync' })}>
+          {t('overview.friendsManage')}
+        </button>
+      </header>
+      <div className="bd">
+        <ul className="frwho">
+          {friends.map((f) => (
+            <li key={f.id}>
+              <span className="fdot" style={{ background: friendColor(f.color) }} aria-hidden="true" />
+              <b>{f.name}</b>
+              <span className="mut">{t('overview.friendLevel', { level: f.level })}</span>
+            </li>
+          ))}
+        </ul>
+        {rows.length ? (
+          <>
+            <p className="mut small">{t('overview.friendsMaps')}</p>
+            <div className="frmaps">
+              {rows.map(({ info, count, friends: who }) => (
+                <a key={info.map.id} className="frmap" href={href('map', info.map.id)}>
+                  <b>{info.map.name}</b>
+                  <span className="grow">{t('overview.friendsShared', { count })}</span>
+                  <FriendDots friends={who} />
+                </a>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="mut small">{t('overview.friendsNone')}</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function BackupNudge() {
   const { t } = useTranslation();
   const [due, setDue] = useState(() => backupDue(savedState()));

@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { emptyProfile, type Profile } from '../state/profile.ts';
+import { forFriends, mergePayload, mergeProfile, readDevicePayload, readFriendPayload, type DevicePayload } from './merge.ts';
+
+const KEY = 'k'.repeat(43);
+const id = (c: string) => c.repeat(22);
+
+describe('merging two copies of the progress', () => {
+  it('lets progress win, and this device where the two differ otherwise', () => {
+    const mine: Profile = {
+      ...emptyProfile(),
+      level: 20,
+      tasks: { debut: 'done', shootout: 'failed' },
+      started: { checking: true },
+      hideout: { generator: 1, workbench: 2 },
+      items: { bolts: 2 },
+      timers: { 'build:generator': { level: 2, doneAt: '2026-12-14T12:00:00.000Z' } },
+    };
+    const theirs: Profile = {
+      ...emptyProfile(),
+      faction: 'usec',
+      level: 22,
+      tasks: { shootout: 'done', checking: 'done' },
+      objectives: { 'delivery-1': true },
+      hideout: { generator: 2 },
+      items: { bolts: 5, hose: 1 },
+    };
+    expect(mergeProfile(mine, theirs)).toEqual({
+      ...emptyProfile(),
+      faction: 'usec',
+      level: 22,
+      // Different marks: this device's; a quest done on the other is no longer started.
+      tasks: { debut: 'done', shootout: 'failed', checking: 'done' },
+      started: {},
+      objectives: { 'delivery-1': true },
+      hideout: { generator: 2, workbench: 2 },
+      items: { bolts: 2, hose: 1 },
+      timers: { 'build:generator': { level: 2, doneAt: '2026-12-14T12:00:00.000Z' } },
+    });
+  });
+
+  it('keeps shares and friends from both, but not one removed after it was added', () => {
+    const T1 = '2026-12-14T10:00:00.000Z';
+    const T2 = '2026-12-14T11:00:00.000Z';
+    const T3 = '2026-12-14T12:00:00.000Z';
+    const payload = (shares: string[], friends: [string, string][], removed: [string, string][], name = ''): DevicePayload => ({
+      v: 1,
+      name,
+      updatedAt: T1,
+      profiles: { pvp: emptyProfile(), pve: emptyProfile(), seasonal: emptyProfile() },
+      shares: shares.map((s) => ({ id: id(s), token: id('t'), key: KEY, label: s, created: T1 })),
+      friends: friends.map(([f, added]) => ({ id: id(f), key: KEY, name: f, added, color: 0 })),
+      removed: Object.fromEntries(removed.map(([x, at]) => [id(x), at])),
+    });
+    // y was removed on the other device; z removed there too, but added again here after that.
+    const merged = mergePayload(
+      payload(['a', 'b'], [['x', T1], ['z', T3]], [['y', T1]], 'Johan'),
+      payload(['b', 'c'], [['x', T1], ['y', T1]], [['a', T2], ['y', T2], ['z', T2]]),
+    );
+    expect(merged.shares.map((s) => s.label)).toEqual(['b', 'c']);
+    expect(merged.friends.map((f) => f.name)).toEqual(['x', 'z']);
+    expect(merged.removed).toEqual({ [id('a')]: T2, [id('y')]: T2, [id('z')]: T2 });
+    expect(merged.name).toBe('Johan');
+  });
+
+  it('reads only valid payloads, and a friend sees only the quests, levels and hideout', () => {
+    expect(readDevicePayload({ v: 2, profiles: {} })).toBeNull();
+    expect(readDevicePayload('x')).toBeNull();
+    const device = readDevicePayload({
+      v: 1,
+      name: '  Johan  ',
+      profiles: { pvp: { level: 30, items: { bolts: 3 } } },
+      shares: [{ id: id('a'), token: id('t'), key: KEY, label: 'Erik' }, { id: 'bad' }],
+      friends: [{ id: id('f'), key: KEY, name: 'Anna', color: 3, hidden: true }],
+      removed: { [id('z')]: '2026-12-14T10:00:00.000Z', [id('w')]: 'yesterday', bad: '2026-12-14T10:00:00.000Z' },
+    });
+    expect(device?.name).toBe('Johan');
+    expect(device?.profiles.pvp.level).toBe(30);
+    expect(device?.profiles.pve).toEqual(emptyProfile());
+    expect(device?.shares.map((s) => s.label)).toEqual(['Erik']);
+    expect(device?.friends).toEqual([{ id: id('f'), key: KEY, name: 'Anna', added: '', color: 3, hidden: true }]);
+    expect(device?.removed).toEqual({ [id('z')]: '2026-12-14T10:00:00.000Z' });
+
+    const friend = readFriendPayload({ v: 1, name: 'Erik', profiles: { pvp: { level: 12, items: { bolts: 3 }, tasks: { debut: 'done' } } } });
+    expect(friend?.profiles.pvp).toEqual(forFriends({ ...emptyProfile(), level: 12, tasks: { debut: 'done' } }));
+    expect(Object.keys(friend!.profiles.pvp)).not.toContain('items');
+  });
+});

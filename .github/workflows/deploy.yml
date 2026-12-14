@@ -46,6 +46,9 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # The sync server's address (a repository variable, set after it is deployed: see sync/README.md).
+          # Without it the site offers no sharing or sync.
+          VITE_SYNC_URL: ${{ vars.SYNC_URL }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

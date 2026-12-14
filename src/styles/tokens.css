@@ -45,6 +45,13 @@
   --info: #80c3cf;
   --info-soft: color-mix(in oklab, #80c3cf 14%, transparent);
   --fir: #e8a35a;
+  /* Friends on the map and beside their names: six colours apart from the markers' own */
+  --fr0: #4da3ff;
+  --fr1: #f45fd5;
+  --fr2: #3fd6a0;
+  --fr3: #ffd75e;
+  --fr4: #b493ff;
+  --fr5: #ff9b85;
 
   /* Type */
   --f-ui: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;

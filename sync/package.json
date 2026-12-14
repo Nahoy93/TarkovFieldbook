@@ -1,0 +1,13 @@
+{
+  "name": "tarkovfieldbook-sync",
+  "private": true,
+  "type": "module",
+  "description": "The sync server: a Cloudflare Worker that keeps the encrypted progress for sync and friends.",
+  "scripts": {
+    "dev": "wrangler dev --var ORIGINS:http://localhost:5173,http://localhost:4173",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

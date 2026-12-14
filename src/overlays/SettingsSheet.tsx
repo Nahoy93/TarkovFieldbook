@@ -25,9 +25,12 @@ import { BACKUP_DAYS, downloadBackup, keepStorage, lastBackup, reminderOn, saved
 import { archiveProfile, readArchive, removeArchived, restoreArchived, type ArchivedProfile } from '../state/archive.ts';
 import { exportState, LANGS, MAX_LEVEL, MODES, parseImport } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
+import { syncServer } from '../sync/api.ts';
 import { THEMES } from '../theme/themes.ts';
+import SyncTab from './SyncTab.tsx';
 
-const TABS: SheetTab[] = ['profile', 'import', 'settings'];
+/** The tabs: sharing and sync where the site has a sync server. */
+const tabs = (): SheetTab[] => (syncServer() ? ['profile', 'import', 'sync', 'settings'] : ['profile', 'import', 'settings']);
 const LANG_NAMES = { sv: 'Svenska', en: 'English' } as const;
 
 export default function SettingsSheet() {
@@ -43,11 +46,12 @@ export default function SettingsSheet() {
         label={t('settings.tabsLabel')}
         value={tab}
         onChange={(id) => set({ sheet: id })}
-        options={TABS.map((id) => ({ id, label: t(`settings.tabs.${id}`) }))}
+        options={tabs().map((id) => ({ id, label: t(`settings.tabs.${id}`) }))}
       />
       <div {...tabPanel('settings', tab)} className="stack lg">
         {tab === 'profile' && <ProfileTab />}
         {tab === 'import' && <ImportTab />}
+        {tab === 'sync' && <SyncTab />}
         {tab === 'settings' && <SettingsTab />}
       </div>
     </Sheet>

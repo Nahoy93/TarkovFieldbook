@@ -20,12 +20,14 @@ import { useFormat } from '../format.ts';
 import { boxType, defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
 import { bringList, pinChoices, pinDone } from '../map/quests.ts';
 import { useStore } from '../state/store.ts';
+import { friendColor, friendsDone, friendsOnMap, nameList, useFriendQuests, type TheirQuest } from '../sync/friends.ts';
+import { FriendDots } from '../app/FriendDots.tsx';
 import type { MapControls, Placed, Sel } from './LMap.tsx';
 
 const LMap = lazy(() => import('./LMap.tsx'));
 
 const PRESETS: { id: 'raid' | 'loot' | 'all'; layers: LayerId[] }[] = [
-  { id: 'raid', layers: ['quests', 'pmc', 'shared', 'transit', 'boss'] },
+  { id: 'raid', layers: ['quests', 'friends', 'pmc', 'shared', 'transit', 'boss'] },
   { id: 'loot', layers: ['quests', 'loot', 'caches', 'keys', 'locked', 'containers'] },
   { id: 'all', layers: LAYERS.map((l) => l.id) },
 ];
@@ -44,7 +46,7 @@ export default function MapPage({ mapId }: { mapId?: string }) {
 }
 
 function MapView({ info }: { info: MapInfo }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const m = useM();
   const p = m.profile;
   const quality = useStore((s) => s.settings.quality);
@@ -62,10 +64,17 @@ function MapView({ info }: { info: MapInfo }) {
   const [sel, setSel] = useState<Sel | null>(null);
   // With quests started here, the map shows those first; the rest are one tap away.
   const startedHere = useMemo(() => info.quests.filter((q) => m.started.has(q.task.id)), [info, m.started]);
-  const [which, setWhich] = useState<'started' | 'all'>(() =>
+  const [which, setWhich] = useState<'started' | 'all' | 'friends'>(() =>
     startedHere.length && !(ui.focus && !startedHere.some((q) => q.task.id === ui.focus)) ? 'started' : 'all',
   );
-  const shown = which === 'started' && startedHere.length ? startedHere : info.quests;
+  // Friends who share their progress: the quests they have here too, and theirs that the player has not.
+  const friends = useFriendQuests(m);
+  const around = useMemo(() => friendsOnMap(friends, info.quests, mapId, m.task, m.b.maps), [friends, info.quests, mapId, m.task, m.b.maps]);
+  const withFriends = useMemo(() => info.quests.filter((q) => around.shared.has(q.task.id)), [info.quests, around]);
+  const shown =
+    which === 'started' && startedHere.length ? startedHere
+    : which === 'friends' && withFriends.length ? withFriends
+    : info.quests;
   const bring = useMemo(() => (shown === info.quests ? info.bring : bringList(shown, info.map.id)), [shown, info]);
   // A quest opened from its details is shown on arrival.
   const [focus, setFocus] = useState<string | null>(() => {
@@ -91,10 +100,28 @@ function MapView({ info }: { info: MapInfo }) {
           pin,
           index,
           done: pinDone(q.task, pin, p.objectives),
+          dots: around.shared.get(q.task.id)?.map((f) => friendColor(f.color)),
         })),
       ),
-    [shown, p.objectives],
+    [shown, p.objectives, around],
   );
+  const friendPins: Placed[] = useMemo(
+    () =>
+      around.theirs.flatMap((q) =>
+        q.pins.map((pin, index) => ({
+          taskId: q.task.id,
+          name: q.task.name,
+          pin,
+          index,
+          done: friendsDone(q, index),
+          who: q.friends.map((f) => f.name).join(', '),
+          color: friendColor(q.friends[0].color),
+          dots: q.friends.slice(1).map((f) => friendColor(f.color)),
+        })),
+      ),
+    [around],
+  );
+  const allPins = useMemo(() => [...pins, ...friendPins], [pins, friendPins]);
 
   const flyTo = (points: { x: number; y: number }[]) => {
     if (points.length) setFly({ key: Date.now(), points });
@@ -166,19 +193,22 @@ function MapView({ info }: { info: MapInfo }) {
       };
     }
     const q = info.quests.find((x) => x.task.id === sel.taskId);
-    const pin = q?.pins[sel.index];
-    if (!q || !pin) return null;
-    const o = pin.objective !== undefined ? q.task.objectives[pin.objective] : undefined;
-    // A guide's place that may be for several objectives offers them all.
-    const choices = o ? [] : pinChoices(q.task, pin).map((i) => q.task.objectives[i]);
+    const theirs: TheirQuest | undefined = q ? undefined : around.theirs.find((x) => x.task.id === sel.taskId);
+    const quest = q ?? theirs;
+    const pin = quest?.pins[sel.index];
+    if (!quest || !pin) return null;
+    const o = pin.objective !== undefined ? quest.task.objectives[pin.objective] : undefined;
+    // A guide's place that may be for several objectives offers them all (to tick: the player's own quests).
+    const choices = o || theirs ? [] : pinChoices(quest.task, pin).map((i) => quest.task.objectives[i]);
     return {
-      kicker: q.task.name,
+      kicker: theirs ? `${nameList(i18n.language, theirs.friends.map((f) => f.name))} · ${quest.task.name}` : quest.task.name,
       title: pin.title,
       text: pin.text ?? o?.description,
       image: pin.image,
-      taskId: q.task.id,
-      objective: o,
-      which: o ? { n: pin.objective! + 1, count: q.task.objectives.length } : undefined,
+      taskId: quest.task.id,
+      // A friends' quest is theirs to tick.
+      objective: theirs ? undefined : o,
+      which: o ? { n: pin.objective! + 1, count: quest.task.objectives.length } : undefined,
       choices,
       reason: pin.reason,
     };
@@ -193,7 +223,7 @@ function MapView({ info }: { info: MapInfo }) {
             quality={quality}
             layers={layers}
             boxes={boxes}
-            pins={pins}
+            pins={allPins}
             sel={sel}
             focus={focus}
             onSelect={setSel}
@@ -250,14 +280,15 @@ function MapView({ info }: { info: MapInfo }) {
             <div className="mscroll" {...tabPanel('mside', tab)}>
               {tab === 'quests' && (
                 <>
-                  {startedHere.length > 0 && (
+                  {(startedHere.length > 0 || withFriends.length > 0) && (
                     <Seg
                       label={t('map.which')}
                       value={which}
                       onChange={setWhich}
                       options={[
-                        { id: 'started', label: t('status.started'), n: startedHere.length },
-                        { id: 'all', label: t('map.allActive'), n: info.quests.length },
+                        ...(startedHere.length ? [{ id: 'started' as const, label: t('status.started'), n: startedHere.length }] : []),
+                        { id: 'all' as const, label: t('map.allActive'), n: info.quests.length },
+                        ...(withFriends.length ? [{ id: 'friends' as const, label: t('map.withFriends'), n: withFriends.length }] : []),
                       ]}
                     />
                   )}
@@ -272,6 +303,7 @@ function MapView({ info }: { info: MapInfo }) {
                     const maybe = m.states.get(q.task.id)?.status === 'maybe';
                     const here = q.task.objectives.map((o, i) => ({ o, i })).filter(({ i }) => objectiveOn(q.task, i, mapId));
                     const left = here.filter(({ o }) => !o.optional && !p.objectives[o.id]).length;
+                    const mates = around.shared.get(q.task.id);
                     return (
                       <div className={`mq${on ? ' on' : ''}`} key={q.task.id}>
                         <button
@@ -290,6 +322,12 @@ function MapView({ info }: { info: MapInfo }) {
                               {m.started.has(q.task.id) ? `${t('status.started')} · ` : maybe && `${t('status.maybe')} · `}
                               {left ? t('map.objectivesLeft', { count: left }) : t('map.allTicked')} · {t('map.places', { count: q.pins.length })}
                             </small>
+                            {mates && (
+                              <small className="mates">
+                                <FriendDots friends={mates} />
+                                {t('map.alsoFriends', { names: nameList(i18n.language, mates.map((f) => f.name)) })}
+                              </small>
+                            )}
                           </span>
                           <Ico n={on ? 'up' : 'down'} className="sm" />
                         </button>
@@ -371,6 +409,38 @@ function MapView({ info }: { info: MapInfo }) {
                       </div>
                     );
                   })}
+                  {around.theirs.length > 0 && (
+                    <div className="frq">
+                      <h4 className="lbl">{t('map.friendQuests')}</h4>
+                      <p className="mut small">{t('map.friendQuestsHelp')}</p>
+                      {around.theirs.map((q) => {
+                        const on = focus === q.task.id;
+                        return (
+                          <div className={`mq fr${on ? ' on' : ''}`} key={q.task.id}>
+                            <button
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => {
+                                const next = on ? null : q.task.id;
+                                setFocus(next);
+                                if (next) flyTo(q.pins);
+                              }}
+                            >
+                              <Av trader={m.trader.get(q.task.traderId)} />
+                              <span className="grow">
+                                <b>{q.task.name}</b>
+                                <small className="mates">
+                                  <FriendDots friends={q.friends} />
+                                  {nameList(i18n.language, q.friends.map((f) => f.name))} · {t('map.places', { count: q.pins.length })}
+                                </small>
+                              </span>
+                              <Ico n="pin" className="sm" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </>
               )}
               {tab === 'bring' && (
@@ -493,8 +563,8 @@ function MapView({ info }: { info: MapInfo }) {
               {LAYERS.map((l) => {
                 const all = plan.markers.filter((mk) => l.kinds.includes(mk.kind));
                 const shownHere = l.id === 'containers' && boxes.size ? all.filter((mk) => boxes.has(boxType(mk))) : all;
-                const n = l.id === 'quests' ? pins.length : shownHere.length;
-                if (!all.length && l.id !== 'quests') return null;
+                const n = l.id === 'quests' ? pins.length : l.id === 'friends' ? friendPins.length : shownHere.length;
+                if (l.id === 'friends' ? !friendPins.length : !all.length && l.id !== 'quests') return null;
                 const on = layers.has(l.id);
                 // The containers' types, the most common first, to show only some of them.
                 const types =
