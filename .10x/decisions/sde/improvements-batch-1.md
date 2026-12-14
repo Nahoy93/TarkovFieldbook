@@ -36,3 +36,7 @@ The owner's standing rule for the steps: ask before any research or before readi
 - F18: whether the browser agrees to keep the data is the browser's choice; Settings shows the answer.
 - The main chunk is 510 kB (159 kB gzip), up from 497 kB (155 kB), so Vite warns about chunks over 500 kB. P4 in the review ("Mindre startpaket": one language at a time, Story and the map page on demand) would fix it; the owner did not pick it.
 - Tests: 202 in 27 files, new ones for the archive, backups, data age, Back, the error boundary, undo patches, and six app tests for this step (overview figures and badge, keys typed before search loads, seasons, the backup reminder, the news button, tabs with arrow keys).
+
+## Later fixes
+
+- 14 Dec 2026, from the owner ("when you mark a quest on the quests page it overlaps"): U9 made the quest row a list item with a link and marked the chosen row with the class `sel`, which was also the list box's class (`.sel` in `src/styles/app.css`). The chosen row took the list box's height, 36 px (44 px on touch screens), so the rows below slid up under it. The list box's rules now apply only to `select.sel`. That also puts a chosen map marker back on its spot: since the redesign it took the list box's padding and was drawn 12 px to the right.

@@ -1858,7 +1858,7 @@ input[type='range'] {
     transform: translate(-50%, -50%);
   }
   /* A list box draws no hit area of its own: it grows a little instead, with the search beside it. */
-  .sel,
+  select.sel,
   .fld {
     min-height: 44px;
   }
