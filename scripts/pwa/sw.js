@@ -89,9 +89,14 @@ async function fresh(request, name, key) {
   }
 }
 
-/** The app's own files: from the save, else from the network (and saved). */
+/**
+ * The app's own files: from the save, else from the network (and saved). Matched by address alone:
+ * the browser asks for the code of a page opened later (the map, the goals, the Story) with an
+ * Origin header, the save was made without one, and a server that answers "Vary: Origin" would
+ * otherwise make those pages fail without a network.
+ */
 async function saved(request) {
-  const hit = await caches.match(request);
+  const hit = await caches.match(request, { ignoreVary: true });
   if (hit) return hit;
   const response = await fetch(request);
   if (response.ok) {
