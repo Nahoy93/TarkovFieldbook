@@ -1,4 +1,4 @@
-/** Talks to the sync server (sync/worker.ts): reads, writes and deletes one encrypted record. */
+/** Talks to the sync server (sync/worker.ts): reads, writes and deletes one encrypted record; makes and removes a chat room. */
 
 let base = String(import.meta.env.VITE_SYNC_URL ?? '')
   .trim()
@@ -30,9 +30,9 @@ export class OfflineError extends Error {}
 
 const url = (id: string) => `${base}/v1/profiles/${id}`;
 
-async function call(id: string, init?: RequestInit): Promise<Response> {
+async function call(id: string, init?: RequestInit, to = url(id)): Promise<Response> {
   try {
-    return await fetch(url(id), init);
+    return await fetch(to, init);
   } catch (error) {
     throw new OfflineError(error instanceof Error ? error.message : String(error));
   }
@@ -68,6 +68,24 @@ export async function writeRecord(
   if (!answer.ok) throw new ServerError(answer.status);
   const body = (await answer.json()) as { version: number; updatedAt: string };
   return { ok: true, version: body.version, updatedAt: body.updatedAt };
+}
+
+/** A chat room's WebSocket address, asking for the messages after number `since`. */
+export const roomSocket = (id: string, since: number) => `${base.replace(/^http/, 'ws')}/v1/rooms/${id}?since=${since}`;
+
+const roomCall = (id: string, method: 'PUT' | 'DELETE', token: string) =>
+  call(id, { method, headers: { authorization: `Bearer ${token}` } }, `${base}/v1/rooms/${id}`);
+
+/** Makes a new chat room the player's, before any friend gets its link: only the token posts in it. */
+export async function claimRoom(id: string, token: string): Promise<void> {
+  const answer = await roomCall(id, 'PUT', token);
+  if (!answer.ok) throw new ServerError(answer.status);
+}
+
+/** Removes a chat room and its messages (only its owner can). */
+export async function deleteRoom(id: string, token: string): Promise<void> {
+  const answer = await roomCall(id, 'DELETE', token);
+  if (!answer.ok && answer.status !== 404) throw new ServerError(answer.status);
 }
 
 export async function deleteRecord(id: string, token: string): Promise<void> {

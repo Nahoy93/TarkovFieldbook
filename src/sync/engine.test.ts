@@ -322,3 +322,133 @@ describe('sharing with friends', () => {
     expect(reads()).toBe(before + 1);
   });
 });
+
+describe('the chat room', () => {
+  const view = async (share: { id: string; key: string }) => readFriendPayload(await unseal(share.key, server.records.get(share.id)!.data));
+
+  it('is made the player’s at the server before a friend gets its link, and is the same on their devices', async () => {
+    const pc = fresh();
+    const phone = fresh();
+    use(pc);
+    act(() => turnOn());
+    const share = addShare('Erik');
+    await settle();
+    const room = useSync.getState().room!;
+    expect(server.rooms.get(room.id)).toMatchObject({ token: room.token });
+    // Made theirs before the share with its link was written: no friend can take it first.
+    const calls = server.fetch.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`);
+    expect(calls.indexOf(`PUT ${SERVER}/v1/rooms/${room.id}`)).toBeLessThan(calls.indexOf(`PUT ${SERVER}/v1/profiles/${share.id}`));
+    expect((await view(share))?.room).toEqual({ id: room.id, key: room.key });
+    expect(server.records.get(share.id)!.data).not.toContain(room.token);
+    expect(JSON.stringify(await view(share))).not.toContain(room.token);
+
+    // The phone joins and takes the same room; it makes none of its own.
+    const me = useSync.getState().me!;
+    use(phone);
+    await join(me, false);
+    await settle();
+    expect(useSync.getState().room).toEqual(room);
+    expect(server.rooms.size).toBe(1);
+  });
+
+  it('is made again when a share stops, and only the friends left get the new one', async () => {
+    const pc = fresh();
+    const phone = fresh();
+    use(pc);
+    act(() => turnOn());
+    const erik = addShare('Erik');
+    const anna = addShare('Anna');
+    await settle();
+    const old = useSync.getState().room!;
+    const me = useSync.getState().me!;
+    use(phone);
+    await join(me, false);
+
+    use(pc);
+    await act(() => removeShare(erik.id));
+    const room = useSync.getState().room!;
+    expect(room.id).not.toBe(old.id);
+    expect(server.rooms.get(room.id)).toMatchObject({ token: room.token });
+    // The old room is removed, after Anna's share has the new one; Erik's share is gone with the old.
+    expect(server.rooms.get(old.id)).toBe('gone');
+    expect((await view(anna))?.room).toEqual({ id: room.id, key: room.key });
+    expect(server.records.has(erik.id)).toBe(false);
+
+    // The phone had not heard, and changed something meanwhile: the old room does not come back.
+    use(phone);
+    mark('debut');
+    await settle();
+    expect(useSync.getState().room).toEqual(room);
+    use(pc);
+    await act(() => syncNow());
+    expect(useSync.getState().room).toEqual(room);
+    expect(server.rooms.size).toBe(2);
+
+    // The last share stops: no room, on either device, until the player shares again.
+    await act(() => removeShare(anna.id));
+    expect(useSync.getState().room).toBeNull();
+    expect(server.rooms.get(room.id)).toBe('gone');
+    use(phone);
+    await act(() => syncNow());
+    expect(useSync.getState().room).toBeNull();
+  });
+
+  it('is made after the next sync when the server could not be reached, and not without a share', async () => {
+    use(fresh());
+    const online = server.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('/v1/rooms/')) throw new TypeError('Failed to fetch');
+        return online(url, init);
+      }),
+    );
+    const share = addShare('Erik');
+    await settle();
+    expect(useSync.getState().room).toBeNull();
+    expect((await view(share))?.room).toBeUndefined();
+    vi.stubGlobal('fetch', online);
+    await act(() => syncNow());
+    await vi.waitFor(() => expect(useSync.getState().room).not.toBeNull());
+    await settle();
+    expect((await view(share))?.room?.id).toBe(useSync.getState().room!.id);
+
+    // A player who only follows friends has no room.
+    use(fresh());
+    await addFriend(await server.share('Anna', {}));
+    await settle();
+    expect(useSync.getState().room).toBeNull();
+  });
+
+  it('goes with everything when the player deletes it all, and stays for the other devices when one leaves', async () => {
+    use(fresh());
+    act(() => turnOn());
+    addShare('Erik');
+    await settle();
+    const kept = useSync.getState().room!;
+    act(() => leave());
+    expect(useSync.getState().room).toBeNull();
+    expect(server.rooms.get(kept.id)).toMatchObject({ token: kept.token });
+
+    use(fresh());
+    act(() => turnOn());
+    addShare('Anna');
+    await settle();
+    const room = useSync.getState().room!;
+    await act(() => deleteAll());
+    expect(server.rooms.get(room.id)).toBe('gone');
+    expect(useSync.getState()).toMatchObject({ room: null, removed: { [room.id]: expect.any(String) } });
+
+    // Started again after the record went missing: the shares and the room stay stopped.
+    use(fresh());
+    act(() => turnOn());
+    addShare('Erik');
+    await settle();
+    const before = useSync.getState().room!;
+    act(() => restart());
+    expect(useSync.getState().room).toBeNull();
+    await vi.waitFor(() => expect(server.rooms.get(before.id)).toBe('gone'));
+    await settle();
+    expect(useSync.getState().room).toBeNull();
+  });
+});

@@ -5,7 +5,7 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { friendLinks, readFriendPayload, readPosition, readRemoved, type FriendLink, type FriendPayload, type Removed, type SharedPosition, type Share } from './merge.ts';
+import { friendLinks, readFriendPayload, readOwnRoom, readPosition, readRemoved, type FriendLink, type FriendPayload, type OwnRoom, type Removed, type SharedPosition, type Share } from './merge.ts';
 
 /** This device's link to the player's own record, and the version it last had. */
 export interface Me {
@@ -45,6 +45,8 @@ export interface SyncState {
   position: SharedPosition | null;
   /** Whether friends see the position (on unless the player turns it off). */
   sharePosition: boolean;
+  /** The player's chat room (the same on all their devices), made when they first share with a friend. */
+  room: OwnRoom | null;
   status: SyncStatus;
 }
 
@@ -60,6 +62,7 @@ export const emptySync = (): SyncState => ({
   sent: {},
   position: null,
   sharePosition: true,
+  room: null,
   status: 'off',
 });
 
@@ -106,6 +109,7 @@ export function sanitizeSync(value: unknown): Omit<SyncState, 'status'> {
     sent: isObject(value.sent) ? Object.fromEntries(Object.entries(value.sent).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {},
     position: readPosition(value.position),
     sharePosition: value.sharePosition !== false,
+    room: readOwnRoom(value.room),
   };
 }
 

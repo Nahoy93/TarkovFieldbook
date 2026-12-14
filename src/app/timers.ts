@@ -89,10 +89,13 @@ export function untold(profiles: Record<GameMode, Profile>): Untold[] {
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** A notification from the system, through the service worker where there is one (Android needs that). */
-async function notify(title: string, tag: string) {
+/**
+ * A notification from the system, through the service worker where there is one (Android needs that),
+ * when the player allowed them (the hideout's countdowns ask; the chat uses them once allowed).
+ */
+export async function notify(title: string, tag: string, body?: string) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const options: NotificationOptions = { tag, icon: `${import.meta.env.BASE_URL}icons/icon-192.png`, lang: i18n.language };
+  const options: NotificationOptions = { tag, icon: `${import.meta.env.BASE_URL}icons/icon-192.png`, lang: i18n.language, ...(body && { body }) };
   try {
     const worker = await navigator.serviceWorker?.getRegistration();
     if (worker) {

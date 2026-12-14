@@ -23,6 +23,8 @@ import Overview from './pages/Overview.tsx';
 import Quests from './pages/Quests.tsx';
 import { useStore } from './state/store.ts';
 import { syncServer } from './sync/api.ts';
+import { unread, useChat, useChatPrefs, useMorse } from './sync/chatState.ts';
+import { useSync } from './sync/state.ts';
 
 // Loaded when first needed: the story, and the panels that open on request. The intro starts
 // loading at once for a first visit, alongside the game data.
@@ -34,6 +36,7 @@ const loadPalette = () => import('./overlays/Palette.tsx');
 const Palette = lazy(loadPalette);
 const SettingsSheet = lazy(() => import('./overlays/SettingsSheet.tsx'));
 const LinkDialog = lazy(() => import('./overlays/LinkDialog.tsx'));
+const ChatSheet = lazy(() => import('./overlays/ChatSheet.tsx'));
 const Story = lazy(() => import('./pages/Story.tsx'));
 const Goals = lazy(() => import('./pages/Goals.tsx'));
 
@@ -161,9 +164,12 @@ function Shell() {
     replace('overview');
   }, [route.settings]);
 
-  // Sharing and sync, where the site has a sync server: the engine loads and keeps the progress in step.
+  // Sharing and sync, where the site has a sync server: the engine loads and keeps the progress in step,
+  // and the chat listens to the player's and the friends' rooms.
   useEffect(() => {
-    if (syncServer()) void import('./sync/engine.ts').then((engine) => engine.startSync(), () => undefined);
+    if (!syncServer()) return;
+    void import('./sync/engine.ts').then((engine) => engine.startSync(), () => undefined);
+    void import('./sync/chat.ts').then((chat) => chat.startChat(), () => undefined);
   }, []);
 
   // A sync or friend link is asked about in a dialog; the address loses it at once, as it holds a key.
@@ -204,7 +210,7 @@ function Shell() {
       }
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       const s = useUI.getState();
-      if (s.palette || s.sheet || s.lightbox || s.link) return;
+      if (s.palette || s.sheet || s.chat || s.lightbox || s.link) return;
       if (e.key === '/') {
         e.preventDefault();
         s.set({ palette: true });
@@ -295,10 +301,11 @@ function Shell() {
         ))}
       </nav>
 
-      <ErrorBoundary compact resetKey={`${ui.palette}/${ui.sheet}/${!!ui.link}`} onClose={() => ui.set({ palette: false, sheet: false, link: null })}>
+      <ErrorBoundary compact resetKey={`${ui.palette}/${ui.sheet}/${ui.chat}/${!!ui.link}`} onClose={() => ui.set({ palette: false, sheet: false, chat: false, link: null })}>
         <Suspense fallback={null}>
           {ui.palette && <Palette />}
           {ui.sheet && <SettingsSheet />}
+          {ui.chat && !ui.sheet && <ChatSheet />}
           {!onboarded && <Onboarding />}
           {ui.link && <LinkDialog link={ui.link} />}
         </Suspense>
@@ -306,7 +313,62 @@ function Shell() {
       {ui.keys && <KeysHelp />}
       {onboarded && <Tour />}
       <Lightbox />
-      <Toasts />
+      <Toasts>
+        <MorseBar />
+      </Toasts>
+    </div>
+  );
+}
+
+/** The chat, where there is someone to chat with, with the friends' new messages counted on it. */
+function ChatButton() {
+  const { t } = useTranslation();
+  const on = useSync((s) => !!s.room || s.friends.some((f) => !!f.data?.room && !f.gone));
+  const open = useUI((s) => s.chat);
+  const messages = useChat((c) => c.messages);
+  const seen = useChatPrefs((p) => p.seen);
+  if (!on || !syncServer()) return null;
+  const count = unread(messages, seen);
+  return (
+    <button
+      type="button"
+      className="newsbtn chatbtn"
+      onClick={() => useUI.getState().set({ chat: !open, sheet: false })}
+      aria-expanded={open}
+      aria-label={count ? t('chat.buttonNew', { count }) : t('chat.title')}
+      title={t('chat.title')}
+    >
+      <Ico n="chat" />
+      {count > 0 && (
+        <span className="bdg" aria-hidden="true">
+          {count > 9 ? '9+' : count}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** The Morse code playing: who wrote what, and a button that stops it (in the chat, while it is open). */
+function MorseBar() {
+  const { t } = useTranslation();
+  const playing = useMorse((m) => m.playing);
+  const stop = useMorse((m) => m.stop);
+  const chat = useUI((s) => s.chat);
+  if (!playing || chat) return null;
+  return (
+    <div className="toast morse">
+      <span className="ti">
+        <Ico n="sound" className="sm" />
+      </span>
+      <div className="grow">
+        <b>{t('chat.morseFrom', { name: playing.from })}</b>
+        <small>{playing.text}</small>
+        <code aria-hidden="true">{playing.code}</code>
+      </div>
+      <button type="button" className="btn sm ghost" onClick={stop}>
+        <Ico n="stop" className="sm" />
+        {t('chat.stopMorse')}
+      </button>
     </div>
   );
 }
@@ -432,6 +494,7 @@ function TopBar({ page }: { page: Page }) {
           {unseen && <span className="dot" aria-hidden="true" />}
         </button>
       )}
+      <ChatButton />
       {/* Named by its visible text (hidden but read out on a phone). */}
       <button type="button" className="search" onClick={() => set({ palette: true })} aria-keyshortcuts="Control+K">
         <Ico n="search" />
