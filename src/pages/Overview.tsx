@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { BACKUP_DAYS, backupDue, downloadBackup, savedState, snoozeBackup } from '../app/backup.ts';
 import ChangeList from '../app/ChangeList.tsx';
+import { TimerText } from '../app/Countdown.tsx';
 import { markChangesSeen, unseenChanges } from '../app/changes.ts';
 import { ALL_EVENTS, showQuests, useHideoutFilter, useQuestFilters } from '../app/filters.ts';
 import { Ico, type IconName } from '../app/icons.tsx';
@@ -19,6 +20,7 @@ import { wikiThumb } from '../data/pictures.ts';
 import { daysLeft, localDay } from '../domain/events.ts';
 import { num } from '../format.ts';
 import { pinDone } from '../map/quests.ts';
+import { parseTimerKey } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 
 
@@ -33,6 +35,13 @@ export default function Overview() {
   const near = nearUnlocks(m).slice(0, 6);
   const ready = m.stations.filter((s) => s.status === 'ready');
   const almost = m.stations.filter((s) => s.status === 'items' && s.missingItems <= 4).slice(0, 4);
+  // What counts down in the hideout, soonest first.
+  const timers = Object.entries(p.timers)
+    .flatMap(([key, timer]) => {
+      const at = parseTimerKey(key);
+      return at ? [{ key, timer, ...at }] : [];
+    })
+    .sort((a, b) => a.timer.doneAt.localeCompare(b.timer.doneAt));
   const [hour] = useState(() => new Date().getHours());
   const hello = hour < 5 ? 'night' : hour < 10 ? 'morning' : hour < 18 ? 'day' : 'evening';
   const who = p.faction ? p.faction.toUpperCase() : 'PMC';
@@ -204,8 +213,22 @@ export default function Overview() {
               </a>
             </header>
             <div className="bd tight">
-              {ready.length === 0 && almost.length === 0 && <p className="mut">{t('overview.nothingToBuild')}</p>}
+              {ready.length === 0 && almost.length === 0 && timers.length === 0 && <p className="mut">{t('overview.nothingToBuild')}</p>}
               <ul className="soon">
+                {timers.map((x) => (
+                  <li key={x.key}>
+                    <span className="chip info">
+                      <Ico n="clock" />
+                      {t(x.kind === 'build' ? 'timers.chipBuild' : 'timers.chipCraft')}
+                    </span>
+                    <a className="grow nm lnk" style={{ color: 'var(--tx)' }} href={href('hideout', x.station)}>
+                      {m.stationName(x.station)} {x.kind === 'build' ? x.timer.level : x.timer.name && `· ${x.timer.name}`}
+                    </a>
+                    <span className="mut tleft">
+                      <TimerText timer={x.timer} short />
+                    </span>
+                  </li>
+                ))}
                 {ready.map((s) => (
                   <li key={s.station.id}>
                     <span className="chip ok">{t('overview.ready')}</span>

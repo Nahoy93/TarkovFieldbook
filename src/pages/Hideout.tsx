@@ -1,22 +1,25 @@
 /**
  * Hideout: every station as a tile that says at a glance what it waits for (ready, items left,
  * locked, max), filtered by those states; a station's panel counts the next level's items and
- * builds it in one click (the items are used up), with every later level below.
+ * builds it in one click (the items are used up), with every later level below. A build, and what a
+ * station makes, can count down, and the app says when it is done.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { buildLevel } from '../app/actions.ts';
+import { NotifyNote, TimeForm, TimerBox, TimerText } from '../app/Countdown.tsx';
 import { useHideoutFilter } from '../app/filters.ts';
 import { Ico, type IconName } from '../app/icons.tsx';
 import { needKey, type Blocker, type Model, type StationInfo, type StationStatus } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
+import { MAKERS, startTimer, useNow } from '../app/timers.ts';
 import { Bar, Fir, ItemIcon, Sheet, StationPic, Step, useUI } from '../app/ui.tsx';
 import type { HideoutLevel } from '../data/types.ts';
 import { builtLevel } from '../domain/hideout.ts';
 import { isCurrency } from '../domain/items.ts';
 import { num, shortDuration } from '../format.ts';
-import { MAX_SKILL_LEVEL } from '../state/profile.ts';
+import { MAX_SKILL_LEVEL, timerKey, type Timer } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 
 const ORDER: StationStatus[] = ['ready', 'items', 'locked', 'max'];
@@ -37,12 +40,23 @@ export default function Hideout({ id }: { id?: string }) {
   const { status: filter, set: setFilter } = useHideoutFilter();
   const counts: Record<StationStatus, number> = { ready: 0, items: 0, locked: 0, max: 0 };
   for (const s of m.stations) counts[s.status] += 1;
+  // Stations with a countdown come first, the soonest done first; then by what they wait for.
+  const soonest = (s: StationInfo) =>
+    (['build', 'craft'] as const).reduce((at, kind) => {
+      const timer = m.profile.timers[timerKey(kind, s.station.id)];
+      return timer ? Math.min(at, Date.parse(timer.doneAt)) : at;
+    }, Infinity);
   const list = m.stations
     .filter((s) => !filter || s.status === filter)
+    .map((s) => ({ s, at: soonest(s) }))
     .sort(
       (a, b) =>
-        ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || a.missingItems - b.missingItems || a.station.name.localeCompare(b.station.name),
-    );
+        (a.at === b.at ? 0 : a.at < b.at ? -1 : 1) ||
+        ORDER.indexOf(a.s.status) - ORDER.indexOf(b.s.status) ||
+        a.s.missingItems - b.s.missingItems ||
+        a.s.station.name.localeCompare(b.s.station.name),
+    )
+    .map((x) => x.s);
   const open = id ? m.stations.find((s) => s.station.id === id) : undefined;
 
   return (
@@ -153,8 +167,11 @@ function Skills() {
 
 function Tile({ s }: { s: StationInfo }) {
   const { t } = useTranslation();
+  const timers = useM().profile.timers;
   const blocker = useBlockerText();
   const look = LOOK[s.status];
+  const build = timers[timerKey('build', s.station.id)];
+  const craft = timers[timerKey('craft', s.station.id)];
   return (
     <a className="stn" href={href('hideout', s.station.id)}>
       <StationPic station={s.station} />
@@ -167,20 +184,44 @@ function Tile({ s }: { s: StationInfo }) {
           {s.current}/{s.max}
         </span>
       </span>
-      <span className={`st ${look.cls}`}>
-        <Ico n={look.icon} />
-        {s.status === 'items'
-          ? t('hideout.itemsLeft', { count: s.missingItems, n: num(s.missingItems), level: s.next?.level })
-          : s.status === 'locked'
-            ? s.blockers.length > 1
-              ? t('hideout.needsMore', { what: blocker(s.blockers[0]), count: s.blockers.length - 1 })
-              : t('hideout.needs', { what: blocker(s.blockers[0]) })
-            : s.status === 'ready'
-              ? t('hideout.canBuild', { level: s.next?.level })
-              : t('hideout.maxed')}
-      </span>
-      {s.status === 'items' && <Bar p={s.totalItems ? 1 - s.missingItems / s.totalItems : 0} />}
+      {/* While a level is being built, the next one cannot start: the countdown says more. */}
+      {build ? (
+        <TileTimer timer={build} text={t('timers.tileBuild', { level: build.level })} doneText={t('timers.tileBuilt', { level: build.level })} />
+      ) : (
+        <span className={`st ${look.cls}`}>
+          <Ico n={look.icon} />
+          {s.status === 'items'
+            ? t('hideout.itemsLeft', { count: s.missingItems, n: num(s.missingItems), level: s.next?.level })
+            : s.status === 'locked'
+              ? s.blockers.length > 1
+                ? t('hideout.needsMore', { what: blocker(s.blockers[0]), count: s.blockers.length - 1 })
+                : t('hideout.needs', { what: blocker(s.blockers[0]) })
+              : s.status === 'ready'
+                ? t('hideout.canBuild', { level: s.next?.level })
+                : t('hideout.maxed')}
+        </span>
+      )}
+      {!build && s.status === 'items' && <Bar p={s.totalItems ? 1 - s.missingItems / s.totalItems : 0} />}
+      {craft && <TileTimer timer={craft} text={t('timers.tileCraft')} doneText={t('timers.tileMade')} />}
     </a>
+  );
+}
+
+/** A countdown on a station's tile: "Level 2 being built, in 5 h 59 min", or done. */
+function TileTimer({ timer, text, doneText }: { timer: Timer; text: string; doneText: string }) {
+  const now = useNow();
+  const done = timer.told || Date.parse(timer.doneAt) <= now;
+  return (
+    <span className={`st ${done ? 'ok' : 'run'}`}>
+      <Ico n={done ? 'check' : 'clock'} />
+      {done ? (
+        doneText
+      ) : (
+        <>
+          {text}, <TimerText timer={timer} short />
+        </>
+      )}
+    </span>
   );
 }
 
@@ -208,6 +249,7 @@ function StationSheet({ s }: { s: StationInfo }) {
           </div>
         </div>
       </div>
+      <Countdowns s={s} />
       {s.next ? (
         <Level level={s.next} next s={s} />
       ) : (
@@ -229,6 +271,63 @@ function StationSheet({ s }: { s: StationInfo }) {
         {t('hideout.countNote')}
       </p>
     </Sheet>
+  );
+}
+
+/**
+ * What counts down at a station: the level being built, and what it makes (a station that makes
+ * things, once built). The game runs one of each at a time.
+ */
+function Countdowns({ s }: { s: StationInfo }) {
+  const { t } = useTranslation();
+  const timers = useM().profile.timers;
+  const [making, setMaking] = useState(false);
+  const id = s.station.id;
+  const build = timers[timerKey('build', id)];
+  const craft = timers[timerKey('craft', id)];
+  const maker = MAKERS.has(id) && s.current > 0;
+  if (!build && !maker) return null;
+  return (
+    <div className="sec timers">
+      {build && (
+        <TimerBox
+          id={timerKey('build', id)}
+          timer={build}
+          title={t('timers.building', { level: build.level })}
+          doneTitle={t('timers.builtTitle', { level: build.level })}
+        />
+      )}
+      {maker &&
+        (craft ? (
+          <TimerBox
+            id={timerKey('craft', id)}
+            timer={craft}
+            title={craft.name ? t('timers.making', { name: craft.name }) : t('timers.makingSomething')}
+            doneTitle={craft.name ? t('timers.madeTitle', { name: craft.name }) : t('timers.madeSomething')}
+          />
+        ) : making ? (
+          <div className="timer">
+            <b>{t('timers.craftTitle')}</b>
+            <TimeForm
+              seconds={0}
+              named
+              onDone={(seconds, name) => {
+                startTimer(timerKey('craft', id), { doneAt: new Date(Date.now() + seconds * 1000).toISOString(), ...(name && { name }) });
+                setMaking(false);
+              }}
+              onCancel={() => setMaking(false)}
+            />
+            <NotifyNote />
+          </div>
+        ) : (
+          <div className="lvlact">
+            <button type="button" className="btn sm" onClick={() => setMaking(true)}>
+              <Ico n="clock" />
+              {t('timers.craftStart')}
+            </button>
+          </div>
+        ))}
+    </div>
   );
 }
 
@@ -330,8 +429,38 @@ function Level({ level, next, s }: { level: HideoutLevel; next?: boolean; s: Sta
             <Ico n="hideout" />
             {s.status === 'ready' ? t('hideout.build', { level: level.level }) : t('hideout.markBuilt', { level: level.level })}
           </button>
+          {level.constructionTime > 0 && <StartBuild level={level} s={s} />}
         </div>
       )}
     </div>
+  );
+}
+
+/** Builds the level and counts its build time down: for a build started in the game just now. */
+function StartBuild({ level, s }: { level: HideoutLevel; s: StationInfo }) {
+  const { t } = useTranslation();
+  const m = useM();
+  const blocker = useBlockerText();
+  const now = useNow();
+  // The level before is still being built: the game starts the next one when it is done.
+  const building = m.profile.timers[timerKey('build', s.station.id)];
+  const busy = building && !building.told && Date.parse(building.doneAt) > now ? building : undefined;
+  return (
+    <button
+      type="button"
+      className="btn"
+      disabled={s.status === 'locked' || !!busy}
+      onClick={() => buildLevel(m, s.station.id, { countdown: true })}
+      title={
+        busy
+          ? t('timers.busy', { level: busy.level })
+          : s.status === 'locked'
+            ? t('hideout.needs', { what: s.blockers.map(blocker).join(', ') })
+            : t('timers.startBuildTitle', { time: shortDuration(level.constructionTime) })
+      }
+    >
+      <Ico n="clock" />
+      {t('timers.startBuild')}
+    </button>
   );
 }

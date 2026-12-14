@@ -8,6 +8,7 @@ import { closeTour, useNews } from './app/news.ts';
 import { themeColor, usePwa } from './app/pwa.ts';
 import { useBundle, useModel, type Model } from './app/model.ts';
 import { go, href, replace, useRoute, type Page } from './app/route.ts';
+import { useTimerAlerts } from './app/timers.ts';
 import { Lightbox, toast, Toasts, typing, useUI } from './app/ui.tsx';
 import { staleDays } from './data/freshness.ts';
 import { useFormat } from './format.ts';
@@ -122,6 +123,8 @@ function Shell() {
   const ui = useUI();
   const onboarded = useStore((s) => s.settings.onboarded);
   const gAt = useRef(0);
+  // The hideout's countdowns: the app says when one is done.
+  useTimerAlerts(m.stationName);
 
   // A new page starts at its top: the main area (or, on a phone, the page) keeps its scroll otherwise.
   useEffect(() => {

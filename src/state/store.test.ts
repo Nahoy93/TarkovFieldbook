@@ -30,6 +30,7 @@ describe('saved progress', () => {
       objectives: {},
       started: {},
       skills: {},
+      timers: {},
     });
     expect(profiles.pve).toEqual(emptyProfile());
     // Saved again under the new version, so it is moved only once.
@@ -50,5 +51,27 @@ describe('saved progress', () => {
     useStore.setState({ settings: defaultSettings() });
     await useStore.persist.rehydrate();
     expect(useStore.getState().settings.onboarded).toBe(false);
+  });
+});
+
+describe('countdowns', () => {
+  it('keeps one per key and mode, and ends a build countdown when the level is set to another', () => {
+    const s = () => useStore.getState();
+    s().replaceState({ settings: defaultSettings(), profiles: { pvp: emptyProfile(), pve: emptyProfile(), seasonal: emptyProfile() } });
+    const build = { level: 2, doneAt: '2026-12-14T12:00:00.000Z' };
+    s().setTimer('build:generator', build);
+    s().setTimer('craft:lavatory', { doneAt: '2026-12-14T13:00:00.000Z' }, 'pve');
+    expect(s().profiles.pvp.timers).toEqual({ 'build:generator': build });
+    expect(Object.keys(s().profiles.pve.timers)).toEqual(['craft:lavatory']);
+
+    // The level being built, set by hand: the countdown goes on.
+    s().setStationLevel('generator', 2);
+    expect(s().profiles.pvp.timers).toEqual({ 'build:generator': build });
+    s().setStationLevel('generator', 1);
+    expect(s().profiles.pvp.timers).toEqual({});
+    expect(s().profiles.pvp.hideout).toEqual({ generator: 1 });
+
+    s().setTimer('craft:lavatory', null, 'pve');
+    expect(s().profiles.pve.timers).toEqual({});
   });
 });

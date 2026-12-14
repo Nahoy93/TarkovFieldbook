@@ -366,6 +366,81 @@ describe('hideout and items', () => {
     expect(within(toasts()).getByText('Built: Generator level 1')).toBeTruthy();
   });
 
+  it('counts a build and a craft down, and says when they are done', async () => {
+    const start = Date.now();
+    try {
+      await open('#/hideout/generator');
+      const sheet = await screen.findByRole('dialog', { name: 'Generator' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Starta bygget' }));
+      // The level counts as built at once: the game takes its items when the build starts.
+      expect(useStore.getState().profiles.pvp.hideout).toEqual({ generator: 1 });
+      expect(useStore.getState().profiles.pvp.timers).toEqual({ 'build:generator': { level: 1, doneAt: new Date(start + 3_600_000).toISOString() } });
+      expect(within(toasts()).getByText('Byggs: Generator nivå 1')).toBeTruthy();
+      const box = within(sheet).getByText('Nivå 1 byggs').closest('.timer') as HTMLElement;
+      expect(box.textContent).toContain('om 1 h');
+      expect(box.textContent).toContain('Webbläsaren kan inte visa notiser');
+      // The next level cannot start before this one is done.
+      expect((within(sheet).getByRole('button', { name: 'Starta bygget' }) as HTMLButtonElement).disabled).toBe(true);
+
+      // Started a while ago in the game: the time left is changed.
+      fireEvent.click(within(box).getByRole('button', { name: 'Ändra tid' }));
+      expect((within(box).getByRole('spinbutton', { name: 'Timmar' }) as HTMLInputElement).value).toBe('1');
+      fireEvent.change(within(box).getByRole('spinbutton', { name: 'Timmar' }), { target: { value: '0' } });
+      fireEvent.change(within(box).getByRole('spinbutton', { name: 'Minuter' }), { target: { value: '20' } });
+      fireEvent.click(within(box).getByRole('button', { name: 'Starta' }));
+      expect(box.textContent).toContain('om 20 min');
+
+      // A craft at a station that makes things.
+      act(() => useStore.getState().setStationLevel('workbench', 1));
+      act(() => {
+        window.location.hash = '#/hideout/workbench';
+      });
+      const bench = await screen.findByRole('dialog', { name: 'Workbench' });
+      fireEvent.click(within(bench).getByRole('button', { name: 'Räkna ned en tillverkning' }));
+      fireEvent.change(within(bench).getByRole('textbox', { name: 'Vad tillverkas? (frivilligt)' }), { target: { value: ' Weapon parts ' } });
+      fireEvent.change(within(bench).getByRole('spinbutton', { name: 'Timmar' }), { target: { value: '2' } });
+      fireEvent.click(within(bench).getByRole('button', { name: 'Starta' }));
+      expect(useStore.getState().profiles.pvp.timers['craft:workbench']).toEqual({ name: 'Weapon parts', doneAt: new Date(start + 7_200_000).toISOString() });
+      expect(within(bench).getByText('Tillverkar Weapon parts').closest('.timer')?.textContent).toContain('om 2 h');
+
+      // On the tiles, and on the overview.
+      act(() => {
+        window.location.hash = '#/hideout';
+      });
+      const tile = (name: string) => screen.getByText(name, { selector: '.stn b' }).closest('a') as HTMLElement;
+      await screen.findByRole('group', { name: 'Visa stationer' });
+      // Stations with a countdown come first, the soonest done first.
+      expect([...document.querySelectorAll('.stn b')].slice(0, 2).map((b) => b.textContent)).toEqual(['Generator', 'Workbench']);
+      expect(tile('Generator').textContent).toContain('Nivå 1 byggs, om 20 min');
+      expect(tile('Workbench').textContent).toContain('Tillverkar, om 2 h');
+      act(() => {
+        window.location.hash = '#/';
+      });
+      const card = (await screen.findByRole('heading', { name: 'Hideout', level: 3 })).closest('section') as HTMLElement;
+      expect(within(card).getByText('Generator 1').closest('li')?.textContent).toContain('Byggs');
+      expect(within(card).getByText('Workbench · Weapon parts').closest('li')?.textContent).toContain('om 2 h');
+
+      // Time passes while the computer sleeps: the app looks again when it shows, and says so.
+      act(() => {
+        vi.setSystemTime(start + 21 * 60_000);
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(within(toasts()).getByText('Generator nivå 1 är klar')).toBeTruthy();
+      expect(within(card).getByText('Generator 1').closest('li')?.textContent).toContain('Klar');
+
+      // Done: the panel says so, and the countdown is removed.
+      act(() => {
+        window.location.hash = '#/hideout/generator';
+      });
+      const done = await screen.findByRole('dialog', { name: 'Generator' });
+      fireEvent.click(within(done).getByRole('button', { name: 'Ta bort nedräkningen: Nivå 1 byggs' }));
+      expect(Object.keys(useStore.getState().profiles.pvp.timers)).toEqual(['craft:workbench']);
+      expect(within(done).queryByText('Nivå 1 är klar')).toBeNull();
+    } finally {
+      vi.setSystemTime(start);
+    }
+  });
+
   it('counts the items to collect and says what to keep', async () => {
     act(() => useStore.getState().setLevel(10));
     await open('#/items');

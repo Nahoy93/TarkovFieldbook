@@ -41,11 +41,38 @@ export interface Profile {
    * Once one is entered, the hideout counts its skill requirements.
    */
   skills: Record<string, number>;
+  /**
+   * Countdowns the player started, by `build:<station>` (a level being built) or `craft:<station>`
+   * (something being made). One of each per station, as in the game.
+   */
+  timers: Record<string, Timer>;
   /** The example profile, or progress read from the game's logs. */
   source?: ProfileSource;
   /** The game account the logs named. */
   accountId?: string;
 }
+
+/** A countdown: when it is done, and what it counts down. */
+export interface Timer {
+  /** When it is done, as an ISO time. */
+  doneAt: string;
+  /** The level being built (a build). */
+  level?: number;
+  /** What is being made, as the player wrote it (a craft). */
+  name?: string;
+  /** The player was told it is done: a notification, or a message in the app. */
+  told?: true;
+}
+
+export type TimerKind = 'build' | 'craft';
+export const timerKey = (kind: TimerKind, stationId: string) => `${kind}:${stationId}`;
+/** The kind and station of a timer's key, or null for a key that is not one. */
+export function parseTimerKey(key: string): { kind: TimerKind; station: string } | null {
+  const match = /^(build|craft):([\w.-]{1,80})$/.exec(key);
+  return match ? { kind: match[1] as TimerKind, station: match[2] } : null;
+}
+/** The longest a craft name can be. */
+export const MAX_TIMER_NAME = 60;
 
 export interface Settings {
   lang: Lang;
@@ -76,6 +103,7 @@ export const emptyProfile = (): Profile => ({
   objectives: {},
   started: {},
   skills: {},
+  timers: {},
 });
 
 export function defaultLang(): Lang {
@@ -110,6 +138,28 @@ function flags(value: unknown): Record<string, true> {
   return out;
 }
 
+/** Countdowns with a valid key and time; a build needs its level. */
+function timers(value: unknown): Record<string, Timer> {
+  const out: Record<string, Timer> = {};
+  if (!isObject(value)) return out;
+  for (const [key, v] of Object.entries(value)) {
+    const at = parseTimerKey(key);
+    if (!at || !isObject(v) || typeof v.doneAt !== 'string') continue;
+    const time = Date.parse(v.doneAt);
+    if (Number.isNaN(time)) continue;
+    const timer: Timer = { doneAt: new Date(time).toISOString() };
+    if (at.kind === 'build') {
+      if (typeof v.level !== 'number' || !Number.isInteger(v.level) || v.level < 1 || v.level > MAX_STATION_LEVEL) continue;
+      timer.level = v.level;
+    }
+    const name = at.kind === 'craft' && typeof v.name === 'string' ? v.name.trim().slice(0, MAX_TIMER_NAME).trim() : '';
+    if (name) timer.name = name;
+    if (v.told === true) timer.told = true;
+    out[key] = timer;
+  }
+  return out;
+}
+
 /** Accepts anything (saved data, an imported file) and keeps only valid values. */
 export function sanitizeProfile(value: unknown): Profile {
   if (!isObject(value)) return emptyProfile();
@@ -134,6 +184,7 @@ export function sanitizeProfile(value: unknown): Profile {
     objectives,
     started,
     skills,
+    timers: timers(value.timers),
   };
   if (value.source === 'demo' || value.source === 'logs') profile.source = value.source;
   if (typeof value.accountId === 'string' && /^\d{1,20}$/.test(value.accountId)) profile.accountId = value.accountId;
@@ -207,7 +258,7 @@ export async function parseImport(text: string, fallback: Settings): Promise<Imp
 /* ---------- Undo one change at a time ---------- */
 
 /** The parts of a profile a mark changes, keyed by id. */
-const KEYED = ['tasks', 'hideout', 'traders', 'items', 'objectives', 'started', 'skills'] as const;
+const KEYED = ['tasks', 'hideout', 'traders', 'items', 'objectives', 'started', 'skills', 'timers'] as const;
 type Keyed = (typeof KEYED)[number];
 
 /** One value to put back: a keyed entry (`undefined` removes it) or the faction or level. */

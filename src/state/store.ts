@@ -12,10 +12,12 @@ import {
   emptyProfile,
   MAX_SKILL_LEVEL,
   sanitizeState,
+  timerKey,
   type Lang,
   type MapQuality,
   type Profile,
   type SavedState,
+  type Timer,
 } from './profile.ts';
 
 export interface Store extends SavedState {
@@ -32,7 +34,10 @@ export interface Store extends SavedState {
   setStarted: (taskId: string, on: boolean) => void;
   /** A character skill's level in the active mode; 0 removes it. */
   setSkill: (name: string, level: number) => void;
+  /** A station's level, set by hand: it ends a countdown for another level of the station. */
   setStationLevel: (stationId: string, level: number) => void;
+  /** Starts, changes or (with `null`) removes a countdown, in the active mode or the one given. */
+  setTimer: (key: string, timer: Timer | null, mode?: GameMode) => void;
   /** Loyalty level with a trader; 1 (the start) is not stored. */
   setTraderLevel: (traderId: string, level: number) => void;
   setCollected: (key: string, count: number) => void;
@@ -94,7 +99,22 @@ export const useStore = create<Store>()(
             return { ...p, skills };
           }),
         setStationLevel: (stationId, level) =>
-          update((p) => ({ ...p, hideout: { ...p.hideout, [stationId]: Math.max(0, Math.floor(level)) } })),
+          update((p) => {
+            const n = Math.max(0, Math.floor(level));
+            const key = timerKey('build', stationId);
+            if (!p.timers[key] || p.timers[key].level === n) return { ...p, hideout: { ...p.hideout, [stationId]: n } };
+            const timers = { ...p.timers };
+            delete timers[key];
+            return { ...p, hideout: { ...p.hideout, [stationId]: n }, timers };
+          }),
+        setTimer: (key, timer, mode) =>
+          set((s) => {
+            const m = mode ?? s.settings.mode;
+            const timers = { ...s.profiles[m].timers };
+            if (timer) timers[key] = timer;
+            else delete timers[key];
+            return { profiles: { ...s.profiles, [m]: { ...s.profiles[m], timers } } };
+          }),
         setTraderLevel: (traderId, level) =>
           update((p) => {
             const traders = { ...p.traders };

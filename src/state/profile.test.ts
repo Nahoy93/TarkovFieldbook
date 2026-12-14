@@ -16,6 +16,15 @@ describe('sanitizeProfile', () => {
         objectives: { 'debut-1': true, 'debut-2': false, '<script>': true },
         started: { checking: true, a: true, shootout: 'yes' },
         skills: { Endurance: 3.6, Attention: 80, '<b>': 2, Strength: 0 },
+        timers: {
+          'build:generator': { level: 2, doneAt: '2026-12-14T12:00:00+01:00', told: 'yes' },
+          'craft:booze-generator': { name: `  ${'Moonshine '.repeat(10)}`, doneAt: '2026-12-14T15:30:00Z', told: true },
+          'craft:lavatory': { doneAt: 'soon' },
+          'build:stash': { doneAt: '2026-12-14T15:30:00Z' },
+          'build:vents': { level: 11, doneAt: '2026-12-14T15:30:00Z' },
+          'smelt:workbench': { doneAt: '2026-12-14T15:30:00Z' },
+          'craft:<b>': { doneAt: '2026-12-14T15:30:00Z' },
+        },
         source: 'logs',
         accountId: '1234567',
       }),
@@ -31,6 +40,11 @@ describe('sanitizeProfile', () => {
       // A quest marked done is no longer started.
       started: { checking: true },
       skills: { Endurance: 3, Attention: 51 },
+      // A build needs its level; a craft's name is trimmed and cut at 60 characters; times become UTC.
+      timers: {
+        'build:generator': { level: 2, doneAt: '2026-12-14T11:00:00.000Z' },
+        'craft:booze-generator': { name: 'Moonshine '.repeat(6).trim(), doneAt: '2026-12-14T15:30:00.000Z', told: true },
+      },
       source: 'logs',
       accountId: '1234567',
     });

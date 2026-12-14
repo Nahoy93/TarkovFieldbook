@@ -10,6 +10,8 @@
  *
  * A new version takes over at once: the open page keeps the code it has, and the next start uses
  * the new one. The data comes from the network first anyway, so it is never older than it must be.
+ *
+ * A click on a notification (a hideout countdown that is done) shows the app.
  */
 const VERSION = '__VERSION__';
 const FILES = __FILES__;
@@ -54,6 +56,18 @@ self.addEventListener('fetch', (event) => {
   } else if (url.hostname === 'static.wikia.nocookie.net') {
     event.respondWith(picture(request, /Interactive_Map_Base/i.test(url.pathname) ? MAPS : PICTURES));
   }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const app = open.find((client) => inScope(new URL(client.url)));
+      if (app) await app.focus();
+      else await self.clients.openWindow(new URL('#/hideout', scope).href);
+    })(),
+  );
 });
 
 /** From the network, saved under `key`; from the save when the network fails or is slow. */
