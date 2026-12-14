@@ -2,6 +2,24 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** improvements, step 7, second part: where items are found, and the crafts and barters that give them (F10, F13, see `.10x/decisions/sde/improvements-batch-7.md`), built on top of step 5
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- The deploy run: `public/data/items.json` is written ("… crafts, … barter trades, places for … items"), with no "No crafts" or "No barter trades" warning, and `src/snapshot.test.tsx` passes its `items.json` check.
+- Items: pick an item the hideout needs (corrugated hose, gas analyzer): "Så får du tag på den" lists where it is found, the crafts and the trades, with what each takes and what still holds it back. Set the station or the trader's level and mark the quest done: the line says "Tillgänglig för dig nu". On a phone, picking an item in the list scrolls to the panel.
+- Hideout: a station's "Tillverkning" card lists its crafts by level, with search; "Räkna ned" on a craft starts its countdown with the item's name and time, the toast's "Ångra" removes it, and the other buttons wait while it runs. A level card says how many crafts it adds.
+- A build without `items.json` (an old data folder) works as before, without the new parts.
+
+**What to review**
+- `parseCrafts`, `parseBarters`, `tradeItems` and `unlockOf` in `scripts/data/wiki-trades.ts`, and `foundIn` in `scripts/data/wiki-places.ts`, against the real tables.
+- `buildItemData` in `scripts/data/build-items.ts` (the ids, the tool icons) and `itemRefs` in `scripts/data/build.ts`.
+- `GetIt`, `CraftRow` and `useLocks` in `src/app/Trades.tsx`, and `Crafts` in `src/pages/Hideout.tsx`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 5: the position from a screenshot)
+
 **Feature:** improvements, step 5 of 7: the player's position on the map from a screenshot (F3, see `.10x/decisions/sde/improvements-batch-5.md`), built on top of step 6; F2 (which map the log says) waits for the owner's log folder
 
 **What to test**
@@ -14,8 +32,6 @@
 **What to review**
 - `parseShot`, `headingOn` and `placeShot` in `src/map/position.ts`; whether the rotation's order and direction match a real screenshot.
 - `followShots` in `src/app/shots.ts` (the remembered folder, a refused permission, polling and focus), and `addPositions` in `scripts/data/build-maps.ts`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 6: share and sync with friends)
 

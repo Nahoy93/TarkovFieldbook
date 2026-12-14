@@ -43,3 +43,36 @@ The first read ran once in Actions (run 49213010107) and was removed from the br
   - Offline after one visit: the overview, quests, items, hideout, the Customs map, the Story, the Kappa goals and the weapon builds all open from the save, with the "no network" banner. The only failed requests were wiki pictures, which the check blocked.
   - Countdowns: starting Generator level 2 and a Moonshine craft; the tiles and the overview card; a craft that ended gave a toast and a system notification through the worker ("Weapon parts är klar i Workbench") and was marked told. No console errors.
   - The phone layout of the countdown box and the tiles (390 × 844).
+
+## Part 2: where items are found, crafts and barters (F10, F13), 14 Dec 2026
+
+Built on top of step 5 after the second read of the wiki (research run 49216765058, removed from the branch again; its results are in the project's files, `granskning/backup/research2/results/`). It goes in its own pull request after step 5, and before step 4's second part, whose items on the map (K6) use F10's data.
+
+### What was built
+
+- **Data** (`public/data/items.json`, shared by the modes like `maps.json`):
+  - `scripts/data/wiki-trades.ts` reads the Crafts and Barter trades pages: a table per station or trader, a row per craft or trade with "→" in cells 2 and 4. A row gives the items it takes and gives (icon, page, count), the station's level and time or the trader's loyalty level, power ("required during the entire process"), and what unlocks it: quests to complete or accept (any one of them), a story chapter (a page title's "(story chapter)" dropped), or other words kept as the wiki writes them.
+  - A tool the craft gives back is told by its icon, which has the wiki's blue wrench (`/ tool\.\w+$/`, "Screwdriver tool.png"). Such an icon is used for an item only when no other icon shows it.
+  - `foundIn` in `scripts/data/wiki-places.ts` reads an item page's "Location" (or "Locations") section: a line that is one link (with "In", "On", "the" and a plural ending) gives the page's name, any other line its plain words. "Key Location" sections are not read. `parseItem` keeps them as `found`.
+  - `scripts/data/build-items.ts` gives every craft, trade and item the snapshots' ids: stations and traders by name (loosely matched), quests through the wiki's redirects, items through `itemRefs` (taken out of `buildSnapshot` in `scripts/data/build.ts`, so both make an item's reference the same way).
+  - `scripts/fetch-data.ts` writes the file, compares its counts with the published file (crafts, barter trades, items with places: a drop of more than 10 % stops the deploy, as for the other files), and warns when either page gives nothing. `fetchWiki` reads two more pages (Crafts, Barter trades) and looks up their item icons with the rest.
+- **App**:
+  - `loadItemData` (`src/data/load.ts`) and `Bundle.itemInfo` (`src/app/model.ts`). A missing or broken `items.json` gives an empty one, and the app works as before. The items it names join `m.items`, so "Keep or sell?" finds them too.
+  - `src/domain/trades.ts`: `tradeIndex` (crafts by station and by what they give, trades by what they give, sorted by level, built once per file), `questsOpen`, `canCraft` (the station's level, level 1 when the wiki gives none), `canBarter` (the trader's level, 1 when not set). A story chapter is not tracked, so it holds nothing back; it is shown instead.
+  - `src/app/Trades.tsx`: "Så får du tag på den" under "Keep or sell?": where the item is found (chips, the wiki's English names), the crafts that make it and the trades that give it, each with what it takes and whether the player can use it yet ("Kräver Workbench nivå 2 · questen Shortage"); those the player can use first.
+  - A station's panel (`src/pages/Hideout.tsx`): a folded "Tillverkning" card ("43 av 91 går att göra nu") with the station's crafts by level, a search over what they make and take (from nine crafts), and a "Räkna ned" button on a craft the player can make. It starts the craft countdown with the item's name and the wiki's time; a toast offers an undo, and while it runs the other buttons wait (the game makes one at a time). A level card says how many crafts the level adds.
+  - On a narrow screen, where "Keep or sell?" sits below the list, an item picked in the list scrolls the panel into view.
+
+### Deviations, trade-offs and risks
+
+- The countdown uses the wiki's craft time. The Crafting skill shortens it in the game, and the app does not know that skill, so the button's title says so and the time can be changed.
+- Places are the wiki's words, in English, as the item pages write them, and not checked against the maps; many pages list the same few random containers (sport bag, ground cache, dead Scav, buried barrel cache). The second read found places for 228 of 308 item pages; of the 119 items the hideout needs, 109 have places and 49 a craft or a trade.
+- Items that only the crafts and trades name have no page read, so their id comes from the link's title. If the Crafts page links an item by an old name that redirects, the craft would not show on the item's own panel. In the real tables every item name the hideout uses matched.
+- The wiki's tables are free text: a change in their layout gives no crafts or trades. The data step then warns, and the deploy stops on a drop of more than 10 % from the published file.
+- `items.json` from the real tables is about 0.3 MB (50 kB gzip); the main chunk is 586 kB, 10 kB more than step 5.
+
+### Tests and checks
+
+- Tests: 332 (314 in step 5): `scripts/data/wiki-trades.test.ts`, `scripts/data/build-items.test.ts`, `src/domain/trades.test.ts`, `foundIn` in `scripts/data/wiki-places.test.ts`, `itemCounts` and the published `items.json` in `scripts/data/compare.test.ts`, an `items.json` check in `src/snapshot.test.tsx` (stations, traders and items known; quests that are not, at most 5 %), and app tests for "Så får du tag på den" and a station's crafts. The sample pages have a Crafts and a Barter trades page and two items with places.
+- The real tables from the second read: 211 crafts at 8 stations, 447 trades with 8 traders, every station, trader and quest id found in the real PvP snapshot.
+- Checked in Chromium on a build with the real snapshot and those tables: the panel for the gas analyzer, corrugated hose, bolts and graphics card; Workbench (91 crafts, 43 open with level 1), search, a countdown started from the list with its toast; Intelligence Center not built (0 of 27); the English texts and the phone layout (390 × 844); no console errors. Pictures were blocked in the check, so icons show their placeholders.
