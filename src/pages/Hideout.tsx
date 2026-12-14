@@ -11,15 +11,17 @@ import { buildLevel } from '../app/actions.ts';
 import { NotifyNote, TimeForm, TimerBox, TimerText } from '../app/Countdown.tsx';
 import { useHideoutFilter } from '../app/filters.ts';
 import { Ico, type IconName } from '../app/icons.tsx';
-import { needKey, type Blocker, type Model, type StationInfo, type StationStatus } from '../app/model.ts';
+import { fold, itemById, needKey, type Blocker, type Model, type StationInfo, type StationStatus } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
 import { MAKERS, startTimer, useNow } from '../app/timers.ts';
-import { Bar, Fir, ItemIcon, Sheet, StationPic, Step, useUI } from '../app/ui.tsx';
-import type { HideoutLevel } from '../data/types.ts';
+import { CraftRow } from '../app/Trades.tsx';
+import { Bar, Fir, ItemIcon, Sheet, StationPic, Step, toast, useUI } from '../app/ui.tsx';
+import type { Craft, HideoutLevel } from '../data/types.ts';
 import { builtLevel } from '../domain/hideout.ts';
 import { isCurrency } from '../domain/items.ts';
-import { num, shortDuration } from '../format.ts';
-import { MAX_SKILL_LEVEL, timerKey, type Timer } from '../state/profile.ts';
+import { canCraft, tradeIndex } from '../domain/trades.ts';
+import { num, shortDuration, useFormat } from '../format.ts';
+import { MAX_SKILL_LEVEL, MAX_TIMER_NAME, timerKey, type Timer } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 
 const ORDER: StationStatus[] = ['ready', 'items', 'locked', 'max'];
@@ -250,6 +252,7 @@ function StationSheet({ s }: { s: StationInfo }) {
         </div>
       </div>
       <Countdowns s={s} />
+      <Crafts s={s} />
       {s.next ? (
         <Level level={s.next} next s={s} />
       ) : (
@@ -331,6 +334,97 @@ function Countdowns({ s }: { s: StationInfo }) {
   );
 }
 
+/** The crafts of a station's level (the Bitcoin farm's, which the wiki gives no level, are level 1). */
+const craftsOf = (m: Model, stationId: string) => tradeIndex(m.b.itemInfo).byStation.get(stationId) ?? [];
+const craftLevel = (c: Craft) => c.level ?? 1;
+
+/**
+ * What a station makes, level by level, from the wiki. A craft the player can make starts its
+ * countdown in one click, for one started in the game just now: one at a time, as in the game.
+ */
+function Crafts({ s }: { s: StationInfo }) {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const m = useM();
+  const now = useNow();
+  const [q, setQ] = useState('');
+  const id = s.station.id;
+  const list = craftsOf(m, id);
+  if (!list.length) return null;
+  const open = list.filter((c) => canCraft(c, m.profile)).length;
+  const words = fold(q).split(' ').filter(Boolean);
+  const shown = list.filter((c) => {
+    if (!words.length) return true;
+    const text = fold([c.gives, ...c.needs].map((x) => itemById(m, x.id).name).join(' '));
+    return words.every((w) => text.includes(w));
+  });
+  const key = timerKey('craft', id);
+  const timer = m.profile.timers[key];
+  const busy = timer && !timer.told && Date.parse(timer.doneAt) > now ? timer : undefined;
+  const nameOf = (c: Craft) => itemById(m, c.gives.id).name.slice(0, MAX_TIMER_NAME).trim();
+  const start = (c: Craft, seconds: number) => {
+    const name = nameOf(c);
+    startTimer(key, { doneAt: new Date(Date.now() + seconds * 1000).toISOString(), name });
+    toast({ title: t('trades.started', { name }), sub: f.duration(seconds), icon: 'clock', undo: () => useStore.getState().setTimer(key, timer ?? null) });
+  };
+  const action = (c: Craft) => {
+    if (c.time === undefined || !canCraft(c, m.profile)) return undefined;
+    if (busy && busy.name === nameOf(c))
+      return (
+        <span className="chip info">
+          <Ico n="clock" />
+          <TimerText timer={busy} short />
+        </span>
+      );
+    const time = c.time;
+    return (
+      <button
+        type="button"
+        className="btn sm"
+        disabled={!!busy}
+        title={busy ? t('trades.busy') : t('trades.startTitle', { time: f.duration(time) })}
+        onClick={() => start(c, time)}
+      >
+        <Ico n="clock" />
+        {t('trades.start')}
+      </button>
+    );
+  };
+  return (
+    <details className="card hskills hcrafts">
+      <summary>
+        <Ico n="wrench" />
+        <b>{t('trades.stationTitle')}</b>
+        <span className={`chip ${open ? 'ok' : 'info'}`}>{t('trades.stationOpen', { n: open, total: list.length })}</span>
+        <Ico n="down" className="sm caret" />
+      </summary>
+      {list.length > 8 && (
+        <label className="fld">
+          <Ico n="search" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('trades.filter')} aria-label={t('trades.filter')} />
+        </label>
+      )}
+      {[...new Set(shown.map(craftLevel))].map((level) => (
+        <section key={level}>
+          <h4>
+            {t('hideout.level', { level })}
+            {level > s.current && <small>{t('trades.notBuilt')}</small>}
+          </h4>
+          <ul className="uses trades">
+            {shown
+              .filter((c) => craftLevel(c) === level)
+              .map((c, i) => (
+                <CraftRow key={i} craft={c} byStation action={action(c)} />
+              ))}
+          </ul>
+        </section>
+      ))}
+      {!shown.length && <p className="mut">{t('trades.noMatch')}</p>}
+      <p className="hint">{t('trades.stationSource')}</p>
+    </details>
+  );
+}
+
 function Level({ level, next, s }: { level: HideoutLevel; next?: boolean; s: StationInfo }) {
   const { t } = useTranslation();
   const m = useM();
@@ -338,11 +432,18 @@ function Level({ level, next, s }: { level: HideoutLevel; next?: boolean; s: Sta
   const setCollected = useStore((x) => x.setCollected);
   const blocker = useBlockerText();
   const openProfile = () => useUI.getState().set({ sheet: 'profile' });
+  const crafts = craftsOf(m, s.station.id).filter((c) => craftLevel(c) === level.level).length;
   return (
     <div className={`lvlcard${next ? ' next' : ''}`}>
       <h4>
         {t('hideout.level', { level: level.level })}
         <span className="grow" />
+        {crafts > 0 && (
+          <span className="chip info">
+            <Ico n="wrench" />
+            {t('trades.levelGives', { count: crafts })}
+          </span>
+        )}
         <span className="chip out" title={t('hideout.buildTime', { time: shortDuration(level.constructionTime) })}>
           <Ico n="clock" />
           {shortDuration(level.constructionTime)}

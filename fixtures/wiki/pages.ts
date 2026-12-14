@@ -1236,6 +1236,10 @@ Click [[File:FS.png|link=]] for fullscreen. Separate map page [[Map:Customs|here
 |type               =Medkit
 }}
 
+==Location==
+*[[Medcase]]
+*[[Reshala]] and his guards
+
 @page Salewa
 @redirect Salewa first aid kit
 
@@ -1245,6 +1249,14 @@ Click [[File:FS.png|link=]] for fullscreen. Separate map page [[Map:Customs|here
 |icon               =Gas analyzer icon.png
 |type               =Electronics
 }}
+
+==Location==
+*[[Toolbox]]
+* [[Technical supply crate]]
+* In [[PC block]]s
+
+==Key Location==
+* Not a key: this section is left out.
 
 @page Aramid fiber fabric
 @categories Building materials
@@ -1259,6 +1271,78 @@ Click [[File:FS.png|link=]] for fullscreen. Separate map page [[Map:Customs|here
 |icon               =Medical records icon.png
 |type               =Quest item
 }}
+
+@page Crafts
+'''Crafts''' are made in the [[hideout]]. (Sample page, not the real crafts.)
+
+==List of crafts==
+===Medstation===
+{| class="wikitable mw-collapsible" style="text-align: center;" sortable" width: auto;"
+|+ class="nowrap" |
+!style="width:Auto;"|Needed items
+!colspan =3 style="width:Auto;"|Module and time
+!style="width:Auto;"|Produced items
+|-
+![[File:Gas analyzer icon.png|link=Gas analyzer]] x1<br/>[[Gas analyzer]]<br/>+<br/>[[File:Aramid fiber fabric icon.png|link=Aramid fiber fabric]] x2<br/>[[Aramid fiber fabric]]
+!<big>→</big>
+!<big>[[Hideout#Modules|Medstation level 1]]</big><br/>1 h 30 min
+!<big>→</big>
+![[File:EFT Salewa-First-Aid-Kit Icon 2.png|link=Salewa first aid kit]] x1<br/>[[Salewa first aid kit]]
+|}
+
+===Workbench===
+{| class="wikitable mw-collapsible" style="text-align: center;" sortable" width: auto;"
+|+ class="nowrap" |
+!style="width:Auto;"|Needed items
+!colspan =3 style="width:Auto;"|Module and time
+!style="width:Auto;"|Produced items
+|-
+![[File:Spark plug icon.png|link=Spark plug]] x2<br/>[[Spark plug]]<br/>+<br/>[[File:Screwdriver tool.png|link=Screwdriver]] x1<br/>[[Screwdriver]]
+!<big>→</big>
+!<big>[[Hideout#Modules|Workbench level 1]]</big><br/>45 minutes
+!<big>→</big>
+![[File:Gas analyzer icon.png|link=Gas analyzer]] x1<br/>[[Gas analyzer]]
+|-
+![[File:Gas analyzer icon.png|link=Gas analyzer]] x2<br/>[[Gas analyzer]]
+!<big>→</big>
+!<big>[[Hideout#Modules|Workbench level 2]]</big><br/>2 hours<hr/>After completing [[Therapist]]'s task<br/>[[Shortage]]<br/><br/>[[File:Generator Portrait.png|Electricity]] required during the entire process
+!<big>→</big>
+![[File:MS2000 Marker icon.png|link=MS2000 Marker]] x1<br/>[[MS2000 Marker]]
+|}
+
+@page Barter trades
+'''Barter trades''' with the [[Traders]]. (Sample page, not the real trades.)
+
+==List of Trades==
+===Prapor===
+{| class="wikitable mw-collapsible" style="text-align: center;" sortable" width: auto;"
+|+ class="nowrap" |
+!style="width:Auto;"|Trade
+!colspan =3 style="width:Auto;"| Loyalty Requirement
+!style="width:Auto;"|Item
+|-
+![[File:MS2000 Marker icon.png|link=MS2000 Marker]] x2<br/>[[MS2000 Marker]]
+!<big>→</big>
+![[File:Prapor 1 icon.png|link=Prapor]]<br/>[[Prapor|Prapor LL1]]
+!<big>→</big>
+![[File:MP-133 icon.png|link=MP-133 12ga pump-action shotgun]]
+[[MP-133 12ga pump-action shotgun]]
+|}
+
+===Therapist===
+{| class="wikitable mw-collapsible" style="text-align: center;" sortable" width: auto;"
+|+ class="nowrap" |
+!style="width:Auto;"|Trade
+!colspan =3 style="width:Auto;"| Loyalty Requirement
+!style="width:Auto;"|Item
+|-
+![[File:EFT Salewa-First-Aid-Kit Icon 2.png|link=Salewa first aid kit]] x1<br/>[[Salewa first aid kit]]
+!<big>→</big>
+![[File:Therapist 2 icon.png|link=Therapist]]<br/>[[Therapist|Therapist LL2]]<br/>After completing her task<br/>[[Shortage]]
+!<big>→</big>
+![[File:Gas analyzer icon.png|link=Gas analyzer]]
+[[Gas analyzer]]
+|}
 
 @page Map:Customs
 {"mapImage":"Customs Interactive Map Base.png","pageCategories":["Interactive Maps"],"coordinateOrder":"xy","mapBounds":[[0,0],[4097,2142]],"origin":"bottom-left","useMarkerClustering":false,"categories":[{"id":"1","listId":1,"name":"PMC","color":"#fa005a","icon":"File:Interactive map extract icon.png"},{"id":"2","listId":2,"name":"Scav","color":"#fa005a","icon":"File:Interactive map scav extract.png"},{"id":"3","listId":3,"name":"Transit","color":"#fa005a","icon":"File:Interactive map pmc extract.png"},{"id":"4","listId":4,"name":"PMC","color":"#fa005a","icon":"File:Interactive map PMC Spawn icon.png"},{"id":"7","listId":7,"name":"Boss","color":"#fa005a","icon":"File:Interactive map boss spawn.png"},{"id":"11","listId":11,"name":"Locked","color":"#fa005a","icon":"File:Interactive map locked door icon.png"},{"id":"12","listId":12,"name":"Key Spawn","color":"#fa005a","icon":"File:Interactive map key icon.png"},{"id":"15","listId":15,"name":"Cache","color":"#fa005a","icon":"File:Interactive map stash icon.png"},{"id":"25","listId":25,"name":"Sports Bag","color":"#fa005a","icon":"File:Interactive map sportbag icon.png"}],"markers":[{"categoryId":"1","position":[185,1588],"popup":{"title":"ZB-1011","description":"[[File:ZB-1011.png|center|265px]]","link":{"url":"","label":""}},"id":"1"},{"categoryId":"1","position":[1650,1940],"popup":{"title":"Crossroads","description":"","link":{"url":"","label":""}},"id":"2"},{"categoryId":"2","position":[1660,1940],"popup":{"title":"Crossroads","description":"","link":{"url":"","label":""}},"id":"3"},{"categoryId":"2","position":[3530,620],"popup":{"title":"Railroad to Tarkov","description":"","link":{"url":"","label":""}},"id":"4"},{"categoryId":"3","position":[1306,339],"popup":{"title":"Transit to Factory","description":"Only available 1 min after raid start\n[[File:CustomsTransitToFactory.png|center|265px]]","link":{"url":"","label":""}},"id":"5"},{"categoryId":"4","position":[2713,586.5],"popup":{"title":"PMC Spawn","description":"","link":{"url":"","label":""}},"id":"6"},{"categoryId":"7","position":[1920,600],"popup":{"title":"Reshala Boss Spawn","description":"[[Reshala]]","link":{"url":"","label":""}},"id":"7"},{"categoryId":"11","position":[2296,1059],"popup":{"title":"Tanker Truck","description":"Requires: [[Machinery key]]","link":{"url":"","label":""}},"id":"8"},{"categoryId":"11","position":[2240,682],"popup":{"title":"Dorm Room 114","description":"Requires: [[Dorm room 114 key]]","link":{"url":"","label":""}},"id":"9"},{"categoryId":"12","position":[3529,425],"popup":{"title":"Machinery Key","description":"[[Machinery key]]</br>Inside the Yellow Jacket","link":{"url":"","label":""}},"id":"10"},{"categoryId":"15","position":[2837,777],"popup":{"title":"Ground Cache","description":"[[File:CustomsIMSouthPipesCache.png|center|265px]]","link":{"url":"","label":""}},"id":"11"},{"categoryId":"25","position":[3665,734],"popup":{"title":"Sports Bag","description":"","link":{"url":"","label":""}},"id":"12"}]}

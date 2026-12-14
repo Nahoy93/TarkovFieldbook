@@ -113,17 +113,14 @@ export function textItems(line: WikiObjective, found?: WikiObjective): Pick<Obje
   return { itemText: named.text, count, ...(fir ? { foundInRaid: true } : {}) };
 }
 
-export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, source: DataMeta['source'] = 'wiki'): GameData {
-  const title = (t: string) => resolveTitle(wiki.aliases, t);
-  const imageUrl = (file: string | undefined, width?: number) => {
-    const url = file ? wiki.images.get(fileKey(file)) : undefined;
-    return url && width ? thumb(url, width) : url;
-  };
-
-  // Items: one reference per item page, with the page's icon or one a table shows.
+/**
+ * Items: one reference per item page, with the page's icon or one a table shows. The snapshots and
+ * items.json make their references the same way, so an item has one id everywhere.
+ */
+export function itemRefs(wiki: WikiBundle): { item: (name: string, icon?: string) => ItemRef; items: Map<string, ItemRef> } {
   const items = new Map<string, ItemRef>();
   const item = (name: string, icon?: string): ItemRef => {
-    const key = title(name);
+    const key = resolveTitle(wiki.aliases, name);
     const page = wiki.items.get(key);
     let ref = items.get(key);
     if (!ref) {
@@ -132,11 +129,24 @@ export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, s
       items.set(key, ref);
     }
     if (!ref.icon) {
-      const url = imageUrl(page?.icon, 64) ?? imageUrl(icon, 64);
+      const url = wikiImage(wiki, page?.icon, 64) ?? wikiImage(wiki, icon, 64);
       if (url) ref.icon = url;
     }
     return ref;
   };
+  return { item, items };
+}
+
+/** The address of a wiki picture the data step looked up, as a thumbnail when a width is given. */
+export function wikiImage(wiki: WikiBundle, file: string | undefined, width?: number): string | undefined {
+  const url = file ? wiki.images.get(fileKey(file)) : undefined;
+  return url && width ? thumb(url, width) : url;
+}
+
+export function buildSnapshot(wiki: WikiBundle, mode: GameMode, today: string, source: DataMeta['source'] = 'wiki'): GameData {
+  const title = (t: string) => resolveTitle(wiki.aliases, t);
+  const imageUrl = (file: string | undefined, width?: number) => wikiImage(wiki, file, width);
+  const { item, items } = itemRefs(wiki);
   // Quest items are found during the quest itself and stay in the quest inventory.
   const isQuestItem = (name: string) => !!wiki.items.get(title(name))?.categories.some((c) => /^quest items$/i.test(c));
   const isKey = (name: string) => isKeyItem(wiki, name);

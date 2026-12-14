@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FIXTURE_GAME_TASKS, fixtureGameIds, fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
+import { FIXTURE_GAME_TASKS, fixtureGameIds, fixtureItemData, fixtureMapData, fixtureSnapshot } from '../scripts/data/fixtures.ts';
 import App from './App.tsx';
 import { applyLiveEvent } from './app/live.ts';
 import { loadBundle } from './app/model.ts';
@@ -9,7 +9,7 @@ import { useHideoutFilter } from './app/filters.ts';
 import { useNews } from './app/news.ts';
 import { usePwa } from './app/pwa.ts';
 import { useUI } from './app/ui.tsx';
-import type { GameData, GameMode, MapData } from './data/types.ts';
+import type { GameData, GameMode, ItemData, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useQuestFilters } from './app/filters.ts';
 import legacyIds from './state/legacy-ids.json';
@@ -42,6 +42,7 @@ beforeAll(async () => {
   // The snapshots the sample wiki pages give, built once per mode.
   const built = new Map<GameMode, Promise<GameData>>();
   let maps: Promise<MapData> | undefined;
+  let items: Promise<ItemData> | undefined;
   let gameIds: Promise<unknown> | undefined;
   vi.stubGlobal(
     'fetch',
@@ -49,6 +50,10 @@ beforeAll(async () => {
       if (url.includes('/maps.json')) {
         maps ??= fixtureMapData(TODAY);
         return new Response(JSON.stringify(await maps));
+      }
+      if (url.includes('/items.json')) {
+        items ??= fixtureItemData(TODAY);
+        return new Response(JSON.stringify(await items));
       }
       if (url.includes('/game-ids.json')) {
         gameIds ??= fixtureGameIds(TODAY, legacyIds.tasks);
@@ -469,6 +474,63 @@ describe('hideout and items', () => {
     expect(await screen.findByRole('heading', { name: 'Machinery key', level: 3 })).toBeTruthy();
     expect(window.location.hash).toBe('#/items/machinery-key');
     expect(screen.getByRole('link', { name: 'Checking' }).closest('li')?.textContent).toContain('nyckel till questen · låst än');
+  });
+
+  it('says how to get an item: where it is found, and the crafts and trades that give it', async () => {
+    await open('#/items/gas-analyzer');
+    const panel = (await screen.findByRole('heading', { name: 'Så får du tag på den', level: 4 })).closest('.getit') as HTMLElement;
+    expect([...panel.querySelectorAll('.foundin .chip')].map((c) => c.textContent)).toEqual(['Toolbox', 'Technical supply crate', 'PC block']);
+    // A craft at the Workbench: two spark plugs, and a screwdriver it gives back.
+    const craft = within(panel).getByRole('link', { name: 'Workbench nivå 1' }).closest('li') as HTMLElement;
+    expect(within(craft).getByRole('link', { name: 'Spark plug ×2' }).getAttribute('href')).toBe('#/items/spark-plug');
+    expect(within(craft).getByRole('link', { name: 'Screwdriver (verktyg, du får tillbaka det)' })).toBeTruthy();
+    expect(craft.textContent).toContain('45 min');
+    expect(craft.textContent).toContain('Kräver Workbench nivå 1');
+    // A trade with Therapist, at loyalty level 2 once Shortage is done.
+    const trade = within(panel).getByText('Therapist LL2').closest('li') as HTMLElement;
+    expect(trade.textContent).toContain('Kräver Therapist LL2 · questen Shortage');
+
+    act(() => {
+      const s = useStore.getState();
+      s.setStationLevel('workbench', 1);
+      s.setTraderLevel('therapist', 2);
+      s.markTasks({ shortage: 'done' });
+    });
+    expect(craft.textContent).toContain('Tillgänglig för dig nu');
+    expect(trade.textContent).toContain('Tillgänglig för dig nu');
+
+    // An item the wiki says nothing about.
+    act(() => {
+      window.location.hash = '#/items/machinery-key';
+    });
+    expect(await screen.findByText('Wikin nämner inga platser, recept eller byten för den.')).toBeTruthy();
+  });
+
+  it("lists a station's crafts by level, and counts a craft down in one click", async () => {
+    const start = Date.now();
+    act(() => useStore.getState().setStationLevel('workbench', 1));
+    await open('#/hideout/workbench');
+    const sheet = await screen.findByRole('dialog', { name: 'Workbench' });
+    const crafts = within(sheet).getByText('Tillverkning').closest('details') as HTMLElement;
+    expect(crafts.querySelector('summary')?.textContent).toContain('1 av 2 går att göra nu');
+    expect([...crafts.querySelectorAll('h4')].map((h) => h.textContent)).toEqual(['Nivå 1', 'Nivå 2inte byggd än']);
+    // Level 2 brings a craft that needs power and a quest.
+    expect(within(sheet).getByText('Nivå 2', { selector: '.lvlcard h4' }).textContent).toContain('1 nytt recept');
+    const marker = within(crafts).getByRole('link', { name: 'MS2000 Marker' }).closest('li') as HTMLElement;
+    expect(marker.textContent).toContain('Kräver el');
+    expect(marker.textContent).toContain('Kräver Workbench nivå 2 · questen Shortage');
+    expect(within(marker).queryByRole('button', { name: 'Räkna ned' })).toBeNull();
+
+    // The gas analyzer can be made: its countdown starts with its name and time.
+    const gas = within(crafts).getByRole('link', { name: 'Gas analyzer' }).closest('li') as HTMLElement;
+    fireEvent.click(within(gas).getByRole('button', { name: 'Räkna ned' }));
+    expect(useStore.getState().profiles.pvp.timers['craft:workbench']).toEqual({ name: 'Gas analyzer', doneAt: new Date(start + 2_700_000).toISOString() });
+    expect(within(toasts()).getByText('Räknar ned Gas analyzer')).toBeTruthy();
+    expect(gas.textContent).toContain('om 45 min');
+    expect(within(sheet).getByText('Tillverkar Gas analyzer').closest('.timer')?.textContent).toContain('om 45 min');
+    // Started by mistake: undone.
+    fireEvent.click(within(toasts()).getByRole('button', { name: 'Ångra' }));
+    expect(useStore.getState().profiles.pvp.timers).toEqual({});
   });
 
   it('counts a hand-over that names no item as a row of its own', async () => {

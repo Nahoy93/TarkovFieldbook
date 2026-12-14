@@ -1,14 +1,15 @@
 /**
  * Items: one list of everything to collect for quests and the hideout, counted together, with
- * counters; beside it, "keep or sell?": any item, and what still needs it.
+ * counters; beside it, "keep or sell?": any item, what still needs it, and how to get it.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { Ico } from '../app/icons.tsx';
 import NeedRow from '../app/NeedRow.tsx';
 import { fold, keepInfo, needKey } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
+import { GetIt } from '../app/Trades.tsx';
 import { Fir, ItemIcon, Seg } from '../app/ui.tsx';
 import type { ItemRef } from '../data/types.ts';
 import { isCurrency, type ItemNeed } from '../domain/items.ts';
@@ -120,17 +121,23 @@ export default function Items({ id }: { id?: string }) {
             </>
           )}
         </div>
-        <Keep id={id ?? missing[0]?.item.id} />
+        <Keep id={id ?? missing[0]?.item.id} chosen={!!id} />
       </div>
     </div>
   );
 }
 
-function Keep({ id }: { id?: string }) {
+function Keep({ id, chosen }: { id?: string; chosen: boolean }) {
   const { t } = useTranslation();
   const m = useM();
   const p = m.profile;
   const [q, setQ] = useState('');
+  const ref = useRef<HTMLElement>(null);
+  // Where the panel sits below the list (a phone), an item picked in the list scrolls it into view.
+  useEffect(() => {
+    const box = ref.current;
+    if (chosen && box && box.getBoundingClientRect().top > window.innerHeight * 0.6) box.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, [chosen, id]);
   const all = useMemo(() => [...m.items.values()].sort((a, b) => a.name.localeCompare(b.name)), [m.items]);
   // Names that start with what was typed first, then names with words that do, then the rest.
   const hits = useMemo(() => {
@@ -153,7 +160,7 @@ function Keep({ id }: { id?: string }) {
   const item = id ? m.items.get(id) : undefined;
   const counted = item ? (p.items[needKey(item.id, false)] ?? 0) + (p.items[needKey(item.id, true)] ?? 0) : 0;
   return (
-    <aside className="keep">
+    <aside className="keep" ref={ref}>
       <section className="card">
         <header>
           <h3>{t('items.keepTitle')}</h3>
@@ -184,6 +191,7 @@ function Keep({ id }: { id?: string }) {
           )}
           {item ? <Verdict item={item} /> : <p className="mut">{t('items.keepHint')}</p>}
           {item && counted > 0 && <p className="mut counted">{t('items.counted', { n: num(counted) })}</p>}
+          {item && <GetIt item={item} />}
         </div>
       </section>
     </aside>

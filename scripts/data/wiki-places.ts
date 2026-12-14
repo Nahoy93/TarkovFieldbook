@@ -365,6 +365,23 @@ export interface WikiItem {
   /** The small inventory picture where the page has one, otherwise its main picture. */
   icon?: string;
   categories: string[];
+  /** Where the page says it is found (its "Location" section): containers and places, the wiki's names. */
+  found?: string[];
+}
+
+/**
+ * The lines of an item page's "Location" section: a container's page ("*[[PC block]]", "* In
+ * [[Medcase]]s") or a place in words ("*[[Reshala]] and his guards").
+ */
+export function foundIn(text: string): string[] {
+  const out: string[] = [];
+  for (const b of bullets(sectionBody(text, /^locations?$/i))) {
+    const one = /^(?:(?:in|on)\s+(?:the\s+)?)?\[\[([^\]|]+)(?:\|[^\]]*)?\]\](?:e?s)?\.?$/i.exec(b.text);
+    const name = one ? one[1].replace(/_/g, ' ').trim() : plainText(b.text).replace(/^(?:in|on)\s+/i, '');
+    const nice = name.charAt(0).toUpperCase() + name.slice(1);
+    if (nice && !out.includes(nice)) out.push(nice);
+  }
+  return out;
 }
 
 export function parseItem(page: WikiPage): WikiItem | null {
@@ -372,7 +389,8 @@ export function parseItem(page: WikiPage): WikiItem | null {
   if (!box || /^infobox\s+(?:quest|location|trader|character|boss|enemy|skill|achievement)/i.test(box.name)) return null;
   const { params } = box;
   const icon = fileName(params.icon ?? '') ?? fileName(params.image ?? '') ?? fileName(params.grid ?? '');
-  return { title: page.title, ...(icon ? { icon } : {}), categories: page.categories };
+  const found = foundIn(page.text);
+  return { title: page.title, ...(icon ? { icon } : {}), categories: page.categories, ...(found.length ? { found } : {}) };
 }
 
 /** What a marker of the wiki's interactive maps shows, told by its category's name and icon. */

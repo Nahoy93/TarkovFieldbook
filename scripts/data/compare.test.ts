@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { GameData, MapData, Task } from '../../src/data/types.ts';
+import type { GameData, ItemData, MapData, Task } from '../../src/data/types.ts';
 import { makeLevel, makeStation, makeTask } from '../../src/domain/testing.ts';
-import { countTable, dropText, findDrops, mapCounts, questChanges, readChanges, rollChanges, snapshotCounts } from './compare.ts';
+import { countTable, dropText, findDrops, itemCounts, mapCounts, questChanges, readChanges, rollChanges, snapshotCounts } from './compare.ts';
 import { readPublished } from './published.ts';
 
 const give = (id: string, description: string) => ({ id, type: 'giveItem', description, optional: false, mapIds: [] });
@@ -42,6 +42,11 @@ describe('counts that must not drop', () => {
       pins: { debut: [{}, {}, {}] },
     } as unknown as MapData;
     expect(mapCounts(maps)).toEqual({ 'interactive maps': 1, 'quest pictures': 1, 'quest pins': 3, 'markers on woods': 2 });
+  });
+
+  it('counts the crafts, the trades and the items whose places are known', () => {
+    const items = { fetchedAt: '', source: 'wiki', items: {}, found: { bolts: ['Toolbox'], salewa: ['Medcase'] }, crafts: [{}, {}, {}], barters: [{}] } as unknown as ItemData;
+    expect(itemCounts(items)).toEqual({ crafts: 3, 'barter trades': 1, 'items with places': 2 });
   });
 
   it('shows the counts in a table, the drops in bold', () => {
@@ -110,6 +115,7 @@ describe('the published data', () => {
       'https://site/data/pvp.json': pvp,
       'https://site/data/pve.json': { ...pvp, meta: { ...pvp.meta, source: 'fixtures' } },
       'https://site/data/maps.json': { fetchedAt: '', source: 'wiki', plans: [], pictures: {}, pins: {} },
+      'https://site/data/items.json': { fetchedAt: '', source: 'wiki', items: {}, found: {}, crafts: [], barters: [] },
       'https://site/data/game-ids.json': { tasks: { '5936d90786f7742b1420ba5b': 'debut' } },
     };
     const lines: string[] = [];
@@ -124,6 +130,7 @@ describe('the published data', () => {
     );
     expect(Object.keys(published.snapshots)).toEqual(['pvp']);
     expect(published.maps?.plans).toEqual([]);
+    expect(published.items?.crafts).toEqual([]);
     expect(published.gameIds).toEqual({ '5936d90786f7742b1420ba5b': 'debut' });
     expect(lines).toEqual(['  could not read the published seasonal.json: HTTP 404']);
   });

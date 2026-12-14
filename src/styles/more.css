@@ -1990,7 +1990,8 @@ input[type='range'] {
   margin-bottom: 18px;
   padding: 0;
 }
-.hskills > summary {
+.hskills > summary,
+.hcrafts > summary {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2000,18 +2001,22 @@ input[type='range'] {
   list-style: none;
   border-radius: var(--r3);
 }
-.hskills > summary::-webkit-details-marker {
+.hskills > summary::-webkit-details-marker,
+.hcrafts > summary::-webkit-details-marker {
   display: none;
 }
-.hskills > summary:focus-visible {
+.hskills > summary:focus-visible,
+.hcrafts > summary:focus-visible {
   outline: 2px solid var(--ac);
   outline-offset: 2px;
 }
-.hskills > summary .caret {
+.hskills > summary .caret,
+.hcrafts > summary .caret {
   margin-left: auto;
   transition: transform 0.15s;
 }
-.hskills[open] > summary .caret {
+.hskills[open] > summary .caret,
+.hcrafts[open] > summary .caret {
   transform: rotate(180deg);
 }
 .hskills > p,
@@ -2581,4 +2586,121 @@ details.newdata[open] > summary {
   .mapwrap.raid .mechip {
     top: 56px;
   }
+}
+
+/* How to get an item, and what a station makes: crafts and trades from the wiki */
+.getit {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ln);
+}
+.getit h4 {
+  font-size: 17px;
+}
+.getit > b {
+  margin-top: 4px;
+  font-size: 14px;
+}
+.getit .hint {
+  margin: 2px 0 0;
+}
+.foundin {
+  display: grid;
+  gap: 6px;
+}
+.uses.trades li {
+  align-items: flex-start;
+}
+.uses.trades li > .pic,
+.uses.trades li > .av,
+.uses.trades li > .ico {
+  margin-top: 2px;
+}
+.uses.trades li.locked > .pic {
+  opacity: 0.6;
+}
+.uses.trades li > .btn,
+.uses.trades li > .chip,
+.uses.trades li > .x {
+  flex: none;
+  align-self: center;
+}
+.thead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.thead b {
+  font-weight: 600;
+}
+.uses li .thead small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tneeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 5px 0 3px;
+}
+.tneeds a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--tx);
+  text-decoration: none;
+  border-radius: var(--r1);
+}
+.tneeds a:hover {
+  background: var(--s2);
+}
+.uses li .tneeds small {
+  display: inline;
+  color: var(--tx);
+  font-weight: 600;
+}
+.tneeds a.tool .ico {
+  color: var(--info);
+}
+.uses li small.tstate {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+.tstate .ico {
+  margin-top: 1px;
+}
+.uses li small.tstate.ok {
+  color: var(--ok);
+}
+.uses li small.tstate.maybe {
+  color: var(--info);
+}
+.hcrafts {
+  border-radius: var(--r3);
+  background: var(--s2);
+}
+.hcrafts > .fld,
+.hcrafts > section,
+.hcrafts > p {
+  margin: 0 14px 12px;
+}
+.hcrafts h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+.hcrafts h4 small {
+  color: var(--tx2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.hcrafts .uses li {
+  background: var(--s1);
 }

@@ -5,11 +5,12 @@
  * none.
  */
 import { gameIdTable } from '../../src/data/gameIds.ts';
-import type { GameData, GameMode, MapData } from '../../src/data/types.ts';
+import type { GameData, GameMode, ItemData, MapData } from '../../src/data/types.ts';
 
 export interface Published {
   snapshots: Partial<Record<GameMode, GameData>>;
   maps?: MapData;
+  items?: ItemData;
   gameIds?: Record<string, string>;
 }
 
@@ -20,6 +21,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 const isSnapshot = (value: unknown): value is GameData =>
   isObject(value) && isObject(value.meta) && Array.isArray(value.tasks) && Array.isArray(value.hideout) && Array.isArray(value.maps) && Array.isArray(value.traders);
 const isMapData = (value: unknown): value is MapData => isObject(value) && Array.isArray(value.plans) && isObject(value.pictures) && isObject(value.pins);
+const isItemData = (value: unknown): value is ItemData =>
+  isObject(value) && isObject(value.items) && isObject(value.found) && Array.isArray(value.crafts) && Array.isArray(value.barters);
 
 /** Reads the published files under `base` (the site's data folder). The sample pages' data is no real data to compare with. */
 export async function readPublished(base: string, modes: GameMode[], get: (url: string) => Promise<unknown>, log: (line: string) => void): Promise<Published> {
@@ -39,6 +42,8 @@ export async function readPublished(base: string, modes: GameMode[], get: (url: 
   }
   const maps = await read('maps.json');
   if (isMapData(maps) && maps.source !== 'fixtures') out.maps = maps;
+  const items = await read('items.json');
+  if (isItemData(items) && items.source !== 'fixtures') out.items = items;
   const ids = gameIdTable(await read('game-ids.json'));
   if (ids) out.gameIds = ids;
   return out;
