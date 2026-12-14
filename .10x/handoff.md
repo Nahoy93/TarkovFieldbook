@@ -2,7 +2,26 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** improvements, step 7 of 7: hideout and offline (see `.10x/decisions/sde/improvements-batch-7.md`), built in part on top of step 4's first part (live, #10); where items are found and crafts and barters follow in a second pull request
+**Feature:** improvements, step 6 of 7: share and sync with friends (see `.10x/decisions/sde/improvements-batch-6.md`), built on top of step 7
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`, and `cd sync && npm ci` for the server.
+- Locally: `cd sync && npm run dev`, then `VITE_SYNC_URL=http://localhost:8787 npm run dev`. Settings → Dela och synka: turn sync on, open the device link in another browser, choose merge or replace; a tick on one reaches the other within a minute (at once on coming back to the tab).
+- Make a link for a friend and open it in a third browser: add the friend, share back with a name; the first browser adds that link. The map shows "Med vänner", "Också …" on shared quests, dots on their pins, "Vänners quests här"; the overview has the "Med vänner" card.
+- Stop a share: that friend's link says it no longer shares; the other friends keep theirs. Remove a friend and undo.
+- A build without `VITE_SYNC_URL` shows no sharing at all, and a `#/friend/…` link says the site has no server.
+- After the owner's setup: the "Deploy the sync server" run, then the site with `SYNC_URL`; the CSP allows the server and nothing else new.
+
+**What to review**
+- `sync/worker.ts` (tokens, versions, the 180-day alarm, origins) and `src/sync/crypto.ts`.
+- `mergePayload`, `union` and `readRemoved` in `src/sync/merge.ts`; `round`, `adopt`, `leave` and `restart` in `src/sync/engine.ts` (no share is written after it was stopped).
+- `parseLink` and `readLink` in `src/app/route.ts`, and the link effect in `src/App.tsx` (the key leaves the address at once).
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 7: hideout and offline)
+
+**Feature:** improvements, step 7 of 7: hideout and offline (see `.10x/decisions/sde/improvements-batch-7.md`), built in part on top of step 4 (pull request); where items are found and crafts and barters follow in a second pull request
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
@@ -14,8 +33,6 @@
 **What to review**
 - `fresh`, `saved` and `picture` in `scripts/pwa/sw.js` (what is saved, and when the save answers), and `workerSource` in `scripts/pwa/plugin.ts`.
 - `untold`, `useTimerAlerts`, `tell` and `notify` in `src/app/timers.ts`, and `buildLevel` with `countdown` in `src/app/actions.ts`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 4: the map)
 

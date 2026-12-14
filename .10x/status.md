@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each. Step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), step 2, quests and planning (`improvements-batch-2.md`), and step 3, data (`improvements-batch-3.md`), are on `main` and live (#7, #8, #9). Before them: the redesign and faction, level and loyalty from the log, on `main` and live. Step 4, the map (`improvements-batch-4.md`): its first part is on `main` and live (#10); the rest follows in a second pull request. Step 7, hideout and offline (`improvements-batch-7.md`): its first part is in a pull request for the owner to merge; where items are found and crafts and barters follow in a second pull request.
+Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each. Step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), and step 2, quests and planning (`improvements-batch-2.md`), are on `main` and live (#7, #8); step 3, data (`improvements-batch-3.md`), is in a pull request for the owner to merge. Before it: the redesign and faction, level and loyalty from the log, on `main` and live. Step 4, the map (`improvements-batch-4.md`), is built in part; the rest follows in a second pull request. Step 7, hideout and offline (`improvements-batch-7.md`), is built in part too; where items are found and crafts and barters follow in a second pull request. Step 6, share and sync with friends (`improvements-batch-6.md`), is built on top of step 7. Step 5, the log, waits for the owner's log folder.
 
 ## Tasks
 
@@ -29,5 +29,6 @@ Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals
 | Step 3, data: D1–D5 | SDE | Done, live (#9); its first deploy read 496 game ids from tarkov.dev and found nothing new against the published data |
 | Step 4, the map: K3a, K7, K4, K6, K9, K3b | SDE | K3a, K7 and K4's layers done, live (#10, the first part); K9 needs no change (the wiki has no newer Customs picture); K4's cultist circles, K6 and K3b follow in a second pull request, after a second read of the wiki |
 | Step 5, the log: F2, F3 | SDE | To do |
-| Step 6, share and sync with friends (own small Cloudflare server, the owner's choice): F5, F12, F6 | SDE | To do; the owner needs a short guide to the Cloudflare account and token first |
-| Step 7, hideout and offline: F4, F10, F13, F19 | SDE | F19 and F4 in a pull request (the first part, before steps 5 and 6); F10 and F13 follow in a second pull request, after a second read of the wiki |
+| Step 6, share and sync with friends (own small Cloudflare server, the owner's choice): F5, F12, F6 | SDE | Built, after step 7; the guide to the Cloudflare account is in the project's files |
+| Set up Cloudflare for the sync server (guide steps 1–4 any time; 5–7 after step 6 merges) | Owner | Guide given |
+| Step 7, hideout and offline: F4, F10, F13, F19 | SDE | F19 and F4 built (before steps 5 and 6); F10 and F13 follow in a second pull request, after a second read of the wiki |
