@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { onPanelStep } from './back.ts';
 
 /** The pages, in the order of the menu. */
 export const PAGES = ['overview', 'quests', 'map', 'hideout', 'items', 'story'] as const;
@@ -55,14 +56,19 @@ export function useRoute(): Route {
 export const href = (page: Page, arg?: string) =>
   page === 'overview' && !arg ? '#/' : `#/${page}${arg ? `/${encodeURIComponent(arg)}` : ''}`;
 
-/** Goes to a page (and keeps the browser's back button working). */
+/**
+ * Goes to a page (and keeps the browser's back button working). From an open panel the page takes
+ * the panel's step in the history, so Back goes to the page before, not to the panel again.
+ */
 export function go(page: Page, arg?: string) {
   const next = href(page, arg);
-  if (window.location.hash !== next) window.location.hash = next;
+  if (window.location.hash === next) return;
+  if (onPanelStep()) window.location.replace(next);
+  else window.location.hash = next;
 }
 
 /** Changes the address without a new step in the history (a default map chosen, for example). */
 export function replace(page: Page, arg?: string) {
-  history.replaceState(null, '', href(page, arg));
+  history.replaceState(history.state, '', href(page, arg));
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, emptyProfile, exportState, parseImport, sanitizeProfile, sanitizeSettings, type SavedState, type Settings } from './profile.ts';
+import { applyPatches, defaultSettings, emptyProfile, exportState, parseImport, sanitizeProfile, sanitizeSettings, undoPatches, type SavedState, type Settings } from './profile.ts';
 
 const settings: Settings = { lang: 'sv', theme: 'field', mode: 'pvp', quality: 'fast', onboarded: true };
 
@@ -77,5 +77,26 @@ describe('export and import', () => {
       settings,
     );
     expect(result.ok && result.state.settings).toEqual(settings);
+  });
+});
+
+describe('undo patches', () => {
+  it('put back only what one change touched, keeping later changes', () => {
+    const before = { ...emptyProfile(), level: 10, tasks: { debut: 'done' as const }, items: { gp: 2 } };
+    const after = { ...before, level: 12, tasks: { ...before.tasks, checking: 'done' as const }, items: {} };
+    const patches = undoPatches(before, after);
+    // A later change the undo must keep.
+    const later = { ...after, tasks: { ...after.tasks, shootout: 'failed' as const }, hideout: { vents: 1 } };
+    const undone = applyPatches(later, patches);
+    expect(undone.level).toBe(10);
+    expect(undone.tasks).toEqual({ debut: 'done', shootout: 'failed' });
+    expect(undone.items).toEqual({ gp: 2 });
+    expect(undone.hideout).toEqual({ vents: 1 });
+  });
+
+  it('give nothing to undo when nothing changed', () => {
+    const p = { ...emptyProfile(), faction: 'usec' as const };
+    expect(undoPatches(p, { ...p })).toEqual([]);
+    expect(applyPatches(p, [])).toBe(p);
   });
 });

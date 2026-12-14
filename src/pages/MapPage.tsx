@@ -11,7 +11,8 @@ import { setTaskMark } from '../app/actions.ts';
 import { Ico, objectiveIcon } from '../app/icons.tsx';
 import { objectiveOn, type MapInfo } from '../app/model.ts';
 import { go, href, replace } from '../app/route.ts';
-import { Av, Chk, Fir, ItemIcon, Step, toast, useMedia, useUI, WIDE } from '../app/ui.tsx';
+import { Av, Chk, Fir, ItemIcon, Step, Tabs, toast, useMedia, useUI, WIDE } from '../app/ui.tsx';
+import { tabPanel } from '../app/tabs.ts';
 import { wikiThumb } from '../data/pictures.ts';
 import type { GameMap } from '../data/types.ts';
 import { isCurrency } from '../domain/items.ts';
@@ -163,7 +164,19 @@ function MapView({ info }: { info: MapInfo }) {
     <div className={`mapwrap${raid ? ' raid' : ''}`} ref={wrap}>
       {plan ? (
         <Suspense fallback={<p className="mload">{t('map.loadingMap')}</p>}>
-          <LMap plan={plan} quality={quality} layers={layers} pins={pins} sel={sel} focus={focus} onSelect={setSel} fly={fly} room={room} controlsRef={controls} />
+          <LMap
+            plan={plan}
+            quality={quality}
+            layers={layers}
+            pins={pins}
+            sel={sel}
+            focus={focus}
+            onSelect={setSel}
+            fly={fly}
+            room={room}
+            compact={!wide}
+            controlsRef={controls}
+          />
         </Suspense>
       ) : (
         <div className="noplan" style={{ paddingLeft: wide && !collapsed ? 420 : undefined }}>
@@ -185,7 +198,7 @@ function MapView({ info }: { info: MapInfo }) {
 
       <section className={`ovl float mside${collapsed ? ' closed min' : ''}`} aria-label={t('map.panel', { map: info.map.name })}>
         <header>
-          <button type="button" className="mswitch" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label={t('map.choose')}>
+          <button type="button" className="mswitch" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label={`${t('map.choose')}: ${info.map.name}`}>
             <Ico n="map" />
             <b>{info.map.name}</b>
             <Ico n="down" className="sm" />
@@ -196,21 +209,20 @@ function MapView({ info }: { info: MapInfo }) {
         </header>
         {!collapsed && (
           <>
-            <div className="tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === 'quests'} aria-pressed={tab === 'quests'} onClick={() => setTab('quests')}>
-                {t('nav.quests')} <span className="n">{info.quests.length}</span>
-              </button>
-              <button type="button" role="tab" aria-selected={tab === 'bring'} aria-pressed={tab === 'bring'} onClick={() => setTab('bring')}>
-                {t('map.bringTab')} <span className="n">{info.bring.length}</span>
-              </button>
-              <button type="button" role="tab" aria-selected={tab === 'items'} aria-pressed={tab === 'items'} onClick={() => setTab('items')}>
-                {t('nav.items')} <span className="n">{missingItems.length}</span>
-              </button>
-              <button type="button" role="tab" aria-selected={tab === 'about'} aria-pressed={tab === 'about'} onClick={() => setTab('about')}>
-                {t('map.aboutTab')}
-              </button>
-            </div>
-            <div className="mscroll">
+            <Tabs
+              id="mside"
+              className="tabs"
+              label={t('map.panelTabs')}
+              value={tab}
+              onChange={setTab}
+              options={[
+                { id: 'quests', label: <>{t('nav.quests')} <span className="n">{info.quests.length}</span></> },
+                { id: 'bring', label: <>{t('map.bringTab')} <span className="n">{info.bring.length}</span></> },
+                { id: 'items', label: <>{t('nav.items')} <span className="n">{missingItems.length}</span></> },
+                { id: 'about', label: t('map.aboutTab') },
+              ]}
+            />
+            <div className="mscroll" {...tabPanel('mside', tab)}>
               {tab === 'quests' && (
                 <>
                   {!info.quests.length && (
@@ -404,7 +416,7 @@ function MapView({ info }: { info: MapInfo }) {
               type="button"
               onClick={() => setQuality(quality === 'fast' ? 'sharp' : 'fast')}
               title={quality === 'fast' ? t('map.qualityFast') : t('map.qualitySharp')}
-              aria-label={t('settings.quality')}
+              aria-label={`${t('settings.quality')}: ${quality === 'fast' ? t('map.fastShort') : t('map.sharpShort')}`}
             >
               <span className="qual">{quality === 'fast' ? t('map.fastShort') : t('map.sharpShort')}</span>
             </button>

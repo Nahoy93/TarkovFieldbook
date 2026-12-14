@@ -8,6 +8,7 @@ import { useM } from '../App.tsx';
 import { Ico, type IconName } from '../app/icons.tsx';
 import { fold, isActive } from '../app/model.ts';
 import { go } from '../app/route.ts';
+import { objectiveMatch, searchIndex } from '../app/search.ts';
 import { Av, ItemIcon, Status, StationPic, toast, useUI } from '../app/ui.tsx';
 import { wikiThumb } from '../data/pictures.ts';
 import { KeepLine } from '../pages/Items.tsx';
@@ -52,11 +53,18 @@ export default function Palette() {
   const { t } = useTranslation();
   const m = useM();
   const mode = useStore((s) => s.settings.mode);
-  const [q, setQ] = useState('');
+  // Starts with what was typed while it loaded.
+  const [q, setQ] = useState(() => useUI.getState().seed);
   const [at, setAt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    useUI.getState().set({ seed: '' });
+    const el = input.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
 
   const hits = useMemo(() => {
     const ui = useUI.getState();
@@ -165,14 +173,22 @@ export default function Palette() {
         );
       return out;
     }
+    const index = searchIndex(m.b.data);
     for (const x of m.tasks) {
-      const s = score(x.name, words) * 3 || score(where(x.traderId, x.mapId), words);
+      let s = score(x.name, words) * 3 || score(where(x.traderId, x.mapId), words);
+      // Found by what an objective says or asks for: that objective is shown.
+      let sub = where(x.traderId, x.mapId);
+      if (!s && words.every((w) => index.get(x.id)?.includes(w))) {
+        s = 1;
+        const o = objectiveMatch(x, words);
+        if (o) sub = o.description;
+      }
       if (!s) continue;
       out.push({
         key: `q-${x.id}`,
         group: 'quests',
         title: x.name,
-        sub: where(x.traderId, x.mapId),
+        sub,
         icon: <Av trader={m.trader.get(x.traderId)} />,
         right: <Status s={m.states.get(x.id)!.status} />,
         score: s,

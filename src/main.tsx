@@ -13,6 +13,8 @@ import './styles/more.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { installBackClose } from './app/back.ts';
+import { asksQuietly, hasProgress, keepStorage, savedState } from './app/backup.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useStore } from './state/store.ts';
 
@@ -29,6 +31,12 @@ addEventListener('vite:preloadError', (event) => {
   sessionStorage.setItem(key, String(Date.now()));
   location.reload();
 });
+
+// Back closes the open panel first.
+installBackClose();
+
+// Ask the browser to keep the progress (where it answers without asking the player).
+if (asksQuietly() && hasProgress(savedState())) void keepStorage();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

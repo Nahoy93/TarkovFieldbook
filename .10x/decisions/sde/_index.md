@@ -9,7 +9,8 @@
 | wiki-only | All game data from the Escape from Tarkov Wiki; tarkov.dev removed; map cards from location pages; saved progress moved to the new ids | On main, live |
 | quest-map | Own interactive maps (Leaflet) with the wiki's map pictures and markers, pins and guide pictures for the active quests (`maps.json`), and the places the guides' map pictures mark (`guide-places.json`) | On main, live (with the review of all active quests' places) |
 | quest-requirements | Quest requirements checked against the wiki; traders opened by a quest (Jaeger, BTR Driver), choices, waits, maybe quests on the map | On main (30 Nov 2026, on top of the quest sorting) |
-| redesign | The whole app in the design of the clickable prototype: overview, search everything, compact quest list, full-screen map panel, hideout and item filters, keep or sell, progress from the game's log folder, first visit; Interchange's hidden caches | Pull request (12 Dec 2026) |
+| redesign | The whole app in the design of the clickable prototype: overview, search everything, compact quest list, full-screen map panel, hideout and item filters, keep or sell, progress from the game's log folder, first visit; Interchange's hidden caches | On main, live (#5; faction, level and loyalty from the log #6) |
+| improvements-batch-1 | Step 1 of 7 of the review's improvements, design and safety: touch targets, Back closes panels, search keeps the first keys and reads objectives, contrast and screen readers, the phone map, the remembered logs folder, a new season with an archive, undo per change, an error boundary, backup reminders, the daily update kept alive, a content security policy | Pull request (14 Dec 2026) |
 
 ## Cross-cutting notes
 
@@ -22,3 +23,7 @@
 - Hash routing (`#/quests`, `#/map/customs`) so GitHub Pages needs no rewrites.
 - Heavy view code loads on demand (`React.lazy`): Leaflet only with the map, Story, search, the settings panel and the first visit when opened, the id table only for old progress and the game's log.
 - Pages stay thin: what several pages need is worked out once in `src/app/model.ts`; marks go through `src/app/actions.ts`, which offers an undo.
+- Every page sits in an error boundary (`src/app/ErrorBoundary.tsx`), and so do search and the settings panel.
+- Panels opened through `useUI` (search, the settings panel, the keyboard help) and the picture viewer add a history step, so Back closes them (`src/app/back.ts`); a new panel should go through the same layers.
+- The built page has a content security policy (`CSP` in `vite.config.ts`): a new picture or data host must be added there.
+- Things other than the profile that the browser keeps: `tarkovfieldbook.archive` (archived seasons), `.backupAt`, `.backupReminder`, `.backupSnooze`, `.follow`, `.news`, and the logs folder in IndexedDB (`tarkovfieldbook` / `handles`).

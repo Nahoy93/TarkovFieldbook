@@ -12,21 +12,19 @@ import { raiseProfile, startLive, stopLive } from '../app/live.ts';
 import { canFollow, logHints, scanLogs, type LogHints, type LogScan } from '../app/logs.ts';
 import { demoProfile, useBundle } from '../app/model.ts';
 import { copyText } from '../app/safe.ts';
-import { Av, Confirm, Seg, Sheet, Step, toast, useUI, type SheetTab } from '../app/ui.tsx';
+import { Av, Chk, Confirm, Seg, Sheet, Step, Tabs, toast, useUI, type SheetTab } from '../app/ui.tsx';
+import { tabPanel } from '../app/tabs.ts';
 import type { GameMode } from '../data/types.ts';
 import { marksWithPrerequisites, type TaskMark } from '../domain/quests.ts';
 import { num, useFormat } from '../format.ts';
-import { exportState, LANGS, MAX_LEVEL, MODES, parseImport, type SavedState } from '../state/profile.ts';
+import { BACKUP_DAYS, downloadBackup, keepStorage, lastBackup, reminderOn, savedState as saved, setReminder, storageKept } from '../app/backup.ts';
+import { archiveProfile, readArchive, removeArchived, restoreArchived, type ArchivedProfile } from '../state/archive.ts';
+import { exportState, LANGS, MAX_LEVEL, MODES, parseImport } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 import { THEMES } from '../theme/themes.ts';
 
 const TABS: SheetTab[] = ['profile', 'import', 'settings'];
 const LANG_NAMES = { sv: 'Svenska', en: 'English' } as const;
-
-const saved = (): SavedState => {
-  const { settings, profiles } = useStore.getState();
-  return { settings, profiles };
-};
 
 export default function SettingsSheet() {
   const { t } = useTranslation();
@@ -35,14 +33,15 @@ export default function SettingsSheet() {
   if (!tab) return null;
   return (
     <Sheet title={t(`settings.tabs.${tab}`)} onClose={() => set({ sheet: false })}>
-      <div className="seg tabs" role="tablist" aria-label={t('settings.tabsLabel')}>
-        {TABS.map((id) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => set({ sheet: id })}>
-            {t(`settings.tabs.${id}`)}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" className="stack lg">
+      <Tabs
+        id="settings"
+        className="seg tabs"
+        label={t('settings.tabsLabel')}
+        value={tab}
+        onChange={(id) => set({ sheet: id })}
+        options={TABS.map((id) => ({ id, label: t(`settings.tabs.${id}`) }))}
+      />
+      <div {...tabPanel('settings', tab)} className="stack lg">
         {tab === 'profile' && <ProfileTab />}
         {tab === 'import' && <ImportTab />}
         {tab === 'settings' && <SettingsTab />}
@@ -125,6 +124,8 @@ function ProfileTab() {
 
       <Backup />
 
+      {mode === 'seasonal' && <Seasons />}
+
       <div className="sec">
         <span className="lbl">{t('profile.startOver')}</span>
         <div className="btns">
@@ -156,6 +157,99 @@ function ProfileTab() {
   );
 }
 
+/**
+ * A new season: the seasonal character starts over, and the old progress is kept in an archive in this
+ * browser, to look back at or bring back. PvP and PvE are not touched.
+ */
+function Seasons() {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const current = useStore((s) => s.profiles.seasonal);
+  const [list, setList] = useState(() => readArchive().filter((x) => x.mode === 'seasonal'));
+  const refresh = () => setList(readArchive().filter((x) => x.mode === 'seasonal'));
+  const doneCount = (x: ArchivedProfile) => Object.values(x.profile.tasks).filter((v) => v === 'done').length;
+
+  const start = () => {
+    const before = useStore.getState().profiles.seasonal;
+    const entry = archiveProfile(before, 'seasonal');
+    useStore.getState().resetProfile('seasonal');
+    refresh();
+    toast({
+      title: t('season.started'),
+      sub: t('season.startedSub'),
+      icon: 'refresh',
+      undo: () => {
+        removeArchived(entry.id);
+        useStore.getState().replaceProfile(before, 'seasonal');
+        refresh();
+      },
+    });
+  };
+
+  const bringBack = (x: ArchivedProfile) => {
+    const before = useStore.getState().profiles.seasonal;
+    // What is played now is kept too, so bringing an old season back loses nothing.
+    const kept = Object.keys(before.tasks).length ? archiveProfile(before, 'seasonal') : null;
+    removeArchived(x.id);
+    useStore.getState().replaceProfile(x.profile, 'seasonal');
+    refresh();
+    toast({
+      title: t('season.restored', { date: format.date(x.at) }),
+      icon: 'undo',
+      undo: () => {
+        if (kept) removeArchived(kept.id);
+        restoreArchived(x);
+        useStore.getState().replaceProfile(before, 'seasonal');
+        refresh();
+      },
+    });
+  };
+
+  const remove = (x: ArchivedProfile) => {
+    removeArchived(x.id);
+    refresh();
+    toast({
+      title: t('season.removed'),
+      icon: 'trash',
+      undo: () => {
+        restoreArchived(x);
+        refresh();
+      },
+    });
+  };
+
+  return (
+    <div className="sec">
+      <span className="lbl">{t('season.title')}</span>
+      <p className="mut small">{t('season.help')}</p>
+      <div className="btns">
+        <Confirm ask={t('season.confirm')} onConfirm={start}>
+          <Ico n="refresh" />
+          {t('season.new')}
+        </Confirm>
+      </div>
+      {list.length > 0 && (
+        <ul className="archive" aria-label={t('season.archive')}>
+          {list.map((x) => (
+            <li key={x.id}>
+              <div className="grow">
+                <b>{t('season.saved', { date: format.date(x.at) })}</b>
+                <small>{t('season.summary', { level: x.profile.level, count: doneCount(x) })}</small>
+              </div>
+              <Confirm ask={Object.keys(current.tasks).length ? t('season.restoreConfirm') : t('season.restore')} onConfirm={() => bringBack(x)} className="sm">
+                {t('season.restore')}
+              </Confirm>
+              <button type="button" className="btn ghost ic sm" onClick={() => remove(x)} aria-label={t('season.remove')} title={t('season.remove')}>
+                <Ico n="trash" className="sm" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Progress as a file or as text, for another browser or device: every mode and the settings. */
 function Backup() {
   const { t } = useTranslation();
@@ -174,20 +268,25 @@ function Backup() {
     return true;
   };
 
+  const format = useFormat();
+  const [last, setLast] = useState(lastBackup);
+  const [remind, setRemind] = useState(reminderOn);
+  const [kept, setKept] = useState<boolean | null>(null);
+  useEffect(() => {
+    void storageKept().then(setKept);
+  }, []);
   const download = () => {
-    const blob = new Blob([exportState(saved())], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `tarkovfieldbook-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBackup();
+    setLast(Date.now());
+    void storageKept().then(setKept);
   };
 
   return (
     <div className="sec">
       <span className="lbl">{t('settings.progress')}</span>
-      <p className="mut small">{t('settings.storedLocally')}</p>
+      <p className="mut small">
+        {t('settings.storedLocally')} {last ? t('backup.last', { date: format.date(new Date(last).toISOString()) }) : t('backup.never')}
+      </p>
       <div className="btns">
         <button type="button" className="btn" onClick={download}>
           <Ico n="download" />
@@ -222,6 +321,34 @@ function Backup() {
           }}
         />
       </div>
+      <label className="trow">
+        <Chk
+          on={remind}
+          label={t('backup.remind', { days: BACKUP_DAYS })}
+          onChange={() => {
+            setReminder(!remind);
+            setRemind(!remind);
+          }}
+        />
+        <span>{t('backup.remind', { days: BACKUP_DAYS })}</span>
+      </label>
+      {kept === false && (
+        <p className="note">
+          <Ico n="info" className="sm" />
+          <span>
+            {t('backup.notKept')}{' '}
+            <button type="button" className="lnk" onClick={() => void keepStorage().then(setKept)}>
+              {t('backup.keep')}
+            </button>
+          </span>
+        </p>
+      )}
+      {kept === true && (
+        <p className="note">
+          <Ico n="check" className="sm" />
+          {t('backup.kept')}
+        </p>
+      )}
       <textarea className="paste" placeholder={t('settings.pastePlaceholder')} value={paste} onChange={(e) => setPaste(e.target.value)} aria-label={t('settings.paste')} />
       {paste.trim() && (
         <div>

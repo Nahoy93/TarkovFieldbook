@@ -47,6 +47,16 @@ function icon(glyph: Glyph, color: string, size: number, o: { sel?: boolean; dim
 
 const at = (x: number, y: number) => L.latLng(-y, x);
 
+/**
+ * A label as plain text: Leaflet would read a string as HTML, and the titles come from the wiki,
+ * which anyone can edit.
+ */
+const text = (s: string) => {
+  const span = document.createElement('span');
+  span.textContent = s;
+  return span;
+};
+
 interface Props {
   plan: MapPlan;
   quality: MapQuality;
@@ -59,16 +69,25 @@ interface Props {
   fly: { key: number; points: { x: number; y: number }[] } | null;
   /** Room the side panel and the tools take, in pixels: [left, bottom, right]. */
   room: [number, number, number];
+  /** A phone: the map starts zoomed in to fill the screen, around the open quests, with smaller markers. */
+  compact?: boolean;
   controlsRef: RefObject<MapControls | null>;
 }
 
-export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect, fly, room, controlsRef }: Props) {
+/** How much smaller the markers are on a phone. */
+const COMPACT = 0.8;
+/** How far a phone's first view may zoom in past the whole map (2^1.5: about three times as large). */
+const COVER_MAX = 1.5;
+
+export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect, fly, room, compact = false, controlsRef }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const overlay = useRef<L.ImageOverlay | null>(null);
   const group = useRef<L.LayerGroup | null>(null);
   const select = useRef(onSelect);
   const roomRef = useRef(room);
+  const compactRef = useRef(compact);
+  const pinsRef = useRef(pins);
   const fitRef = useRef<((animate?: boolean) => void) | null>(null);
   useImperativeHandle(
     controlsRef,
@@ -78,6 +97,8 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
   useLayoutEffect(() => {
     select.current = onSelect;
     roomRef.current = room;
+    compactRef.current = compact;
+    pinsRef.current = pins;
   });
   const bounds = L.latLngBounds([-plan.height, 0], [0, plan.width]);
 
@@ -110,8 +131,29 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
       map.fitBounds(b, { paddingTopLeft: topLeft, paddingBottomRight: bottomRight, animate });
       map.setMinZoom(map.getZoom() - 1);
     };
-    fit();
-    const frame = requestAnimationFrame(() => fit());
+    // The first view. On a phone the whole map is a thin strip, so it starts zoomed in until the
+    // picture fills the free height (at most COVER_MAX levels), centred on the open quests' places;
+    // the fit button shows the whole map.
+    const start = () => {
+      fit();
+      if (!compactRef.current) return;
+      const [left, bottom, right] = roomRef.current;
+      const size = map.getSize();
+      const free = L.point(size.x - left - right - 24, size.y - bottom - 24);
+      if (free.x <= 0 || free.y <= 0) return;
+      const contain = map.getZoom();
+      const cover = Math.log2(Math.max(free.x / plan.width, free.y / plan.height));
+      const zoom = Math.min(Math.max(cover, contain), contain + COVER_MAX);
+      if (zoom - contain < 0.05) return;
+      const open = pinsRef.current.filter((p) => !p.done);
+      const spots = (open.length ? open : pinsRef.current).map((p) => at(p.pin.x, p.pin.y));
+      const center = spots.length ? L.latLngBounds(spots).getCenter() : b.getCenter();
+      // The free part of the screen is above the panel (and beside the tools): centre it there.
+      const point = map.project(center, zoom).add(L.point((right - left) / 2, bottom / 2));
+      map.setView(map.unproject(point, zoom), zoom, { animate: false });
+    };
+    start();
+    const frame = requestAnimationFrame(() => start());
     group.current = L.layerGroup().addTo(map);
     map.on('click', () => select.current(null));
     mapRef.current = map;
@@ -147,7 +189,7 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
     plan.markers.forEach((mk, index) => {
       const layer = layerOf(mk.kind);
       if (!layers.has(layer.id)) return;
-      const size = SMALL.has(layer.id) ? 16 : 24;
+      const size = Math.round((SMALL.has(layer.id) ? 16 : 24) * (compact ? COMPACT : 1));
       const isSel = sel?.type === 'marker' && sel.index === index;
       const m = L.marker(at(mk.x, mk.y), {
         icon: icon(layer.glyph, layer.color, isSel ? size + 6 : size, { sel: isSel, dim: !!focus }),
@@ -158,7 +200,7 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
         L.DomEvent.stopPropagation(e);
         select.current({ type: 'marker', index });
       });
-      m.bindTooltip(mk.title, { direction: 'top', offset: [0, -size / 2], className: 'mlabel' });
+      m.bindTooltip(text(mk.title), { direction: 'top', offset: [0, -size / 2], className: 'mlabel' });
       g.addLayer(m);
     });
     if (layers.has('quests')) {
@@ -166,7 +208,12 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
         const isSel = sel?.type === 'pin' && sel.taskId === p.taskId && sel.index === p.index;
         const dim = !!focus && focus !== p.taskId;
         const m = L.marker(at(p.pin.x, p.pin.y), {
-          icon: icon(PIN_GLYPH[p.pin.reason], 'var(--c-quest)', isSel ? 38 : 30, { sel: isSel, dim, quest: true, done: p.done }),
+          icon: icon(PIN_GLYPH[p.pin.reason], 'var(--c-quest)', Math.round((isSel ? 38 : 30) * (compact ? COMPACT : 1)), {
+            sel: isSel,
+            dim,
+            quest: true,
+            done: p.done,
+          }),
           zIndexOffset: isSel ? 2000 : dim ? 500 : 1000,
           keyboard: false,
           title: `${p.name}: ${p.pin.title}`,
@@ -175,7 +222,7 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
           L.DomEvent.stopPropagation(e);
           select.current({ type: 'pin', taskId: p.taskId, index: p.index });
         });
-        m.bindTooltip(`${p.name}: ${p.pin.title}`, { direction: 'top', offset: [0, -16], className: 'mlabel' });
+        m.bindTooltip(text(`${p.name}: ${p.pin.title}`), { direction: 'top', offset: [0, -16], className: 'mlabel' });
         g.addLayer(m);
         if (p.pin.r && !p.done) {
           g.addLayer(
@@ -192,7 +239,7 @@ export default function LMap({ plan, quality, layers, pins, sel, focus, onSelect
         }
       }
     }
-  }, [plan, layers, pins, sel, focus]);
+  }, [plan, layers, pins, sel, focus, compact]);
 
   useEffect(() => {
     const map = mapRef.current;

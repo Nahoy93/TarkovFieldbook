@@ -10,10 +10,11 @@ import { useM } from '../App.tsx';
 import { setTaskMark } from '../app/actions.ts';
 import { Ico } from '../app/icons.tsx';
 import { fold, isActive } from '../app/model.ts';
-import { go } from '../app/route.ts';
+import { go, href } from '../app/route.ts';
+import { searchIndex } from '../app/search.ts';
 import { reasonText } from '../app/text.ts';
 import { Av, Chk, Status, Step, typing, useMedia, useUI, WIDE } from '../app/ui.tsx';
-import type { GameData, GameEvent, Task } from '../data/types.ts';
+import type { GameEvent, Task } from '../data/types.ts';
 import { daysLeft, localDay } from '../domain/events.ts';
 import { isChosenAway, isQuestSort, QUEST_SORTS, sortQuests, type QuestSort } from '../domain/quests.ts';
 import { num, useFormat } from '../format.ts';
@@ -64,31 +65,6 @@ export const useQuestFilters = create<Filters>((set) => ({
   clear: () => set({ q: '', trader: null, mapId: '', kappa: false, lk: false, event: null }),
 }));
 
-const searchCache = new WeakMap<GameData, Map<string, string>>();
-function searchIndex(data: GameData) {
-  let index = searchCache.get(data);
-  if (!index) {
-    const trader = new Map(data.traders.map((t) => [t.id, t.name]));
-    const map = new Map(data.maps.map((m) => [m.id, m.name]));
-    index = new Map(
-      data.tasks.map((t) => [
-        t.id,
-        fold(
-          [
-            t.name,
-            trader.get(t.traderId),
-            t.mapId && map.get(t.mapId),
-            ...t.objectives.map((o) => `${o.description} ${(o.items ?? []).map((i) => i.name).join(' ')} ${o.questItem?.name ?? ''}`),
-            ...t.keys.flatMap((k) => k.keys.map((i) => i.name)),
-          ].join(' '),
-        ),
-      ]),
-    );
-    searchCache.set(data, index);
-  }
-  return index;
-}
-
 export default function Quests({ id }: { id?: string }) {
   const { t } = useTranslation();
   const m = useM();
@@ -98,7 +74,7 @@ export default function Quests({ id }: { id?: string }) {
   const wide = useMedia(WIDE);
   const index = searchIndex(m.b.data);
   const search = useRef<HTMLInputElement>(null);
-  const rows = useRef(new Map<string, HTMLDivElement>());
+  const rows = useRef(new Map<string, HTMLLIElement>());
 
   // A chosen event can be gone after a switch of game mode.
   let event: EventFilter = null;
@@ -303,7 +279,7 @@ export default function Quests({ id }: { id?: string }) {
               {trader && (
                 <div className="ghead">
                   <Av trader={trader} />
-                  <h3>{trader.name}</h3>
+                  <h2>{trader.name}</h2>
                   <span className="cnt">{g.tasks.length}</span>
                   <span className="grow" />
                   {trader.levels.length > 1 && (
@@ -321,18 +297,18 @@ export default function Quests({ id }: { id?: string }) {
                   )}
                 </div>
               )}
-              <div role="listbox" aria-label={trader ? t('quests.fromTrader', { trader: trader.name }) : t('nav.quests')}>
+              <ul className="qlist" aria-label={trader ? t('quests.fromTrader', { trader: trader.name }) : g.event ? g.event.name : t('nav.quests')}>
                 {g.tasks.map((task) => (
                   <Row key={task.id} task={task} selected={task.id === id} refCb={(el) => (el ? rows.current.set(task.id, el) : rows.current.delete(task.id))} />
                 ))}
-              </div>
+              </ul>
             </section>
           );
         })}
 
         {!list.length && event === null && (
           <div className="empty">
-            <h3>{f.show === 'todo' && !filtered ? t('quests.nothingToDo') : t('quests.noneHere')}</h3>
+            <h2>{f.show === 'todo' && !filtered ? t('quests.nothingToDo') : t('quests.noneHere')}</h2>
             <p>{filtered ? t('quests.tryFilter') : t('quests.tryTab')}</p>
           </div>
         )}
@@ -364,7 +340,7 @@ export default function Quests({ id }: { id?: string }) {
           <aside className="detail">
             <div className="dempty">
               <Ico n="quests" />
-              <h3 style={{ color: 'var(--tx)' }}>{t('quests.pick')}</h3>
+              <h2 style={{ color: 'var(--tx)' }}>{t('quests.pick')}</h2>
               <p>{t('quests.pickHint')}</p>
             </div>
           </aside>
@@ -398,7 +374,7 @@ function EventHeader({ event, shown, total }: { event: GameEvent; shown: number;
   return (
     <header className={`evh${event.kind === 'season' ? ' season' : ''}`}>
       <div className="evt">
-        <h3>{event.name}</h3>
+        <h2>{event.name}</h2>
         <span className={`chip ${event.kind === 'season' ? 'info' : 'warn'}`}>{t(`quests.eventKind.${event.kind}`)}</span>
         {dates && <span className="mut">{dates}</span>}
         {left !== undefined && left >= 0 && <span className="chip bad">{left === 0 ? t('quests.endsToday') : t('quests.daysLeft', { count: left })}</span>}
@@ -408,7 +384,7 @@ function EventHeader({ event, shown, total }: { event: GameEvent; shown: number;
       </div>
       {event.changes?.length ? (
         <div className="evc">
-          <h4>{t(`quests.eventChanges.${event.kind}`)}</h4>
+          <h3>{t(`quests.eventChanges.${event.kind}`)}</h3>
           <ul lang="en">
             {event.changes.map((text) => (
               <li key={text}>{change(text)}</li>
@@ -424,7 +400,11 @@ function EventHeader({ event, shown, total }: { event: GameEvent; shown: number;
   );
 }
 
-function Row({ task, selected, refCb }: { task: Task; selected: boolean; refCb: (el: HTMLDivElement | null) => void }) {
+/**
+ * A quest in the list: the box marks it done, and the name is a link that opens it (it covers the
+ * whole row, so a click anywhere on the row opens the quest).
+ */
+function Row({ task, selected, refCb }: { task: Task; selected: boolean; refCb: (el: HTMLLIElement | null) => void }) {
   const { t } = useTranslation();
   const m = useM();
   const p = m.profile;
@@ -435,16 +415,7 @@ function Row({ task, selected, refCb }: { task: Task; selected: boolean; refCb: 
   const why = s.status === 'locked' ? s.reasons[0] : undefined;
   const events = m.taskEvents.get(task.id) ?? [];
   return (
-    <div
-      ref={refCb}
-      className={`qrow is-${s.status}`}
-      role="option"
-      aria-selected={selected}
-      aria-label={task.name}
-      tabIndex={0}
-      onClick={() => go('quests', task.id)}
-      onKeyDown={(e) => e.key === 'Enter' && go('quests', task.id)}
-    >
+    <li ref={refCb} className={`qrow is-${s.status}${selected ? ' sel' : ''}`}>
       <Chk
         on={done}
         label={done ? t('quests.isDone', { quest: task.name }) : t('quests.markDoneOf', { quest: task.name })}
@@ -452,7 +423,9 @@ function Row({ task, selected, refCb }: { task: Task; selected: boolean; refCb: 
       />
       <div className="nm-wrap">
         <div className="t">
-          <b>{task.name}</b>
+          <a className="qlink" href={href('quests', task.id)} aria-current={selected ? 'true' : undefined}>
+            <b>{task.name}</b>
+          </a>
           {task.kappa && (
             <span className="kap" title={t('quests.forKappa')}>
               <Ico n="star" className="sm" />
@@ -498,6 +471,6 @@ function Row({ task, selected, refCb }: { task: Task; selected: boolean; refCb: 
         {task.rewards.xp > 0 && <span className="xp hidem">{num(task.rewards.xp)} XP</span>}
         <Ico n="right" className="sm chev" />
       </div>
-    </div>
+    </li>
   );
 }
