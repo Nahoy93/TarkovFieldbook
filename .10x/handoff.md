@@ -2,6 +2,25 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** improvements, step 4, second part: which objective a guide's place is for, approved by hand in a review view (K3b, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 3"), on top of K6; the cultist circles follow in the same pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- `npm run data` (real data), then `npm run places:review` and http://localhost:5199: the list (99 quests on a map), the map filter and the search; a quest's objectives with their states; the map with the numbered pins, and a guide picture beside it.
+- Tick another objective for a pin: it asks for a why, then says "Sparas för mål …"; Spara changes only that quest and map in `scripts/data/objective-places.json`. "Lägg till en plats" and a click on the map add a place; "Ta bort" removes it.
+- `npm run data` again: no "Approved places that no longer apply" warning. On the map, Provocation (Interchange) shows its places under each objective, and Golden Swag's room 303 (Customs) is under both objectives, its card saying "Platsen hör till alla de här målen".
+- http://127.0.0.1:5199 works too; a request with another host name gets 403.
+
+**What to review**
+- `applyPlaces`, `isPlace` and `placesCheck` in `scripts/data/objective-places.ts`, and where `buildMapData` and `placesWarnings` use them.
+- `propose` and `reviewCases` in `scripts/guide-places/proposals.ts`; `savePlaces`, `isSaved` and the host and origin checks in `scripts/guide-places/review.ts`.
+- `pinObjectives` and `pinChoices` in `src/map/quests.ts`, and their use in `src/pages/MapPage.tsx`.
+- The 57 approvals and their `why` in `scripts/data/objective-places.json`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 4, second part: the containers that may hold what you need)
+
 **Feature:** improvements, step 4, second part: the containers that may hold what you need (K6, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 2"), built on top of step 7's second part; K3b and the cultist circles follow in the same pull request
 
 **What to test**
@@ -16,8 +35,6 @@
 - `placeKey`, `markerPlaces`, `lootByPlace` and `lootAt` in `src/map/loot.ts`; the names `SAME` makes one.
 - `limit` and the fly in `src/pages/LMap.tsx` (the bounds set again when the panel opens or closes; a fly no wider than the map).
 - The two-column rule for `.mtools .grp` in `src/styles/more.css`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 7, second part: where items are found, crafts and barters)
 

@@ -1,6 +1,6 @@
 # Improvements, step 4: the map
 
-Step 4 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1.md`): K3a, K7, K4, K6, K9, K3b. The first part needed no outside source and is in a pull request; the rest (the cultist circles of K4, K6, K9 and K3b) needed a look at the wiki first, and K6 is built (part 2 below). The owner allowed one temporary run in CI for it ("Wikin, TarkovMonitor och id", 13 Dec 2026), because the sandbox gets 403 from the wiki. It ran on 14 Dec 2026, and the owner was told what it read.
+Step 4 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1.md`): K3a, K7, K4, K6, K9, K3b. The first part needed no outside source and is in a pull request; the rest (the cultist circles of K4, K6, K9 and K3b) needed a look at the wiki first, and K6 and K3b are built (parts 2 and 3 below). The owner allowed one temporary run in CI for it ("Wikin, TarkovMonitor och id", 13 Dec 2026), because the sandbox gets 403 from the wiki. It ran on 14 Dec 2026, and the owner was told what it read.
 
 ## What was built
 
@@ -66,3 +66,31 @@ Built on top of step 7's second part (`items.json`, F10), on branch `step-4b`, f
 - Checked on the saved real data in a browser:
   - desktop, Customs: "Behövs" shows 16 of 20 container types; a container's card lists what it may hold; an item's button shows its places and flies to them;
   - phone (390 by 664), Reserve and Customs: the item's places above the open panel, the buttons in two columns, the map sliding back when the panel folds.
+
+## Part 3: more guide places (K3b)
+
+Built on top of part 2, on branch `step-4b`, for the same pull request. The proposal was a tool that proposes places from the wiki's guide text and pictures, approved in a simple view. The research showed the gap is less missing places than links: of the 460 pairs of an objective that sends you to a place and a map in the saved real data, 79 had only the quest's other pins (a key's door, for the quest as a whole) and 230 only a guide's place that could be for several objectives.
+
+- **Places approved by hand** (`scripts/data/objective-places.json`, `scripts/data/objective-places.ts`, `applyPlaces` in `buildMapData`):
+  - By quest id, the places approved by hand, each with the objectives it is for (by their text on the wiki, loosely) and why.
+  - A place without a radius is a pin's: the pin within 40 map units (`NEAR`) is linked to its objectives, over the link the words gave. A place with a radius was added where no pin was, with a name and the guide picture that shows it, and becomes a pin.
+  - A pin for several objectives keeps them (`QuestPin.objectives`): each objective in the panel shows it, its card says "Platsen hör till alla de här målen" and offers each, and it is done once all are ticked (`pinObjectives`, `pinChoices`, `linkPins` in `src/map/quests.ts`).
+  - The data step warns about approvals whose quest or objective the wiki no longer has as written, or whose pin moved more than 40 units or went (`placesCheck`, `placesWarnings`), and leaves those out.
+- **The proposals and the review view** (`scripts/guide-places/proposals.ts`, `review.ts`, `review.html`; `npm run places:review`, after `npm run data`):
+  - For each quest and map where an objective that sends you to a place has no place of its own: its objectives and their state (own, shared, offered by a guide's place, none), the map with the numbered pins, and the guide's pictures, one at a time beside the map.
+  - Each pin says what it is for now and what the words propose: the objectives that share the most words with its name, its picture's caption and section, and the captions that name it. A guide's place with no words in common proposes what it offers.
+  - Ticking objectives and writing why saves the pin as approved; a click on the map adds a place. Unticking an approved pin removes the approval. Edits are kept while another quest is open.
+  - The server answers only at `localhost:5199` or `127.0.0.1:5199` (not to another host name pointed at the computer), takes saves only from its own page, checks each save (objectives, a why, the map, a known quest) and writes only the file.
+- **The first review, 14 Dec 2026, from the text alone** (the objectives, the pins' names and the captions; the sandbox cannot load the pictures): 57 places for 43 quests, 28 of them shared by several objectives. It also undid two wrong links of K3a: a picture with several places whose guide section names one objective (Inventory Files, Shooting Cans) now has them shared.
+- Effect on the 460 pairs: a place of its own 146 → 156, shared 0 → 47, offered by a guide's place 230 → 222, only the quest's other pins 79 → 30, nothing to show 5 → 5. The view leaves 99 quests on a map to review (247 with the others), mostly where the guide's pictures decide.
+
+## Part 3: deviations, trade-offs and risks
+
+- Not a tool that finds new places in the pictures: the places were there (the guide places of 29 Nov 2026 and the wiki's markers); what was missing was which objective each is for. The view adds a place by hand where one is missing.
+- The first 57 approvals are only as good as the words they came from. Those that need the pictures are left for the owner's review in the view, on a computer that can load the wiki.
+- An approval of a pin is found again by its position. A wiki edit that moves a door or a key more than 40 units drops the approval, with a warning, until it is approved again.
+- A place added within 40 units of a pin becomes that pin's approval (the view says so).
+- Objectives are kept by their text: a wiki edit of an objective's words drops the approval, with a warning, rather than linking the wrong objective.
+- The view is a page in plain JavaScript served by Node, with no tests of its own in a browser; its saving rules (`savePlaces`, `isSaved`) and the cases (`reviewCases`, `propose`) are tested.
+- Tests: 354 (336 before): `scripts/data/objective-places.test.ts`, `scripts/guide-places/proposals.test.ts` and `review.test.ts`, places in `build-maps.test.ts` and `checks.test.ts`, shared places in `src/map/quests.test.ts`, and an app test of a place shared by two objectives.
+- Checked with the saved real data in a browser (wiki pictures blocked): the list and its filters, a pin linked again with a why and saved, the proposal's button, a place added and removed, a save with a place added, edits kept across quests, the warnings, and the refusals (another host name, another site, a save without a why or for an unknown quest).
