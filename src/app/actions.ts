@@ -56,6 +56,13 @@ export function setTaskMark(m: Model, taskId: string, mark: 'done' | 'failed' | 
   else toast({ title: i18n.t('toast.reset', { quest: t.name }), icon: 'undo', undo: restore(before) });
 }
 
+/** A quest started in the game, or not any more: started quests come first on the maps and the overview. */
+export function setStarted(m: Model, taskId: string, on: boolean) {
+  const before = current();
+  useStore.getState().setStarted(taskId, on);
+  toast({ title: i18n.t(on ? 'toast.started' : 'toast.notStarted', { quest: m.taskName(taskId) }), icon: on ? 'play' : 'undo', undo: restore(before) });
+}
+
 /** For players who start mid-wipe: the quest and everything before it. */
 export function markChain(m: Model, taskId: string) {
   const before = current();

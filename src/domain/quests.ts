@@ -14,6 +14,8 @@ export interface QuestProgress {
   tasks: Record<string, TaskMark>;
   /** Loyalty level per trader id; a missing trader is at level 1. */
   traders?: Record<string, number>;
+  /** Quests the player has started. */
+  started?: Record<string, true>;
 }
 
 export type LockReason =
@@ -93,8 +95,8 @@ export function isForFaction(task: Task, faction: Faction | null): boolean {
  * A requirement lists the statuses of another quest that unlock this one:
  * - "complete": the other quest is marked done
  * - "failed": the other quest is marked failed
- * - "active": the other quest has been started. Starting is not tracked, so an available
- *   (or done) quest counts as started.
+ * - "active": the other quest has been started. A player need not mark quests started, so an
+ *   available (or done) quest counts as started too.
  * Requirements on quests that are not in the data are ignored.
  */
 export function computeTaskStates(tasks: Task[], progress: QuestProgress): Map<string, TaskState> {
@@ -108,7 +110,7 @@ export function computeTaskStates(tasks: Task[], progress: QuestProgress): Map<s
     return statuses.some((status) => {
       if (status === 'complete') return mark === 'done';
       if (status === 'failed') return mark === 'failed';
-      if (status === 'active') return mark === 'done' || (!mark && stateOf(prerequisite).status === 'available');
+      if (status === 'active') return mark === 'done' || (!mark && (!!progress.started?.[prerequisite.id] || stateOf(prerequisite).status === 'available'));
       return false;
     });
   };

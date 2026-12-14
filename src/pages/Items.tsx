@@ -6,13 +6,13 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { Ico } from '../app/icons.tsx';
+import NeedRow from '../app/NeedRow.tsx';
 import { fold, keepInfo, needKey } from '../app/model.ts';
 import { go, href } from '../app/route.ts';
-import { Bar, Fir, ItemIcon, Seg, Step } from '../app/ui.tsx';
+import { Fir, ItemIcon, Seg } from '../app/ui.tsx';
 import type { ItemRef } from '../data/types.ts';
 import { isCurrency, type ItemNeed } from '../domain/items.ts';
 import { num } from '../format.ts';
-import { useStore } from '../state/store.ts';
 
 type Scope = 'next' | 'all';
 type Source = 'any' | 'task' | 'hideout';
@@ -21,7 +21,6 @@ export default function Items({ id }: { id?: string }) {
   const { t } = useTranslation();
   const m = useM();
   const p = m.profile;
-  const setCollected = useStore((s) => s.setCollected);
   const [scope, setScope] = useState<Scope>('next');
   const [source, setSource] = useState<Source>('any');
   const [fir, setFir] = useState(false);
@@ -50,42 +49,7 @@ export default function Items({ id }: { id?: string }) {
     return [...new Set(names)].join(' · ');
   };
 
-  const row = (n: ItemNeed) => {
-    const have = p.items[n.key] ?? 0;
-    const done = have >= n.count;
-    return (
-      <div className={`irow${done ? ' full' : ''}`} key={n.key}>
-        <ItemIcon item={n.item} size={36} />
-        <div className="iname">
-          <div className="nl">
-            <a className="nm lnk" href={href('items', n.item.id)}>
-              {n.item.name}
-              {n.alternatives.length > 0 && <small> {t('items.orOthers', { count: n.alternatives.length })}</small>}
-            </a>
-            {n.foundInRaid && <Fir />}
-          </div>
-          <div className="src">{where(n)}</div>
-        </div>
-        <div className="prog">
-          <Bar p={have / n.count} ok={done} />
-        </div>
-        <span className="cnt">
-          <Step sm value={Math.min(have, n.count)} max={n.count} onChange={(v) => setCollected(n.key, v)} label={n.item.name} />
-          <button
-            type="button"
-            className="of"
-            aria-pressed={done}
-            aria-label={`${Math.min(have, n.count)}/${n.count} · ${t('items.collected', { name: n.item.name })}`}
-            title={t('items.collectedTitle')}
-            onClick={() => setCollected(n.key, done ? 0 : n.count)}
-          >
-            {Math.min(have, n.count)}
-            <small>/{n.count}</small>
-          </button>
-        </span>
-      </div>
-    );
-  };
+  const row = (n: ItemNeed) => <NeedRow key={n.key} need={n} sub={where(n)} />;
 
   return (
     <div className="page">

@@ -36,3 +36,12 @@ export function stationState(station: HideoutStation, stations: HideoutStation[]
   });
   return { station, current, max: maxLevel(station), next, missing };
 }
+
+/**
+ * The skill levels a hideout level needs that the player does not have. Skills count only once the
+ * player has entered one: before that nothing is missing.
+ */
+export function missingSkills(needs: { name: string; level: number }[], skills: Record<string, number>): { name: string; level: number }[] {
+  if (!Object.keys(skills).length) return [];
+  return needs.filter((r) => (skills[r.name] ?? 0) < r.level);
+}

@@ -14,6 +14,8 @@ describe('sanitizeProfile', () => {
         traders: { prapor: 3, therapist: 1, skier: 'x', jaeger: 40 },
         items: { salewa: 3, junk: Number.NaN },
         objectives: { 'debut-1': true, 'debut-2': false, '<script>': true },
+        started: { checking: true, a: true, shootout: 'yes' },
+        skills: { Endurance: 3.6, Attention: 80, '<b>': 2, Strength: 0 },
         source: 'logs',
         accountId: '1234567',
       }),
@@ -26,6 +28,9 @@ describe('sanitizeProfile', () => {
       items: { salewa: 3 },
       story: { goal: null, choices: {}, checks: {} },
       objectives: { 'debut-1': true },
+      // A quest marked done is no longer started.
+      started: { checking: true },
+      skills: { Endurance: 3, Attention: 51 },
       source: 'logs',
       accountId: '1234567',
     });

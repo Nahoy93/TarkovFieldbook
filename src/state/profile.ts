@@ -17,6 +17,8 @@ export const MAX_LEVEL = 79;
 const MAX_STATION_LEVEL = 10;
 const MAX_TRADER_LEVEL = 10;
 const MAX_ITEM_COUNT = 10_000_000;
+/** The highest level a character skill reaches in the game. */
+export const MAX_SKILL_LEVEL = 51;
 
 /** Progress for one game mode. PvP, PvE and the seasonal mode are tracked separately (separate characters). */
 export interface Profile {
@@ -32,6 +34,13 @@ export interface Profile {
   story: StoryProgress;
   /** Ticked objectives of quests not done yet, by objective id. */
   objectives: Record<string, true>;
+  /** Quests the player has started (accepted from the trader) and not finished, by quest id. */
+  started: Record<string, true>;
+  /**
+   * Character skill levels by the wiki's skill name ("Endurance"), as far as the player entered them.
+   * Once one is entered, the hideout counts its skill requirements.
+   */
+  skills: Record<string, number>;
   /** The example profile, or progress read from the game's logs. */
   source?: ProfileSource;
   /** The game account the logs named. */
@@ -65,6 +74,8 @@ export const emptyProfile = (): Profile => ({
   items: {},
   story: emptyStory(),
   objectives: {},
+  started: {},
+  skills: {},
 });
 
 export function defaultLang(): Lang {
@@ -91,6 +102,14 @@ function counts(value: unknown, max: number): Record<string, number> {
   return out;
 }
 
+/** Ids that are on (objectives ticked, quests started). */
+function flags(value: unknown): Record<string, true> {
+  const out: Record<string, true> = {};
+  if (!isObject(value)) return out;
+  for (const [id, on] of Object.entries(value)) if (on === true && /^[\w:.-]{1,120}$/.test(id)) out[id] = true;
+  return out;
+}
+
 /** Accepts anything (saved data, an imported file) and keeps only valid values. */
 export function sanitizeProfile(value: unknown): Profile {
   if (!isObject(value)) return emptyProfile();
@@ -98,10 +117,12 @@ export function sanitizeProfile(value: unknown): Profile {
   if (isObject(value.tasks)) {
     for (const [id, mark] of Object.entries(value.tasks)) if (mark === 'done' || mark === 'failed') tasks[id] = mark;
   }
-  const objectives: Record<string, true> = {};
-  if (isObject(value.objectives)) {
-    for (const [id, on] of Object.entries(value.objectives)) if (on === true && /^[\w:.-]{1,120}$/.test(id)) objectives[id] = true;
-  }
+  const objectives = flags(value.objectives);
+  const started = flags(value.started);
+  // A quest that is done or failed is no longer under way.
+  for (const id of Object.keys(started)) if (tasks[id]) delete started[id];
+  const skills: Record<string, number> = {};
+  for (const [name, level] of Object.entries(counts(value.skills, MAX_SKILL_LEVEL))) if (/^[\w .'-]{1,40}$/.test(name)) skills[name] = level;
   const profile: Profile = {
     faction: value.faction === 'usec' || value.faction === 'bear' ? value.faction : null,
     level: clampLevel(value.level),
@@ -111,6 +132,8 @@ export function sanitizeProfile(value: unknown): Profile {
     items: counts(value.items, MAX_ITEM_COUNT),
     story: sanitizeStory(value.story),
     objectives,
+    started,
+    skills,
   };
   if (value.source === 'demo' || value.source === 'logs') profile.source = value.source;
   if (typeof value.accountId === 'string' && /^\d{1,20}$/.test(value.accountId)) profile.accountId = value.accountId;
@@ -184,7 +207,7 @@ export async function parseImport(text: string, fallback: Settings): Promise<Imp
 /* ---------- Undo one change at a time ---------- */
 
 /** The parts of a profile a mark changes, keyed by id. */
-const KEYED = ['tasks', 'hideout', 'traders', 'items', 'objectives'] as const;
+const KEYED = ['tasks', 'hideout', 'traders', 'items', 'objectives', 'started', 'skills'] as const;
 type Keyed = (typeof KEYED)[number];
 
 /** One value to put back: a keyed entry (`undefined` removes it) or the faction or level. */

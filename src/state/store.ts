@@ -10,6 +10,7 @@ import {
   defaultSettings,
   EXPORT_VERSION,
   emptyProfile,
+  MAX_SKILL_LEVEL,
   sanitizeState,
   type Lang,
   type MapQuality,
@@ -25,8 +26,12 @@ export interface Store extends SavedState {
   setOnboarded: (onboarded: boolean) => void;
   setFaction: (faction: Faction | null) => void;
   setLevel: (level: number) => void;
-  /** Sets or clears marks for the active mode. `null` clears. */
+  /** Sets or clears marks for the active mode. `null` clears. A quest marked done or failed is no longer started. */
   markTasks: (marks: Record<string, TaskMark | null>) => void;
+  /** Marks a quest of the active mode as started (accepted from the trader), or not. */
+  setStarted: (taskId: string, on: boolean) => void;
+  /** A character skill's level in the active mode; 0 removes it. */
+  setSkill: (name: string, level: number) => void;
   setStationLevel: (stationId: string, level: number) => void;
   /** Loyalty level with a trader; 1 (the start) is not stored. */
   setTraderLevel: (traderId: string, level: number) => void;
@@ -64,11 +69,29 @@ export const useStore = create<Store>()(
         markTasks: (marks) =>
           update((p) => {
             const tasks = { ...p.tasks };
+            const started = { ...p.started };
             for (const [id, mark] of Object.entries(marks)) {
-              if (mark) tasks[id] = mark;
-              else delete tasks[id];
+              if (mark) {
+                tasks[id] = mark;
+                delete started[id];
+              } else delete tasks[id];
             }
-            return { ...p, tasks };
+            return { ...p, tasks, started };
+          }),
+        setStarted: (taskId, on) =>
+          update((p) => {
+            const started = { ...p.started };
+            if (on) started[taskId] = true;
+            else delete started[taskId];
+            return { ...p, started };
+          }),
+        setSkill: (name, level) =>
+          update((p) => {
+            const skills = { ...p.skills };
+            const n = Math.min(MAX_SKILL_LEVEL, Math.floor(level));
+            if (n > 0) skills[name] = n;
+            else delete skills[name];
+            return { ...p, skills };
           }),
         setStationLevel: (stationId, level) =>
           update((p) => ({ ...p, hideout: { ...p.hideout, [stationId]: Math.max(0, Math.floor(level)) } })),

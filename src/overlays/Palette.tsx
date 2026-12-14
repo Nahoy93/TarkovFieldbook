@@ -101,6 +101,7 @@ export default function Palette() {
       { key: 'go-hideout', group: 'commands', title: t('palette.go', { page: t('nav.hideout') }), icon: ic('hideout'), run: done(() => go('hideout')) },
       { key: 'go-items', group: 'commands', title: t('palette.go', { page: t('nav.items') }), icon: ic('items'), run: done(() => go('items')) },
       { key: 'go-story', group: 'commands', title: t('palette.go', { page: t('nav.story') }), icon: ic('story'), run: done(() => go('story')) },
+      { key: 'go-goals', group: 'commands', title: t('palette.go', { page: t('nav.goals') }), icon: ic('star'), run: done(() => go('goals')) },
       {
         key: 'import',
         group: 'commands',
