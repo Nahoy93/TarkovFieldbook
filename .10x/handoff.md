@@ -2,7 +2,31 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** faction, level and loyalty from the game's log (see `.10x/decisions/sde/redesign.md`, "Faction, level and loyalty from the log"), a pull request on top of the redesign (#5)
+**Feature:** improvements, step 1 of 7: design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), a pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- On a phone (or 390 × 844): the map starts zoomed in around the open quests above the panel and "Visa hela kartan" shows it all; check boxes, chips and the LL buttons are easy to hit.
+- Ctrl K and type "gas analyzer" at once on a fresh page: nothing is lost; "dorms" finds quests whose objectives are there.
+- Open search or the settings panel and press Back: it closes and the page stays. Open a panel, go to another page, press Back: the page before.
+- Mark two quests done, undo the first toast: the second stays done.
+- Seasonal mode, Settings: "Ny säsong" archives the season and starts over; bring it back, remove it, undo each.
+- Chrome or Edge: follow the game, reload: it follows again, or the top bar's "Fortsätt följa" asks.
+- Settings → Backup: save a copy, the date shows; with `tarkovfieldbook.backupAt` 15 days back the overview reminds.
+- The built site with live data: no CSP errors in the console, map pictures and station pictures load.
+- After the merge: the next scheduled run's keepalive job succeeds.
+
+**What to review**
+- `src/app/back.ts` together with `go` in `src/app/route.ts` (history steps for panels).
+- `undoPatches` and `applyPatches` in `src/state/profile.ts`, and `restore` in `src/app/actions.ts`.
+- `start` in `src/pages/LMap.tsx` (the phone's first view).
+- `CSP` in `vite.config.ts` and the `keepalive` job in `.github/workflows/deploy.yml`.
+
+## Handoff history
+
+### SDE → QA / review (faction, level and loyalty from the log)
+
+**Feature:** faction, level and loyalty from the game's log (see `.10x/decisions/sde/redesign.md`, "Faction, level and loyalty from the log"), on main (#6)
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
@@ -12,8 +36,6 @@
 
 **What to review**
 - `summarize` and `logHints` in `src/app/logs.ts` (which character counts; the faction, level and loyalty a quest gives) and `raiseProfile` in `src/app/live.ts`.
-
-## Handoff history
 
 ### SDE → QA / review (redesign)
 
