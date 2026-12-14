@@ -39,13 +39,15 @@ Then start the app with the address (from the repository root): `VITE_SYNC_URL=h
 
 ## Putting it online
 
-It costs nothing on Cloudflare's free plan for a group of friends: each open app reads its own record about once a minute and each friend's every three minutes, far below the free plan's daily requests.
+It costs nothing on Cloudflare's free plan for a group of friends. The free plan allows 100,000 requests a day to Durable Objects and 5 GB of stored data, and its daily limits reset at 00:00 UTC. Each open app reads its own record about once a minute and each friend's every three minutes: five friends who play four hours a day make a few thousand requests. Above a limit, requests fail until the reset; the app then says it could not sync and tries again later.
 
-1. Create a free Cloudflare account and open **Workers & Pages** once, so the account gets its `workers.dev` subdomain.
-2. Create an API token: **My Profile → API Tokens → Create Token**, template **Edit Cloudflare Workers**, limited to your account.
-3. Copy the account ID (on the Workers & Pages overview).
+The steps follow Cloudflare's documentation as of 14 Dec 2026 ([GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/), [account and zone IDs](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/), [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/), [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing)).
+
+1. Create a free Cloudflare account and open **Workers & Pages**. Check that **Your subdomain** shows a `workers.dev` address; choose a name if it asks for one.
+2. Create an account API token: **Manage account → Account API tokens → Create Token**, under **Permission policies** the template **Edit Cloudflare Workers**, limited to your account. (A user token from **My Profile → API Tokens** with the same template works too.)
+3. Copy the account ID: **Workers & Pages → Account Details → Account ID**, or search the dashboard for "Copy account ID".
 4. In this repository on GitHub: **Settings → Secrets and variables → Actions → New repository secret**: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-5. Run the workflow **Deploy the sync server** (Actions tab, Run workflow). Its log ends with the server's address, `https://tarkovfieldbook-sync.<subdomain>.workers.dev`.
+5. Run the workflow **Deploy the sync server** (Actions tab, Run workflow). Its log ends with the server's address, `https://tarkovfieldbook-sync.<subdomain>.workers.dev`. If it says the account needs a `workers.dev` subdomain, do step 1 again.
 6. Add that address as a repository *variable* (same page, Variables tab): `SYNC_URL`.
 7. Run **Deploy to GitHub Pages** (or wait for the nightly run). The site then has the **Share and sync** tab in its settings, and its content security policy allows the server.
 
