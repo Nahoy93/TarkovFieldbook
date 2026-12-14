@@ -2,7 +2,25 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** improvements, step 1 of 7: design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), a pull request
+**Feature:** improvements, step 2 of 7: quests and planning (see `.10x/decisions/sde/improvements-batch-2.md`), on top of step 1 (#7)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- A quest's details: "Pågår" marks it started (toast with undo); the list gets a "Pågår" tab and a chip on the row; marking it done takes the mark away.
+- The overview with live data: start a quest on another map than the best one; that map becomes the best, with "1 påbörjad" among the reasons. The map panel shows the started quests with a switch to all active ones.
+- `#/goals/kappa` with live data: level 42 (Ragman LL4), LL4 with seven traders, Fence's reputation, 44 items for The Collector; ticking a quest or counting an item updates it. `#/goals/lightkeeper`: LL3 with six traders and the Tour chapter note.
+- The hideout: "Skills för hideouten" says not counted; entering one level counts all, and Water Collector 2 shows "Kräver Attention nivå 3" until Attention is 3.
+- The log folder with a quest started last: it is started after "Uppdatera min profil", and what it needs first is done.
+
+**What to review**
+- `mapWorth`, `goalChain` and `goalPlan` in `src/domain/plan.ts`, and where `buildModel` uses them.
+- The started mark through `markTasks` and `setStarted` (`src/state/store.ts`), the log import (`apply` in `src/overlays/SettingsSheet.tsx`) and `applyLiveEvent` (`src/app/live.ts`).
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 1: design and safety)
+
+**Feature:** improvements, step 1 of 7: design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), pull request #7
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
@@ -21,8 +39,6 @@
 - `undoPatches` and `applyPatches` in `src/state/profile.ts`, and `restore` in `src/app/actions.ts`.
 - `start` in `src/pages/LMap.tsx` (the phone's first view).
 - `CSP` in `vite.config.ts` and the `keepalive` job in `.github/workflows/deploy.yml`.
-
-## Handoff history
 
 ### SDE → QA / review (faction, level and loyalty from the log)
 

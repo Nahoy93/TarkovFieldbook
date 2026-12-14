@@ -1,0 +1,24 @@
+# Improvements, step 2: quests and planning
+
+Step 2 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1.md`): F1, F8, F9 and F14. No research was needed: everything comes from the snapshot the app already has.
+
+## What was built
+
+- **F1 Started quests** ("Pågår"): the profile has `started` (quest ids), next to the done and failed marks, so no saved progress moves to a new format; old saves get an empty list. A quest is marked started by hand (a toggle in its details), from the log folder (a quest whose last event is "started"; with "also mark everything before", what it needs first becomes done) and while following the game (a toast says so). Marking a quest done or failed takes the started mark away (`markTasks`, the log import, the live events). Undo covers it (`started` is one of the keyed parts in `undoPatches`).
+  - The quest list gets a "Pågår" tab once something is started, and a chip on the row.
+  - The maps put started quests first; the map panel shows only the started ones with a switch to all active ones, and the pins and the bring list follow the switch. A started quest is on the maps even if the app thinks it locked (a level not updated yet).
+  - A started quest meets another quest's "active" requirement (`computeTaskStates`); an available quest still does too, since players need not mark quests started.
+- **F8 Smarter map choice** (`mapWorth` in `src/domain/plan.ts`, used in `buildModel`): every active quest on a map counts 1, a started one 2 more, one Kappa needs (it or anything before it) 1 more, and half a point for each quest it opens, up to four. Ties go to more objectives left, then fewer keys to bring. The overview says why ("1 påbörjad", "1 quest för Kappa", "öppnar 5 quests till", "1 nyckel att ta med"), the map ranking shows the started counts, and one line under it says how the weights work.
+- **F9 Kappa and Lightkeeper planner** (`#/goals/kappa`, `#/goals/lightkeeper`, `src/pages/Goals.tsx`, loaded on demand): the goal's quests with everything they need done first (`goalChain`), and from the ones left (`goalPlan`): the level (a loyalty level the player lacks can ask for more: Ragman LL4 needs level 42), the loyalty levels with steppers, what the app does not track (Fence's reputation) and the wiki's text conditions, the quests left with a box to mark each done, and the items to hand over with counters (the items page's row, now `src/app/NeedRow.tsx`). The way in: links under the overview's progress, a banner on the quest list when the Kappa or Lightkeeper filter is on, and search ("Gå till Kappa och Lightkeeper"). The menu marks Quests while the planner is open.
+- **F14 Skills in the hideout** (`missingSkills` in `src/domain/hideout.ts`): the profile has `skills` (the wiki's skill name and level, at most 51). A card above the stations lists the skills the levels still to build need, with where, and a stepper each. Skills count once the player has entered one; until then nothing changes, so players who never fill them in see the hideout as before. A skill the player lacks locks the level like a missing station or loyalty level ("Kräver Attention nivå 3"), and the chips in a station's panel are green or red and open the card.
+
+## Deviations, trade-offs and risks
+
+- F1: the proposal named a new saved format; an extra list in the same format did it, so nothing is migrated.
+- F8: the app does not know which keys the player has, so keys only break ties and are shown; they do not lower a map's worth. Lightkeeper quests get no extra weight (the proposal named Kappa).
+- F9: a page instead of a panel, since the Kappa list has 44 items. The Kappa filter in the quest list shows the quests flagged for Kappa (11); the planner also counts what they need first (12 with Introduction), so the two counts can differ by the quests every player does early. Requirements change between patches (last in 1.1.0.0); the planner follows the wiki's snapshot.
+- F14: skills are entered by hand, since the game does not log them. Setting the last skill back to 0 stops the counting again.
+- The quest list's filters moved from `src/pages/Quests.tsx` to `src/app/filters.ts` (with `showQuests`), so the planner and the overview can open the list; that also removed one lint warning (7 now).
+- `.irow.full` no longer fades its text: only the picture and the bar step back (axe found the faded text at 4.41:1 in the planner).
+- The main chunk is 525 kB (164 kB gzip), up from 510 kB in step 1; the planner is its own chunk (6 kB). P4 was not picked.
+- Tests: 212 (202 before): `src/domain/plan.test.ts` (chains, the planner's sums, map worth), skills in `src/domain/hideout.test.ts`, the new profile fields in `src/state/profile.test.ts`, and four app tests (started quests, the best map and why, the planner, skills); the two log tests now expect the started quest.
