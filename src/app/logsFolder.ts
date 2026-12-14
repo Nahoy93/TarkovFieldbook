@@ -1,13 +1,15 @@
 /**
- * The game's Logs folder, remembered between visits: Chrome and Edge can keep a folder handle in
- * IndexedDB. Together with a flag for whether the player was following the game, the app can pick up
- * again after a reload, with one click when the browser wants its permission again.
+ * The game's Logs folder (and its Screenshots folder), remembered between visits: Chrome and Edge can
+ * keep a folder handle in IndexedDB. Together with a flag for whether the player was following the
+ * game, the app can pick up again after a reload, with one click when the browser wants its
+ * permission again.
  */
 import { local } from './safe.ts';
 
 const DB = 'tarkovfieldbook';
 const STORE = 'handles';
-const KEY = 'logs';
+/** The folders kept: the game's Logs folder, and its Screenshots folder (the player's position on the map). */
+type FolderKey = 'logs' | 'shots';
 const FLAG = 'tarkovfieldbook.follow';
 
 type Permission = 'granted' | 'denied' | 'prompt';
@@ -41,23 +43,30 @@ async function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => I
 
 const hasDb = () => typeof indexedDB !== 'undefined';
 
-export async function saveFolder(folder: LogsFolder): Promise<void> {
+export async function saveFolder(folder: LogsFolder, key: FolderKey = 'logs'): Promise<void> {
   if (!hasDb()) return;
   try {
-    await run('readwrite', (s) => s.put(folder, KEY));
+    await run('readwrite', (s) => s.put(folder, key));
   } catch {
     // A private window can refuse it: the folder is then asked for again next time.
   }
 }
 
-export async function savedFolder(): Promise<LogsFolder | null> {
+export async function savedFolder(key: FolderKey = 'logs'): Promise<LogsFolder | null> {
   if (!hasDb()) return null;
   try {
-    return ((await run('readonly', (s) => s.get(KEY))) as LogsFolder | undefined) ?? null;
+    return ((await run('readonly', (s) => s.get(key))) as LogsFolder | undefined) ?? null;
   } catch {
     return null;
   }
 }
+
+/** Whether the browser can read a folder on the computer: Chrome and Edge on a computer can. */
+export const canFollow = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+
+/** Asks the player for a folder (the browser's own folder picker); `id` makes it start where it was last. */
+export const pickFolder = (o: { id: string; startIn?: 'documents' }): Promise<LogsFolder> =>
+  (window as unknown as { showDirectoryPicker: (o: object) => Promise<LogsFolder> }).showDirectoryPicker({ ...o, mode: 'read' });
 
 /** Whether the player was following the game when the page last closed. */
 export const wasFollowing = () => local.get(FLAG) === 'on';

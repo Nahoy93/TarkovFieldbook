@@ -612,6 +612,58 @@ describe('maps', () => {
     }
   });
 
+  it('shows where the player is from their screenshots in the game', async () => {
+    const b = await loadBundle('pvp');
+    const plan = b.plans.get('customs')!;
+    // Pixels are metres on this map: x and z are the point on the picture.
+    plan.position = { flip: false, a: 1, b: 0, tx: 0, ty: 0, error: 0 };
+    const shot = (time: string, x: number, z: number) => `2026-11-28[${time}]_${x}, 4.2, ${z}_0, 0.70711, 0, 0.70711_9.81 (0).png`;
+    const names = [shot('10-05', 300, 400)];
+    const folder = {
+      name: 'Screenshots',
+      kind: 'directory',
+      async *values() {
+        for (const name of [...names]) yield { kind: 'file', name };
+      },
+    };
+    try {
+      // A browser that cannot read folders shows no button.
+      await open('#/map/customs');
+      await screen.findByRole('region', { name: 'Quests på Customs' });
+      expect(screen.queryByRole('button', { name: 'Din position' })).toBeNull();
+      cleanup();
+
+      Object.assign(window, { showDirectoryPicker: vi.fn(async () => folder) });
+      await open('#/map/customs');
+      await screen.findByRole('region', { name: 'Quests på Customs' });
+      fireEvent.click(screen.getByRole('button', { name: 'Din position' }));
+      // The screenshot from 10:05 is from an earlier raid.
+      const chip = await screen.findByText('Ta en skärmdump i spelet (Print Screen), så visas du här');
+      expect(screen.getByRole('button', { name: 'Din position' }).getAttribute('aria-pressed')).toBe('true');
+      expect(document.querySelector('.leaflet-marker-icon[title="Du"]')).toBeNull();
+
+      // A screenshot in the raid: the player on the map, looking right (east).
+      names.push(shot('12-00', 1200, 900));
+      act(() => void window.dispatchEvent(new Event('focus')));
+      await screen.findByText('Du, enligt skärmdumpen från 12:00');
+      const me = document.querySelector('.leaflet-marker-icon[title="Du"]') as HTMLElement;
+      expect(me.querySelector('.beam')?.getAttribute('transform')).toBe('rotate(0)');
+
+      // One taken on another map is not on this picture.
+      names.push(shot('12-01', 5000, 900));
+      act(() => void window.dispatchEvent(new Event('focus')));
+      await screen.findByText('Skärmdumpen från 12:01 är inte tagen på Customs');
+      expect(document.querySelector('.leaflet-marker-icon[title="Du"]')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Sluta visa din position' }));
+      expect(chip.isConnected).toBe(false);
+      expect(screen.getByRole('button', { name: 'Din position' }).getAttribute('aria-pressed')).toBe('false');
+    } finally {
+      delete plan.position;
+      delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+    }
+  });
+
   it('opens a quest’s map from its details', async () => {
     act(() => {
       useStore.getState().setLevel(2);

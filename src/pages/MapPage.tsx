@@ -9,8 +9,10 @@ import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { setTaskMark } from '../app/actions.ts';
 import { Ico, objectiveIcon } from '../app/icons.tsx';
+import { canFollow } from '../app/logsFolder.ts';
 import { objectiveOn, type MapInfo } from '../app/model.ts';
 import { go, href, replace } from '../app/route.ts';
+import { followShots, stopShots, useShots } from '../app/shots.ts';
 import { Av, Chk, Fir, ItemIcon, Seg, Step, Tabs, toast, useMedia, useUI, WIDE } from '../app/ui.tsx';
 import { tabPanel } from '../app/tabs.ts';
 import { wikiThumb } from '../data/pictures.ts';
@@ -18,11 +20,12 @@ import type { GameMap } from '../data/types.ts';
 import { isCurrency } from '../domain/items.ts';
 import { useFormat } from '../format.ts';
 import { boxType, defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
+import { placeShot } from '../map/position.ts';
 import { bringList, pinChoices, pinDone } from '../map/quests.ts';
 import { useStore } from '../state/store.ts';
 import { friendColor, friendsDone, friendsOnMap, nameList, useFriendQuests, type TheirQuest } from '../sync/friends.ts';
 import { FriendDots } from '../app/FriendDots.tsx';
-import type { MapControls, Placed, Sel } from './LMap.tsx';
+import type { MapControls, Me, Placed, Sel } from './LMap.tsx';
 
 const LMap = lazy(() => import('./LMap.tsx'));
 
@@ -47,6 +50,7 @@ export default function MapPage({ mapId }: { mapId?: string }) {
 
 function MapView({ info }: { info: MapInfo }) {
   const { t, i18n } = useTranslation();
+  const format = useFormat();
   const m = useM();
   const p = m.profile;
   const quality = useStore((s) => s.settings.quality);
@@ -122,6 +126,27 @@ function MapView({ info }: { info: MapInfo }) {
     [around],
   );
   const allPins = useMemo(() => [...pins, ...friendPins], [pins, friendPins]);
+
+  // Where the player is, from their newest screenshot in the game (a computer with Chrome or Edge).
+  const shots = useShots();
+  const me: Me | null = useMemo(() => {
+    const placed = plan && shots.shot ? placeShot(plan, shots.shot) : null;
+    return placed && shots.shot ? { ...placed, key: shots.shot.name, label: t('map.you') } : null;
+  }, [plan, shots.shot, t]);
+  const canShow = !!plan?.position && canFollow();
+  const showMe = async (pick = false) => {
+    try {
+      await followShots(pick);
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') toast({ title: t('map.meError'), icon: 'alert' });
+    }
+  };
+  const meStatus = (() => {
+    if (!plan?.position) return t('map.meNoMap', { map: info.map.name });
+    if (!shots.shot) return shots.found ? t('map.meWait') : t('map.meEmpty', { folder: shots.folder });
+    const time = format.when(shots.shot.at.toISOString());
+    return me ? t('map.meAt', { time }) : t('map.meElsewhere', { time, map: info.map.name });
+  })();
 
   const flyTo = (points: { x: number; y: number }[]) => {
     if (points.length) setFly({ key: Date.now(), points });
@@ -230,6 +255,7 @@ function MapView({ info }: { info: MapInfo }) {
             fly={fly}
             room={room}
             compact={!wide}
+            me={me}
             controlsRef={controls}
           />
         </Suspense>
@@ -237,6 +263,21 @@ function MapView({ info }: { info: MapInfo }) {
         <div className="noplan" style={{ paddingLeft: wide && !collapsed ? 420 : undefined }}>
           <Ico n="map" className="lg" />
           <p>{m.b.mapsError ? t('map.mapError', { error: m.b.mapsError }) : t('map.noPlan', { map: info.map.name })}</p>
+        </div>
+      )}
+
+      {shots.on && plan && (
+        <div className="ovl float mechip" role="status">
+          <span className={`medot${me ? '' : ' off'}`} />
+          <span className="grow">{meStatus}</span>
+          {!shots.found && (
+            <button type="button" className="btn sm" onClick={() => void showMe(true)}>
+              {t('map.meFolder')}
+            </button>
+          )}
+          <button type="button" className="btn ghost ic sm" onClick={stopShots} aria-label={t('map.meStop')} title={t('map.meStop')}>
+            <Ico n="close" className="sm" />
+          </button>
         </div>
       )}
 
@@ -524,6 +565,11 @@ function MapView({ info }: { info: MapInfo }) {
             >
               <Ico n="raid" />
             </button>
+            {(canShow || shots.on) && (
+              <button type="button" aria-pressed={shots.on} onClick={() => (shots.on ? stopShots() : void showMe())} title={t('map.meTitle')} aria-label={t('map.me')}>
+                <Ico n="me" />
+              </button>
+            )}
             <button type="button" onClick={toggleFull} aria-pressed={full} title={full ? t('map.exitFull') : t('map.full')} aria-label={full ? t('map.exitFull') : t('map.full')}>
               <Ico n={full ? 'shrink' : 'expand'} />
             </button>

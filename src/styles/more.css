@@ -2501,3 +2501,84 @@ details.newdata[open] > summary {
     justify-content: center;
   }
 }
+
+/* The player on the map, from a screenshot in the game: a white dot with a beam where they look */
+.me svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+}
+.me .beam {
+  stroke: rgb(15 17 13 / 0.35);
+  stroke-width: 1;
+}
+.me .out {
+  fill: #fff;
+  stroke: rgb(15 17 13 / 0.9);
+  stroke-width: 2.4;
+}
+.me .in {
+  fill: var(--ac);
+}
+.me .pulse {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  transform-origin: 0 0;
+  animation: mepulse 2s ease-out infinite;
+}
+@keyframes mepulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+/* What the position shows now: at the top, under the raid bar when that is shown */
+.mechip {
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 160px);
+  padding: 6px 6px 6px 14px;
+}
+.mapwrap.raid .mechip {
+  top: 66px;
+}
+.mechip .grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+}
+.mechip .medot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--ac);
+}
+.mechip .medot.off {
+  background: none;
+  box-shadow: 0 0 0 2px var(--tx3);
+}
+@media (max-width: 900px) {
+  .mechip {
+    top: 8px;
+    left: 8px;
+    transform: none;
+    max-width: calc(100% - 70px);
+  }
+  .mapwrap.raid .mechip {
+    top: 56px;
+  }
+}

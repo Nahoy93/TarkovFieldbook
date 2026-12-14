@@ -10,7 +10,7 @@
  * map (see markedPins). Hidden caches that only another map of the wiki shows come from
  * scripts/data/cache-places.json (see addCaches).
  */
-import type { MapData, MapMarker, MapPlan, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
+import type { MapData, MapMarker, MapPlan, MapPosition, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
 import { isKeyItem, mapLookup, objectiveType, questName, slug } from './build.ts';
 import type { WikiQuest } from './wiki-pages.ts';
 import { sameName, type WikiMarker } from './wiki-places.ts';
@@ -127,6 +127,35 @@ export function addCaches(plans: MapPlan[], caches: CachePlaces): void {
     if (!extra.places.length) plan.cachesUnmarked = true;
     for (const [x, y] of extra.places) plan.markers.push({ kind: 'cache', x: Math.round(x), y: Math.round(y), title: 'Cache', text: CACHE_TEXT });
   }
+}
+
+/**
+ * How a position in the game becomes a point on each map's picture (scripts/data/map-positions.json),
+ * with the picture and size it was made for.
+ */
+export interface MapPositions {
+  [mapId: string]: MapPosition & { picture: string; width: number; height: number };
+}
+
+/** The file name of a wiki picture's address, as the wiki writes it ("…/a4/Customs_Map.png/revision/…" is "Customs Map.png"). */
+const fileName = (url: string) => decodeURIComponent(url.replace(/\/revision\/.*$/, '').replace(/[?#].*$/, '').replace(/^.*\//, '')).replace(/_/g, ' ');
+
+/**
+ * Gives each map its position transform when it was made for the picture the wiki uses now. Returns
+ * the maps whose picture changed since: they show no position until they are made again.
+ */
+export function addPositions(plans: MapPlan[], positions: MapPositions): string[] {
+  const changed: string[] = [];
+  for (const plan of plans) {
+    const p = positions[plan.mapId];
+    if (!p) continue;
+    if (fileName(plan.image) !== p.picture || plan.width !== p.width || plan.height !== p.height) {
+      changed.push(plan.mapId);
+      continue;
+    }
+    plan.position = { flip: p.flip, a: p.a, b: p.b, tx: p.tx, ty: p.ty, error: p.error };
+  }
+  return changed;
 }
 
 /** `guideChecked`: when the guide places were last made (guide-places.json's "made"). */

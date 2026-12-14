@@ -1,0 +1,126 @@
+{
+ "about": "How a position in the game (x and z, in metres) becomes a point on the wiki's interactive map picture: x is mirrored when flip is set, then px = a·x − b·z + tx and py = b·x + a·z + ty. Made once on 14 Dec 2026 from tarkov.dev's extract positions (json.tarkov.dev, read once with the owner's go-ahead), matched by name to the wiki's extract markers, keeping the extracts that agree (extracts: how many; error: how far apart game and picture still are at them, in metres, root mean square). A map whose picture changes on the wiki must be made again.",
+ "made": "2026-12-14",
+ "maps": {
+  "customs": {
+   "picture": "Customs Interactive Map Base.png",
+   "width": 4097,
+   "height": 2142,
+   "flip": true,
+   "a": 3.941925,
+   "b": 0.005579,
+   "tx": 2677.82,
+   "ty": 1072.56,
+   "extracts": 12,
+   "error": 8.2
+  },
+  "factory": {
+   "picture": "Factory Interactive Map Base.jpg",
+   "width": 13440,
+   "height": 6656,
+   "flip": true,
+   "a": -0.084633,
+   "b": 24.182533,
+   "tx": 8209.67,
+   "ty": 2680.56,
+   "extracts": 4,
+   "error": 1.2
+  },
+  "ground-zero": {
+   "picture": "Ground Zero Interactive Map Base.png",
+   "width": 6920,
+   "height": 6920,
+   "flip": true,
+   "a": 10.853035,
+   "b": -0.002711,
+   "tx": 3509.26,
+   "ty": 1772.71,
+   "extracts": 5,
+   "error": 1.6
+  },
+  "interchange": {
+   "picture": "Interchange Interactive Map Base.webp",
+   "width": 9600,
+   "height": 5402,
+   "flip": true,
+   "a": 5.289721,
+   "b": 0.009435,
+   "tx": 3012.71,
+   "ty": 3062.72,
+   "extracts": 3,
+   "error": 6.2
+  },
+  "lighthouse": {
+   "picture": "Lighthouse Interactive Map Base.png",
+   "width": 2242,
+   "height": 3892,
+   "flip": true,
+   "a": 2.050113,
+   "b": 0.007219,
+   "tx": 1080.15,
+   "ty": 2453.18,
+   "extracts": 9,
+   "error": 7.2
+  },
+  "reserve": {
+   "picture": "Reserve Interactive Map Base.png",
+   "width": 4701,
+   "height": 2785,
+   "flip": true,
+   "a": 4.932799,
+   "b": -1.308306,
+   "tx": 1734.66,
+   "ty": 1427,
+   "extracts": 8,
+   "error": 6.3
+  },
+  "shoreline": {
+   "picture": "Shoreline Interactive Map Base.png",
+   "width": 6668,
+   "height": 4567,
+   "flip": true,
+   "a": 3.348357,
+   "b": 0.020976,
+   "tx": 1828.67,
+   "ty": 2494,
+   "extracts": 8,
+   "error": 8.8
+  },
+  "streets-of-tarkov": {
+   "picture": "Streets of Tarkov Interactive Map Base.png",
+   "width": 7620,
+   "height": 5877,
+   "flip": true,
+   "a": 6.114815,
+   "b": -0.017254,
+   "tx": 4192.35,
+   "ty": 2086.67,
+   "extracts": 15,
+   "error": 5.7
+  },
+  "the-lab": {
+   "picture": "The Lab Interactive Map Base.png",
+   "width": 3820,
+   "height": 2189,
+   "flip": true,
+   "a": -0.157326,
+   "b": -5.984133,
+   "tx": 2578.66,
+   "ty": 1726.07,
+   "extracts": 4,
+   "error": 5.7
+  },
+  "woods": {
+   "picture": "Woods Interactive Map Base.png",
+   "width": 6994,
+   "height": 6843,
+   "flip": true,
+   "a": 4.773304,
+   "b": -0.020606,
+   "tx": 3263.95,
+   "ty": 4529.32,
+   "extracts": 17,
+   "error": 6.3
+  }
+ }
+}
