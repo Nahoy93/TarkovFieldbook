@@ -636,7 +636,7 @@ const en = {
     shares: 'Share with friends',
     sharesHelp: 'Each friend gets a link of their own. It shows your quests, your level and your hideout, and where you are while your map shows your position, nothing else. You can stop sharing with one friend at a time.',
     sharePosition: 'Show friends where you are',
-    sharePositionHelp: 'While the map shows your position from your screenshots, the friends you share with see it on the same map. It goes away 30 minutes after the screenshot, or when you stop showing your position.',
+    sharePositionHelp: 'While the map shows your position from your screenshots, the friends you share with see it on the same map. It goes away when you end raid mode or stop showing your position, and at the latest 30 minutes after the screenshot.',
     shareLabel: 'Who are you sharing with?',
     createShare: 'Create link',
     shareCreated: 'Created {{date}}',

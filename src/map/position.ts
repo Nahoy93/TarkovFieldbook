@@ -64,6 +64,12 @@ export function placeShot(plan: Pick<MapPlan, 'width' | 'height' | 'position'>, 
   return { x, y, heading: headingOn(plan.position, shot.q) };
 }
 
+/** A screenshot's place in time, to compare as text: the time in its name, then the number in brackets. */
+export function shotOrder(shot: Pick<Shot, 'name' | 'at'>): string {
+  const count = /\((\d+)\)\.[a-z]+$/i.exec(shot.name)?.[1] ?? '0';
+  return `${shot.at.getTime().toString().padStart(15, '0')}:${count.padStart(6, '0')}`;
+}
+
 /** The newest screenshot among some file names (by the time in the name, then the number in brackets). */
 export function newestShot(names: Iterable<string>): Shot | null {
   let best: Shot | null = null;
@@ -71,8 +77,7 @@ export function newestShot(names: Iterable<string>): Shot | null {
   for (const name of names) {
     const shot = parseShot(name);
     if (!shot) continue;
-    const count = /\((\d+)\)\.[a-z]+$/i.exec(name)?.[1] ?? '0';
-    const key = `${shot.at.getTime().toString().padStart(15, '0')}:${count.padStart(6, '0')}`;
+    const key = shotOrder(shot);
     if (key > bestKey) {
       best = shot;
       bestKey = key;

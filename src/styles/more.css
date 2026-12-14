@@ -1047,6 +1047,13 @@ a.chip:hover {
   width: max-content;
   background: linear-gradient(var(--ac-soft), var(--ac-soft)), var(--s1);
 }
+/* On the map, below its own bars at the top (raid mode, the position), so their buttons stay in reach. */
+.main.fill:has(.raidbar, .mechip) > .banner {
+  top: 66px;
+}
+.main.fill:has(.raidbar):has(.mechip) > .banner {
+  top: 118px;
+}
 /* On a phone, across the page, and beside the map's buttons rather than over them. */
 @media (max-width: 900px) {
   .main.fill .banner,

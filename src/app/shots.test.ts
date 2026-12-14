@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { savedFolder, setFollowing, wasFollowing, type LogsFolder } from './logsFolder.ts';
-import { followShots, resumeShots, stopShots, useShots } from './shots.ts';
+import { clearShot, followShots, resumeShots, stopShots, useShots } from './shots.ts';
 
 // The test browser keeps no folders (no IndexedDB): the remembered one is given here.
 vi.mock('./logsFolder.ts', async (importOriginal) => ({ ...(await importOriginal<typeof import('./logsFolder.ts')>()), savedFolder: vi.fn(async () => null) }));
@@ -33,6 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stopShots();
+  localStorage.clear();
   vi.useRealTimers();
 });
 
@@ -110,6 +111,42 @@ describe('following the Screenshots folder', () => {
     await expect(followShots()).rejects.toMatchObject({ name: 'AbortError' });
     expect(useShots.getState()).toMatchObject({ on: false, resume: null });
     expect(wasFollowing('shots')).toBe(false);
+  });
+
+  it('takes the position off the map when the raid ends, until the next screenshot, also after a reload', async () => {
+    picker.mockResolvedValue(folder([shot('20-21')]));
+    await followShots();
+    expect(useShots.getState().shot?.name).toBe(shot('20-21'));
+
+    // Raid mode ended: no position, but the folder is still followed.
+    clearShot();
+    expect(useShots.getState()).toMatchObject({ on: true, found: 1, shot: null });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(useShots.getState().shot).toBeNull();
+
+    // After a reload, neither that screenshot nor an older one comes back.
+    const reload = () => {
+      stopShots();
+      setFollowing(true, 'shots');
+    };
+    reload();
+    const names = [shot('20-15'), shot('20-21')];
+    vi.mocked(savedFolder).mockResolvedValue(folder(names, { now: 'granted', asked: 'granted' }));
+    await resumeShots();
+    expect(useShots.getState()).toMatchObject({ on: true, found: 2, shot: null });
+
+    // The next raid's first screenshot shows, and after a reload too.
+    names.push(shot('20-26'));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(useShots.getState().shot?.name).toBe(shot('20-26'));
+    reload();
+    await resumeShots();
+    expect(useShots.getState().shot?.name).toBe(shot('20-26'));
+
+    // Nothing on the map: nothing to take off.
+    stopShots();
+    clearShot();
+    expect(useShots.getState()).toMatchObject({ on: false, shot: null });
   });
 
   it('does not follow again after the player stopped it', async () => {

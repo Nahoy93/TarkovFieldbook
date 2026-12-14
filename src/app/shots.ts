@@ -3,14 +3,18 @@
  * computer): the game names each screenshot after where the player stands (see map/position.ts), so
  * a screenshot taken in a raid shows them on the map. Only the files' names are read, never the
  * pictures. The folder is remembered, and so is following it: the next visit follows it again by
- * itself, or after one click when the browser wants its permission again.
+ * itself, or after one click when the browser wants its permission again. When the player ends raid
+ * mode, the raid is over: the position leaves the map until the next screenshot.
  */
 import { create } from 'zustand';
-import { FRESH, newestShot, parseShot, type Shot } from '../map/position.ts';
+import { FRESH, newestShot, parseShot, shotOrder, type Shot } from '../map/position.ts';
 import { canFollow, permission, pickFolder, saveFolder, savedFolder, setFollowing, wasFollowing, type LogsFolder } from './logsFolder.ts';
+import { local } from './safe.ts';
 
 /** How often the folder is looked at, in milliseconds (and whenever the page gets the focus back). */
 const EVERY = 3000;
+/** The screenshot taken off the map when the player ended raid mode (its name). */
+const CLEARED = 'tarkovfieldbook.shotCleared';
 
 export interface Shots {
   /** Whether the folder is followed now. */
@@ -19,7 +23,7 @@ export interface Shots {
   folder: string;
   /** How many screenshots the folder has (none: perhaps the wrong folder). */
   found: number;
-  /** The newest screenshot: taken since the start, or shortly before it. */
+  /** The newest screenshot: taken since the start, or shortly before it; none after the player ended raid mode, until the next. */
   shot: Shot | null;
   /**
    * The remembered folder's name when the player followed it before the page reloaded and the
@@ -34,6 +38,13 @@ export const useShots = create<Shots>(() => OFF);
 let stop: (() => void) | null = null;
 /** The browser was not allowed to read the remembered folder: the next start asks for a folder. */
 let refused = false;
+
+/** Whether a screenshot is from a raid the player ended: the one taken off the map, or an older one. */
+function ended(shot: Shot): boolean {
+  const name = local.get(CLEARED);
+  const gone = name ? parseShot(name) : null;
+  return !!gone && shotOrder(shot) <= shotOrder(gone);
+}
 
 /** The screenshots' names in the folder. */
 async function shotNames(folder: LogsFolder): Promise<string[]> {
@@ -91,8 +102,10 @@ async function follow(root: LogsFolder): Promise<void> {
   void saveFolder(root, 'shots');
   setFollowing(true, 'shots');
   const seen = new Set(names);
+  // The newest screenshot, unless it is older than a raid or from the raid the player ended; each new
+  // one shows.
   const recent = newestShot(names);
-  useShots.setState({ on: true, folder: root.name, found: names.length, shot: recent && Date.now() - recent.at.getTime() <= FRESH ? recent : null, resume: null });
+  useShots.setState({ on: true, folder: root.name, found: names.length, shot: recent && Date.now() - recent.at.getTime() <= FRESH && !ended(recent) ? recent : null, resume: null });
 
   let alive = true;
   let busy = false;
@@ -125,6 +138,18 @@ async function follow(root: LogsFolder): Promise<void> {
 function halt() {
   stop?.();
   stop = null;
+}
+
+/**
+ * The player ended raid mode: the raid is over, so their position leaves the map (and friends no
+ * longer see it) until the next screenshot. The folder is still followed, and the screenshot does not
+ * come back after a reload either.
+ */
+export function clearShot(): void {
+  const { shot } = useShots.getState();
+  if (!shot) return;
+  local.set(CLEARED, shot.name);
+  useShots.setState({ shot: null });
 }
 
 /** The player stops following the folder (the next visit does not follow it either). */

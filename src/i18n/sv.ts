@@ -634,7 +634,7 @@ const sv: Messages = {
     shares: 'Dela med vänner',
     sharesHelp: 'Varje vän får en egen länk. Den visar dina quests, din nivå och ditt gömställe, och var du är medan kartan visar din position, inget annat. Du kan sluta dela med en vän i taget.',
     sharePosition: 'Visa vännerna var du är',
-    sharePositionHelp: 'Medan kartan visar din position från skärmdumparna ser vännerna du delar med den på samma karta. Den försvinner 30 minuter efter skärmdumpen, eller när du slutar visa din position.',
+    sharePositionHelp: 'Medan kartan visar din position från skärmdumparna ser vännerna du delar med den på samma karta. Den försvinner när du avslutar raidläget eller slutar visa din position, och senast 30 minuter efter skärmdumpen.',
     shareLabel: 'Vem delar du med?',
     createShare: 'Skapa länk',
     shareCreated: 'Skapad {{date}}',

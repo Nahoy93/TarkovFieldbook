@@ -48,6 +48,24 @@ describe("the player's position for friends", () => {
     expect(share).toHaveBeenCalledTimes(4);
   });
 
+  it('takes it away when the raid ends, and places the next screenshot again', () => {
+    const share = vi.fn();
+    mapShown('customs', customs);
+    stop = watchPosition(share);
+    useShots.setState({ on: true, shot: shot('20-01', 1000, 500) });
+    expect(share).toHaveBeenLastCalledWith(expect.objectContaining({ mapId: 'customs', x: 1000 }));
+
+    // Raid mode ended (still following): friends no longer see it, also on the next map shown.
+    useShots.setState({ shot: null });
+    expect(share).toHaveBeenLastCalledWith(null);
+    mapShown('woods', woods);
+    expect(share).toHaveBeenCalledTimes(2);
+
+    // The next raid's first screenshot.
+    useShots.setState({ shot: shot('20-40', 5000, 6000) });
+    expect(share).toHaveBeenLastCalledWith(expect.objectContaining({ mapId: 'woods', x: 5000 }));
+  });
+
   it('places a screenshot that the map shown could not place on the next map that can', () => {
     const share = vi.fn();
     mapShown('customs', customs);

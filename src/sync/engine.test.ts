@@ -290,14 +290,17 @@ describe('sharing with friends', () => {
     await act(() => setSharePosition(true));
     expect((await read())?.pos).toEqual(here);
 
-    // A screenshot older than a raid is not shown; nor after the player stops following.
+    // A screenshot older than a raid is not shown; nor after the raid ends or the player stops
+    // following, and that is written at once.
     act(() => setPosition({ ...here, at: minutesAgo(31) }));
     await settle();
     expect((await read())?.pos).toBeUndefined();
     act(() => setPosition(here));
     await settle();
+    expect((await read())?.pos).toEqual(here);
+    const writes = server.writes.length;
     act(() => setPosition(null));
-    await settle();
+    await vi.waitFor(() => expect(server.writes).toHaveLength(writes + 1));
     expect((await read())?.pos).toBeUndefined();
     expect(useSync.getState().position).toBeNull();
   });

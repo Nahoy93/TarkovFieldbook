@@ -26,9 +26,9 @@ function place(shot: Shot): SharedPosition | null {
 
 /**
  * Gives `share` each new screenshot's position, on the map shown when it came, or on the first map
- * shown after it that can place it; null when the player stops following, or when a new screenshot
- * is not on the map shown (the player is somewhere else now). Looking at other maps does not move a
- * screenshot already placed.
+ * shown after it that can place it; null when the player stops following or ends raid mode (the
+ * screenshot leaves the map), or when a new screenshot is not on the map shown (the player is
+ * somewhere else now). Looking at other maps does not move a screenshot already placed.
  */
 export function watchPosition(share: (pos: SharedPosition | null) => void): () => void {
   let placed: string | null = null;
@@ -40,7 +40,13 @@ export function watchPosition(share: (pos: SharedPosition | null) => void): () =
       }
       return;
     }
-    if (!s.shot || s.shot === before.shot) return;
+    if (s.shot === before.shot) return;
+    if (!s.shot) {
+      // Taken off the map (the raid is over): friends no longer see it either.
+      placed = null;
+      share(null);
+      return;
+    }
     // No map shown yet (the folder was followed again at the start): the map page places it.
     if (!shown) return;
     const pos = place(s.shot);

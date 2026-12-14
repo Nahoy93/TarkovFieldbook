@@ -814,7 +814,7 @@ describe('maps', () => {
       await screen.findByRole('region', { name: 'Quests på Customs' });
       fireEvent.click(screen.getByRole('button', { name: 'Din position' }));
       // The screenshot from 10:05 is from an earlier raid.
-      const chip = await screen.findByText('Ta en skärmdump i spelet (Print Screen), så visas du här');
+      await screen.findByText('Ta en skärmdump i spelet (Print Screen), så visas du här');
       expect(screen.getByRole('button', { name: 'Din position' }).getAttribute('aria-pressed')).toBe('true');
       expect(document.querySelector('.leaflet-marker-icon[title="Du"]')).toBeNull();
 
@@ -825,6 +825,43 @@ describe('maps', () => {
       const me = document.querySelector('.leaflet-marker-icon[title="Du"]') as HTMLElement;
       expect(me.querySelector('.beam')?.getAttribute('transform')).toBe('rotate(0)');
 
+      // Ending raid mode ends the raid: the player leaves the map until the next screenshot.
+      const raidMode = () => screen.getByRole('button', { name: 'Raidläge' });
+      fireEvent.click(raidMode());
+      fireEvent.click(screen.getByRole('button', { name: 'Avsluta' }));
+      expect(raidMode().getAttribute('aria-pressed')).toBe('false');
+      await screen.findByText('Ta en skärmdump i spelet (Print Screen), så visas du här');
+      expect(document.querySelector('.leaflet-marker-icon[title="Du"]')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Din position' }).getAttribute('aria-pressed')).toBe('true');
+      names.push(shot('12-00', 1300, 900));
+      act(() => void window.dispatchEvent(new Event('focus')));
+      await screen.findByText('Du, enligt skärmdumpen från 12:00');
+      expect(document.querySelector('.leaflet-marker-icon[title="Du"]')).toBeTruthy();
+
+      // In the middle of a raid, a look at the quests keeps it.
+      fireEvent.click(raidMode());
+      act(() => {
+        window.location.hash = '#/quests';
+      });
+      await waitFor(() => expect(document.querySelector('.listcol')).toBeTruthy());
+      act(() => {
+        window.location.hash = '#/map/customs';
+      });
+      await screen.findByText('Du, enligt skärmdumpen från 12:00');
+      expect(document.querySelector('.leaflet-marker-icon[title="Du"]')).toBeTruthy();
+
+      // Another map in raid mode ends it too: the position does not follow to Woods, nor back.
+      fireEvent.click(raidMode());
+      expect(raidMode().getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: /^Välj bana/ }));
+      fireEvent.click(within(screen.getByRole('dialog', { name: /^Välj bana/ })).getByRole('button', { name: /^Woods/ }));
+      await screen.findByRole('region', { name: 'Quests på Woods' });
+      expect(useShots.getState()).toMatchObject({ on: true, shot: null });
+      cleanup();
+      await open('#/map/customs');
+      await screen.findByText('Ta en skärmdump i spelet (Print Screen), så visas du här');
+      expect(document.querySelector('.leaflet-marker-icon[title="Du"]')).toBeNull();
+
       // One taken on another map is not on this picture.
       names.push(shot('12-01', 5000, 900));
       act(() => void window.dispatchEvent(new Event('focus')));
@@ -832,9 +869,11 @@ describe('maps', () => {
       expect(document.querySelector('.leaflet-marker-icon[title="Du"]')).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: 'Sluta visa din position' }));
-      expect(chip.isConnected).toBe(false);
+      expect(screen.queryByText(/^Skärmdumpen från/)).toBeNull();
       expect(screen.getByRole('button', { name: 'Din position' }).getAttribute('aria-pressed')).toBe('false');
     } finally {
+      stopShots();
+      localStorage.removeItem('tarkovfieldbook.shotCleared');
       delete plan.position;
       delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker;
     }

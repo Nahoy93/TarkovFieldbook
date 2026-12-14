@@ -2,6 +2,24 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** ending raid mode takes the position off the map, for friends too (see `.10x/decisions/sde/raid-end-clears-position.md`)
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- Chrome or Edge on a computer, with the Screenshots folder followed and raid mode on: take a screenshot, then press "Avsluta" in the raid bar (or the map's raid button). The dot goes at once, the chip says "Ta en skärmdump i spelet …", and the folder is still followed; the next screenshot shows at once. Reload within 30 minutes: the ended raid's position does not come back.
+- In raid mode, open another map (the map's picker, Ctrl K, or Back): no position there, nor back on the first map, until the next screenshot. Leaving for the quests page and coming back keeps it.
+- With a friend who has the player's share: the friend's dot of the player goes within about 20 seconds of "Avsluta" (the friend's map open).
+- A banner on the map (offline, or the update banner) with raid mode on: it lies below the raid bar and the chip, and "Avsluta" can be clicked; on a phone too.
+
+**What to review**
+- `clearShot` and `ended` in `src/app/shots.ts`, and `shotOrder` in `src/map/position.ts`.
+- The `null` path in `watchPosition` (`src/sync/position.ts`), and `setPosition` writing at once when the position goes (`src/sync/engine.ts`).
+- `endRaid` and the raid effect that sees another map open, in `src/pages/MapPage.tsx`; the banner offsets in `src/styles/more.css`.
+
+## Handoff history
+
+### SDE → QA / review (the app on a computer, kept up to date, with sync in the installed app)
+
 **Feature:** the app on a computer, kept up to date, with sync in the installed app (see `.10x/decisions/sde/desktop-app-and-updates.md`)
 
 **What to test**
@@ -19,8 +37,6 @@
 - `openLaunches` in `src/app/pwa.ts`, and `launch_handler`, `handle_links` and `shortcuts` in `public/manifest.webmanifest`.
 - `isReloading` in `src/app/ErrorBoundary.tsx`, and `loadNewer` in the `vite:preloadError` handler (`src/main.tsx`).
 - The banner, the menu's button and the title in `src/App.tsx`; `CheckUpdate` and the install help in `src/overlays/SettingsSheet.tsx`; `PasteLink` in `src/overlays/SyncTab.tsx`; the banners on the map in `src/styles/more.css`.
-
-## Handoff history
 
 ### SDE → QA / review (the position follows the screenshots by itself, and friends see it)
 
