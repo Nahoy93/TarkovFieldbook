@@ -10,8 +10,10 @@
 - The add-on: download it from the chat, unpack, load it unpacked in Chrome or Edge, reload the app: the chat says it is installed. With the game (or another program) in front, Ctrl+Shift+1 and 2 key a dot and a dash, and Ctrl+Shift+3 sends.
 - After the deploy, the zip downloads from the site, and the app still starts without a network.
 
+- In the same pull request, the map: open a quest from its marker (or the list), then click the map's free ground: the quest and the card close and every marker shows; dragging the map leaves it open.
+
 **What to review**
-- `src/app/morseKey.ts`; the keys' effect and `KeyerBar` in `src/App.tsx`; the key choice in `src/overlays/ChatSheet.tsx`; the tones in `src/app/morse.ts`; `extension/`; `scripts/addon/plugin.ts`; the `.zip` line in `scripts/pwa/sw.js`.
+- `src/app/morseKey.ts`; the keys' effect and `KeyerBar` in `src/App.tsx`; the key choice in `src/overlays/ChatSheet.tsx`; the tones in `src/app/morse.ts`; `extension/`; `scripts/addon/plugin.ts`; the `.zip` line in `scripts/pwa/sw.js`; `selectOnMap` in `src/pages/MapPage.tsx`.
 
 ## Handoff history
 
