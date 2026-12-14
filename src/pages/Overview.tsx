@@ -7,6 +7,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useM } from '../App.tsx';
 import { BACKUP_DAYS, backupDue, downloadBackup, savedState, snoozeBackup } from '../app/backup.ts';
+import ChangeList from '../app/ChangeList.tsx';
+import { markChangesSeen, unseenChanges } from '../app/changes.ts';
 import { ALL_EVENTS, showQuests, useHideoutFilter, useQuestFilters } from '../app/filters.ts';
 import { Ico, type IconName } from '../app/icons.tsx';
 import type { MapInfo } from '../app/model.ts';
@@ -57,6 +59,7 @@ export default function Overview() {
       </div>
 
       <BackupNudge />
+      <ChangesNudge />
 
       <div className="ov">
         <div className="col">
@@ -259,6 +262,36 @@ function BackupNudge() {
           }}
         >
           {t('backup.later')}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** What the wiki changed in the quests since the player was last here (scripts/data/compare.ts). */
+function ChangesNudge() {
+  const { t } = useTranslation();
+  const m = useM();
+  const [unseen, setUnseen] = useState(() => unseenChanges(m.b.data.meta.changes));
+  if (!unseen.length) return null;
+  return (
+    <section className="nudge newdata" aria-label={t('changes.title')}>
+      <Ico n="sparkle" />
+      <div className="grow">
+        <b>{t('changes.title')}</b>
+        <p>{t('changes.nudge')}</p>
+        <ChangeList changes={unseen} max={6} />
+      </div>
+      <div className="btns">
+        <button
+          type="button"
+          className="btn ghost sm"
+          onClick={() => {
+            markChangesSeen(unseen);
+            setUnseen([]);
+          }}
+        >
+          {t('changes.ok')}
         </button>
       </div>
     </section>

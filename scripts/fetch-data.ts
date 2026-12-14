@@ -10,30 +10,41 @@
  *   node scripts/fetch-data.ts --fixtures           build from the sample pages in fixtures/ (no network)
  *   node scripts/fetch-data.ts --if-missing         skip the files that already exist
  *   node scripts/fetch-data.ts --fallback-fixtures  use the sample pages if the wiki cannot be read
+ *   node scripts/fetch-data.ts --published <url>    compare with the data the site serves now (its data
+ *                                                   folder): list what changed in the quests, and fail
+ *                                                   without writing if a count drops by more than 10 %
+ *   node scripts/fetch-data.ts --allow-drop         with --published: only warn about such a drop
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { DataMeta, GameData, GameMode } from '../src/data/types.ts';
 import { buildMapData, type CachePlaces, type GuidePlaces } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
-import { FIXTURE_GAME_TASKS, FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
+import { FIXTURE_GAME_TASKS, FIXTURE_GUIDE_MADE, FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
+import { CHANGES_FORMAT, DROP_LIMIT, countTable, dropText, findDrops, mapCounts, questChanges, readChanges, rollChanges, snapshotCounts, type Counts, type Drop } from './data/compare.ts';
 import { buildGameIds, missingText } from './data/game-ids.ts';
 import { getJson, postJson } from './data/http.ts';
+import { readPublished, type Published } from './data/published.ts';
 import { WIKI_AGENT, fetchWiki, type Get, type WikiBundle } from './data/wiki.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'public', 'data');
 const MODES: GameMode[] = ['pvp', 'pve', 'seasonal'];
 
-/** The places the guides' map pictures mark (made by matching them with the maps, see README). */
-const readGuidePlaces = (): GuidePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'guide-places.json'), 'utf8')).pictures;
+/** The places the guides' map pictures mark (made by matching them with the maps, see README), and when. */
+const readGuidePlaces = (): { pictures: GuidePlaces; made?: string } => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'guide-places.json'), 'utf8'));
 const readCachePlaces = (): CachePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'cache-places.json'), 'utf8')).maps;
 /** The game ids made once from tarkov.dev, which the app also uses for progress saved before the wiki. */
 const readIdTable = (): Record<string, string> => JSON.parse(readFileSync(join(ROOT, 'src', 'state', 'legacy-ids.json'), 'utf8')).tasks;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** The new data would lose too much of what the site has now (see compare.ts). */
+class DropError extends Error {
+  readonly name = 'DropError';
+}
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 /** Text for a GitHub Actions workflow command, where %, line breaks (and in a title : and ,) have codes. */
@@ -83,6 +94,8 @@ async function main() {
       fixtures: { type: 'boolean', default: false },
       'if-missing': { type: 'boolean', default: false },
       'fallback-fixtures': { type: 'boolean', default: false },
+      published: { type: 'string' },
+      'allow-drop': { type: 'boolean', default: false },
     },
   });
 
@@ -93,6 +106,7 @@ async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   const outPath = (mode: GameMode) => join(OUT_DIR, `${mode}.json`);
   const mapsPath = join(OUT_DIR, 'maps.json');
+  const idsPath = join(OUT_DIR, 'game-ids.json');
   const missing = (path: string) => {
     if (values['if-missing'] && existsSync(path)) {
       console.log(`${relative(ROOT, path)} exists, skipped`);
@@ -100,7 +114,6 @@ async function main() {
     }
     return true;
   };
-  const idsPath = join(OUT_DIR, 'game-ids.json');
   const wanted = modes.filter((mode) => missing(outPath(mode)));
   const mapsWanted = missing(mapsPath);
   const idsWanted = missing(idsPath);
@@ -123,12 +136,76 @@ async function main() {
       read = await sample();
     }
   }
-
   const fixtures = read.source === 'fixtures';
-  // The game ids are for every mode's quests, so every mode is built for them.
+  const annotate = !fixtures && process.env.GITHUB_ACTIONS === 'true';
+  const warn = (title: string, text: string) => warning(title, text, annotate);
+
+  // 1. Everything is made before anything is written. The game ids are for every mode's quests.
   const built = new Map<GameMode, GameData>();
   for (const mode of idsWanted ? MODES : wanted) built.set(mode, snapshotOf(read.wiki, mode, today, read.source));
+  const guide = fixtures ? { pictures: FIXTURE_GUIDE_PLACES, made: FIXTURE_GUIDE_MADE } : readGuidePlaces();
+  const maps = mapsWanted ? buildMapData(read.wiki, read.source, guide.pictures, fixtures ? {} : readCachePlaces(), guide.made) : undefined;
 
+  // 2. The data online now (the deploy passes its address): what changed, and whether much would be lost.
+  let published: Published | undefined;
+  if (values.published) {
+    console.log(`Reading the published data at ${values.published}…`);
+    published = await readPublished(values.published, wanted, (url) => getJson(url), console.log);
+  }
+  const drops: Drop[] = [];
+  const tables: string[] = [];
+  const compare = (file: string, before: Counts | undefined, after: Counts) => {
+    const found = before ? findDrops(file, before, after) : [];
+    drops.push(...found);
+    tables.push(countTable(file, before, after, found));
+  };
+  for (const mode of wanted) {
+    const data = built.get(mode) as GameData;
+    data.meta.changesFormat = CHANGES_FORMAT;
+    // The sample pages are no real data to compare with.
+    const before = fixtures ? undefined : published?.snapshots[mode];
+    if (before) {
+      const day = questChanges(before, data, before.meta.changesFormat === CHANGES_FORMAT);
+      data.meta.changes = rollChanges(readChanges(before.meta.changes), day, today);
+      console.log(`  ${mode}: ${day.added.length} new, ${day.changed.length} changed and ${day.removed.length} removed quests since the published data`);
+    }
+    compare(`${mode}.json`, before && snapshotCounts(before), snapshotCounts(data));
+  }
+  if (maps) compare('maps.json', !fixtures && published?.maps ? mapCounts(published.maps) : undefined, mapCounts(maps));
+
+  // 3. The game's quest ids, for reading its logs.
+  const gameIds = idsWanted
+    ? await buildGameIds({
+        quests: [...built.values()].flatMap((data) => data.tasks),
+        table: readIdTable(),
+        wiki: read.wiki,
+        ...(fixtures
+          ? { tasks: FIXTURE_GAME_TASKS }
+          : { readers: { get: (url: string) => getJson(url), post: (url: string, body: unknown) => postJson(url, body, { retries: 1 }) } }),
+        ...(published?.gameIds ? { published: published.gameIds } : {}),
+        fetchedAt: read.wiki.fetchedAt,
+        log: console.log,
+        warn,
+      })
+    : undefined;
+  if (gameIds?.missing.length) warn('Quests without a game id', missingText(gameIds.missing));
+
+  // 4. Stop before writing if much would be lost, unless that is allowed (a patch removed it).
+  if (process.env.GITHUB_STEP_SUMMARY && published) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, ['### Game data compared with the published data', '', ...tables].join('\n'));
+  }
+  if (drops.length) {
+    const list = drops.map(dropText).join('; ');
+    if (!values['allow-drop']) {
+      if (annotate) console.log(`::error title=${escape('Data dropped by more than 10 %', true)}::${escape(list)}`);
+      throw new DropError(
+        `the new data has lost more than ${DROP_LIMIT * 100} % of something, so nothing was written: ${list}. If that is right (a patch removed it), run the workflow by hand with "allow_drop".`,
+      );
+    }
+    warn('Data dropped by more than 10 %, allowed', list);
+  }
+
+  // 5. Write.
   for (const mode of wanted) {
     const data = built.get(mode) as GameData;
     const json = JSON.stringify(data);
@@ -139,8 +216,7 @@ async function main() {
       `${relative(ROOT, outPath(mode))}: ${counts.tasks} quests, ${counts.traders} traders, ${counts.stations} stations, ${counts.maps} maps, ${data.events?.length ?? 0} events, ${size} MB (${data.meta.source}; ${data.meta.parts.items})`,
     );
   }
-  if (mapsWanted) {
-    const maps = buildMapData(read.wiki, read.source, fixtures ? FIXTURE_GUIDE_PLACES : readGuidePlaces(), fixtures ? {} : readCachePlaces());
+  if (maps) {
     const json = JSON.stringify(maps);
     writeFileSync(mapsPath, json);
     const markers = maps.plans.reduce((n, plan) => n + plan.markers.length, 0);
@@ -152,29 +228,16 @@ async function main() {
       `${relative(ROOT, mapsPath)}: ${maps.plans.length} maps, ${markers} markers, ${pictures} pictures of ${Object.keys(maps.pictures).length} quests, pins for ${Object.keys(maps.pins).length} quests (${total} pins, ${marked} marked in guide pictures), ${size} MB`,
     );
   }
-  if (idsWanted) {
-    const annotate = !fixtures && process.env.GITHUB_ACTIONS === 'true';
-    const { ids, missing: without } = await buildGameIds({
-      quests: [...built.values()].flatMap((data) => data.tasks),
-      table: readIdTable(),
-      wiki: read.wiki,
-      ...(fixtures
-        ? { tasks: FIXTURE_GAME_TASKS }
-        : { readers: { get: (url: string) => getJson(url), post: (url: string, body: unknown) => postJson(url, body, { retries: 1 }) } }),
-      fetchedAt: read.wiki.fetchedAt,
-      log: console.log,
-      warn: (title, text) => warning(title, text, annotate),
-    });
-    writeFileSync(idsPath, JSON.stringify(ids));
-    console.log(`${relative(ROOT, idsPath)}: ${Object.keys(ids.tasks).length} game ids (${ids.source})`);
-    if (without.length) warning('Quests without a game id', missingText(without), annotate);
+  if (gameIds) {
+    writeFileSync(idsPath, JSON.stringify(gameIds.ids));
+    console.log(`${relative(ROOT, idsPath)}: ${Object.keys(gameIds.ids.tasks).length} game ids (${gameIds.ids.source})`);
   }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main().catch((error: unknown) => {
     console.error(`Data fetch failed: ${errorText(error)}`);
-    console.error('No network? "npm run data:fixtures" builds the snapshots from the sample pages instead.');
+    if (!(error instanceof DropError)) console.error('No network? "npm run data:fixtures" builds the snapshots from the sample pages instead.');
     process.exitCode = 1;
   });
 }

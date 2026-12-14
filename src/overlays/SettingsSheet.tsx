@@ -6,14 +6,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Credit, useM } from '../App.tsx';
+import ChangeList from '../app/ChangeList.tsx';
 import { Ico } from '../app/icons.tsx';
 import { useLive } from '../app/liveFlag.ts';
 import { raiseProfile, startLive, stopLive } from '../app/live.ts';
 import { canFollow, logHints, scanLogs, type LogHints, type LogScan } from '../app/logs.ts';
 import { demoProfile, useBundle } from '../app/model.ts';
+import { href } from '../app/route.ts';
 import { copyText } from '../app/safe.ts';
 import { Av, Chk, Confirm, Seg, Sheet, Step, Tabs, toast, useUI, type SheetTab } from '../app/ui.tsx';
 import { tabPanel } from '../app/tabs.ts';
+import { STORY_CHECKED, STORY_PATCH } from '../data/story.ts';
 import type { GameMode } from '../data/types.ts';
 import { marksWithPrerequisites, type TaskMark } from '../domain/quests.ts';
 import { num, useFormat } from '../format.ts';
@@ -667,8 +670,37 @@ function SettingsTab() {
         </p>
         <p className="note">{t('settings.counts', meta.counts)}</p>
         {failed.length > 0 && <p className="note warn">{t('settings.partsFailed', { parts: failed.join(', ') })}</p>}
+        {meta.changes && (
+          <details className="newdata">
+            <summary>{t('changes.settings')}</summary>
+            {meta.changes.length ? <ChangeList changes={meta.changes} /> : <p className="mut">{t('changes.none')}</p>}
+          </details>
+        )}
+        <Checked />
         <Credit />
       </div>
     </>
+  );
+}
+
+/** When the data written by hand was last checked against the game and the wiki. */
+function Checked() {
+  const { t } = useTranslation();
+  const m = useM();
+  const format = useFormat();
+  const checked = m.b.maps.checked;
+  return (
+    <div className="checked">
+      <span className="mut small">{t('settings.checked')}</span>
+      <ul>
+        <li>
+          <a href={href('story')}>{t('settings.checkedStory', { date: format.day(STORY_CHECKED), patch: STORY_PATCH })}</a>
+        </li>
+        {checked?.guidePlaces && <li>{t('settings.checkedGuide', { date: format.day(checked.guidePlaces) })}</li>}
+        {Object.entries(checked?.caches ?? {}).map(([mapId, date]) => (
+          <li key={mapId}>{t('settings.checkedCaches', { map: m.mapName(mapId) ?? mapId, date: format.day(date) })}</li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -2064,3 +2064,61 @@ input[type='range'] {
 .greqs li.no b {
   color: var(--bad);
 }
+
+/* New in the data: what the wiki changed in the quests (the overview's note and Settings) */
+.changes {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.changes li {
+  display: grid;
+  gap: 2px;
+}
+.changes li > b {
+  font-size: 13px;
+  color: var(--tx2);
+}
+.changes p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+.changes .lbl {
+  color: var(--tx2);
+  font-weight: 600;
+}
+.changes small {
+  color: var(--tx2);
+}
+.nudge.newdata {
+  align-items: flex-start;
+}
+.nudge.newdata > .ico {
+  margin-top: 2px;
+}
+details.newdata > summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--ac);
+  font: 600 14px var(--f-head);
+}
+details.newdata > summary:hover {
+  color: var(--tx);
+}
+details.newdata[open] > summary {
+  margin-bottom: 4px;
+}
+.checked {
+  display: grid;
+  gap: 2px;
+}
+.checked ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--tx2);
+  font-size: 13.5px;
+}

@@ -26,9 +26,12 @@ export async function fixtureSnapshot(mode: GameMode, today: string, fetchedAt?:
 /** A place marked in a guide picture of the sample pages (the real ones: scripts/data/guide-places.json). */
 export const FIXTURE_GUIDE_PLACES: GuidePlaces = { 'checking map.png': { map: 'customs', places: [[1180, 1610, 90]] } };
 
+/** When the sample guide places were "made". */
+export const FIXTURE_GUIDE_MADE = '2026-11-29';
+
 /** The map data of the sample pages (public/data/maps.json): not real game data either. */
 export async function fixtureMapData(today: string): Promise<MapData> {
-  return buildMapData(await fixtureBundle(today), 'fixtures', FIXTURE_GUIDE_PLACES);
+  return buildMapData(await fixtureBundle(today), 'fixtures', FIXTURE_GUIDE_PLACES, {}, FIXTURE_GUIDE_MADE);
 }
 
 /**

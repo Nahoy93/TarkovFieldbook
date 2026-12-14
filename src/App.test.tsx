@@ -783,6 +783,44 @@ describe('quests and planning', () => {
   });
 });
 
+describe('new in the data', () => {
+  it('says what the wiki changed in the quests once, and lists it in the settings', async () => {
+    const b = await loadBundle('pvp');
+    b.data.meta.changes = [
+      {
+        date: '2026-11-27',
+        added: [{ id: 'checking', name: 'Checking' }],
+        changed: [{ id: 'debut', name: 'Debut', what: ['objectives', 'level'] }],
+        removed: [{ id: 'gone', name: 'Gone Quest' }],
+      },
+    ];
+    try {
+      localStorage.removeItem('tarkovfieldbook.changesSeen');
+      act(() => useStore.getState().markTasks({ shortage: 'done' }));
+      await open('#/');
+      const note = await screen.findByRole('region', { name: 'Nytt i datan' });
+      expect(note.textContent).toContain('Nya: Checking');
+      expect(note.textContent).toContain('Ändrade: Debut (mål, nivå)');
+      // A removed quest has no page to go to.
+      expect(within(note).getByText('Gone Quest').closest('a')).toBeNull();
+      expect(within(note).getByRole('link', { name: 'Debut' }).getAttribute('href')).toBe('#/quests/debut');
+      fireEvent.click(within(note).getByRole('button', { name: 'Okej' }));
+      expect(screen.queryByRole('region', { name: 'Nytt i datan' })).toBeNull();
+      expect(localStorage.getItem('tarkovfieldbook.changesSeen')).toBe('2026-11-27');
+
+      // The settings list the changes, and when what is written by hand was checked.
+      act(() => useUI.setState({ sheet: 'settings' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Inställningar' });
+      fireEvent.click(within(sheet).getByText('Ändringar i questarna de senaste 14 dagarna'));
+      expect(within(sheet).getByRole('link', { name: 'Checking' })).toBeTruthy();
+      expect(within(sheet).getByRole('link', { name: /^Story: .*, patch 1\.3\.0\.2$/ })).toBeTruthy();
+      expect(within(sheet).getByText(/^Platser i guidernas kartbilder: /)).toBeTruthy();
+    } finally {
+      delete b.data.meta.changes;
+    }
+  });
+});
+
 describe('progress from the game', () => {
   // Introduction and Textile - Part 1 by the game's ids (src/state/legacy-ids.json).
   const INTRODUCTION = '5d2495a886f77425cd51e403';

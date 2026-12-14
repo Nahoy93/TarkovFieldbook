@@ -265,6 +265,29 @@ export interface DataMeta {
   counts: { tasks: number; traders: number; stations: number; maps: number };
   /** Optional parts of the snapshot: 'ok', or the error that made it fall back. */
   parts: Record<string, string>;
+  /** What changed in the quests, for each day of the last 14 that something did, newest first. */
+  changes?: DataChanges[];
+  /** How quests are compared for `changes`: a deploy compares only with data made the same way. */
+  changesFormat?: number;
+}
+
+/** What about a quest changed: its objectives, level, the quests before it, loyalty or reputation, map, trader or name. */
+export type QuestChange = 'objectives' | 'level' | 'requires' | 'loyalty' | 'map' | 'trader' | 'name';
+
+/** A quest in the list of changes, with its name, since a removed quest is no longer in the data. */
+export interface ChangedQuest {
+  id: string;
+  name: string;
+  what?: QuestChange[];
+}
+
+/** What a day's data changed compared with the day before. */
+export interface DataChanges {
+  /** YYYY-MM-DD. */
+  date: string;
+  added: ChangedQuest[];
+  changed: ChangedQuest[];
+  removed: ChangedQuest[];
 }
 
 /** An event or season that runs now, per the wiki, with its quests in this snapshot. */
@@ -375,6 +398,8 @@ export interface MapData {
   plans: MapPlan[];
   pictures: Record<string, QuestPicture[]>;
   pins: Record<string, QuestPin[]>;
+  /** When the places made by hand were last checked (YYYY-MM-DD): the guide pictures' places, and hidden caches by map. */
+  checked?: { guidePlaces?: string; caches?: Record<string, string> };
 }
 
 export interface GameData {

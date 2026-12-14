@@ -2,6 +2,7 @@
  "about": "Hidden caches that the wiki shows outside its interactive maps. The wiki's pages Buried barrel cache and Ground cache list the maps with caches; for these maps the interactive map marks none. Places are in the interactive map's units.",
  "maps": {
   "interchange": {
+   "checked": "2026-12-12",
    "source": "https://escapefromtarkov.fandom.com/wiki/File:InterchangeMapByre3mr.jpg",
    "how": "The CACHE flags of re3mr's map, made with the wiki. It is the interactive map's base picture with icons, at half size: 2 units per pixel.",
    "note": "The listed cache spawns are not guaranteed. Only a few appear every raid.",
