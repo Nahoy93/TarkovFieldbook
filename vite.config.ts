@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { serviceWorker } from './scripts/pwa/plugin.ts'
 
 /**
  * The content security policy of the built site: scripts, data and fonts only from the site itself,
@@ -38,7 +39,7 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   // A new value per build: the data URL carries it, so a fresh app never reads a cached older snapshot.
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
-  plugins: [react(), csp()],
+  plugins: [react(), csp(), serviceWorker()],
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
     environment: 'node',

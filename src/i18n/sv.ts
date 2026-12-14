@@ -9,6 +9,7 @@ const sv: Messages = {
     sampleData: 'Exempeldata: den riktiga speldatan hämtas från Escape from Tarkov Wiki när sidan byggs.',
     staleData_one: 'Speldatan är från {{date}}, {{count}} dag sedan. Den brukar uppdateras varje natt, så quests och kartor kan ha ändrats sedan dess.',
     staleData_other: 'Speldatan är från {{date}}, {{count}} dagar sedan. Den brukar uppdateras varje natt, så quests och kartor kan ha ändrats sedan dess.',
+    offline: 'Inget nät: appen visar datan den sparade, från {{date}}.',
     dataCredit: 'Speldata från <wiki>Escape from Tarkov Wiki</wiki> (<license>CC BY-SA</license>)',
     notAffiliated: 'Fan-gjort verktyg, inte kopplat till Battlestate Games.',
   },
@@ -736,6 +737,9 @@ const sv: Messages = {
     qualitySharp: 'Skarp (4096 px)',
     qualityHelp: 'Snabb laddar på ett ögonblick och passar mobilen. Skarp ger tydligare detaljer när du zoomar.',
     help: 'Hjälp',
+    install: 'Installera som app',
+    installed: 'Appen är installerad och fungerar utan nät.',
+    installApple: 'På iPhone och iPad: tryck på Dela och välj Lägg till på hemskärmen. Då fungerar appen utan nät.',
     showIntro: 'Visa introduktionen igen',
     showNews: 'Det här är nytt',
     modeHelp:

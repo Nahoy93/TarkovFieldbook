@@ -7,6 +7,7 @@ import { applyLiveEvent } from './app/live.ts';
 import { loadBundle } from './app/model.ts';
 import { useHideoutFilter } from './app/filters.ts';
 import { useNews } from './app/news.ts';
+import { usePwa } from './app/pwa.ts';
 import { useUI } from './app/ui.tsx';
 import type { GameData, GameMode, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
@@ -725,6 +726,22 @@ describe('design and safety', () => {
     expect(screen.queryByRole('dialog', { name: 'Det här är nytt' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Det här är nytt' })).toBeNull();
     expect(localStorage.getItem('tarkovfieldbook.news')).toBe('redesign-2026-12');
+  });
+
+  it('says when there is no network, and offers to install the app where the browser can', async () => {
+    try {
+      act(() => usePwa.setState({ offline: true, install: async () => usePwa.setState({ install: null }) }));
+      await open('#/');
+      expect(await screen.findByText(/^Inget nät: appen visar datan den sparade, från /)).toBeTruthy();
+      act(() => useUI.setState({ sheet: 'settings' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Inställningar' });
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Installera som app' }));
+      await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Installera som app' })).toBeNull());
+      act(() => usePwa.setState({ offline: false }));
+      expect(screen.queryByText(/^Inget nät/)).toBeNull();
+    } finally {
+      usePwa.setState({ offline: false, install: null });
+    }
   });
 
   it('moves between the settings tabs with the arrow keys', async () => {

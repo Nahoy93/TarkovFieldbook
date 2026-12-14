@@ -11,6 +11,7 @@ import { Ico } from '../app/icons.tsx';
 import { useLive } from '../app/liveFlag.ts';
 import { raiseProfile, startLive, stopLive } from '../app/live.ts';
 import { canFollow, logHints, scanLogs, type LogHints, type LogScan } from '../app/logs.ts';
+import { appleDevice, installed, usePwa } from '../app/pwa.ts';
 import { demoProfile, useBundle } from '../app/model.ts';
 import { href } from '../app/route.ts';
 import { copyText } from '../app/safe.ts';
@@ -595,6 +596,7 @@ function SettingsTab() {
   const settings = useStore((s) => s.settings);
   const { setLang, setTheme, setQuality, setOnboarded } = useStore.getState();
   const set = useUI((x) => x.set);
+  const install = usePwa((x) => x.install);
   const meta = m.b.data.meta;
   const failed = Object.entries(meta.parts)
     .filter(([, status]) => !status.startsWith('ok'))
@@ -660,7 +662,24 @@ function SettingsTab() {
             <Ico n="keyboard" />
             {t('nav.keysTitle')}
           </button>
+          {install && (
+            <button type="button" className="btn ghost" onClick={() => void install()}>
+              <Ico n="download" />
+              {t('settings.install')}
+            </button>
+          )}
         </div>
+        {installed() ? (
+          <p className="note">{t('settings.installed')}</p>
+        ) : (
+          !install &&
+          appleDevice() && (
+            <p className="note">
+              <Ico n="info" className="sm" />
+              {t('settings.installApple')}
+            </p>
+          )
+        )}
       </div>
       <div className="sec">
         <span className="lbl">{t('settings.data')}</span>

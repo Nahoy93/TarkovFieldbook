@@ -7,6 +7,7 @@ const en = {
     sampleData: 'Sample data: the real game data is fetched from the Escape from Tarkov Wiki when the site is built.',
     staleData_one: 'The game data is from {{date}}, {{count}} day ago. It is normally refreshed every night, so quests and maps may have changed since.',
     staleData_other: 'The game data is from {{date}}, {{count}} days ago. It is normally refreshed every night, so quests and maps may have changed since.',
+    offline: 'No network: the app shows the data it saved, from {{date}}.',
     dataCredit: 'Game data from the <wiki>Escape from Tarkov Wiki</wiki> (<license>CC BY-SA</license>)',
     notAffiliated: 'Fan-made tool, not affiliated with Battlestate Games.',
   },
@@ -738,6 +739,9 @@ const en = {
     qualitySharp: 'Sharp (4096 px)',
     qualityHelp: 'Fast loads in a moment and suits a phone. Sharp shows clearer details when you zoom in.',
     help: 'Help',
+    install: 'Install as an app',
+    installed: 'The app is installed and works without a network.',
+    installApple: 'On iPhone and iPad: tap Share and choose Add to Home Screen. The app then works without a network.',
     showIntro: 'Show the introduction again',
     showNews: 'What’s new',
     modeHelp:
