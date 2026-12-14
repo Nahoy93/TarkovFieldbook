@@ -1,6 +1,6 @@
 # Improvements, step 4: the map
 
-Step 4 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1.md`): K3a, K7, K4, K6, K9, K3b. This part needs no outside source and is built. The rest (the cultist circles of K4, K6, K9 and K3b) needs a look at the wiki first. The owner allowed one temporary run in CI for it ("Wikin, TarkovMonitor och id", 13 Dec 2026), because the sandbox gets 403 from the wiki. It runs once step 2 is merged, and the owner is told what it read.
+Step 4 of the seven the owner approved on 13 Dec 2026 (see `improvements-batch-1.md`): K3a, K7, K4, K6, K9, K3b. The first part needed no outside source and is in a pull request; the rest (the cultist circles of K4, K6, K9 and K3b) needed a look at the wiki first, and K6 is built (part 2 below). The owner allowed one temporary run in CI for it ("Wikin, TarkovMonitor och id", 13 Dec 2026), because the sandbox gets 403 from the wiki. It ran on 14 Dec 2026, and the owner was told what it read.
 
 ## What was built
 
@@ -41,3 +41,28 @@ These follow in a second pull request for step 4.
   - Fuel Crisis's places on Interchange, where the card offers each objective;
   - the containers' types on Streets, showing only PCs and toolboxes.
 - The three new glyphs were drawn and looked at on their own. The enemy layers were not opened on a real map in a browser.
+
+## Part 2: what you need on the map (K6)
+
+Built on top of step 7's second part (`items.json`, F10), on branch `step-4b`, for the second pull request of step 4.
+
+- **K6 Containers that may hold what you need** (`src/map/loot.ts`, the map page):
+  - An item page's "Location" names container types ("Sport bag", "Dead Scav", "Buried barrel cache"); the interactive maps name their containers and caches. `placeKey` makes one key of both: the container type of `boxType`, lower case, with the few names the two write differently made one (sports bag, PC, suitcase, barrel cache).
+  - `markerPlaces` gives a marker's keys. Interchange's caches say not which kind they are, so they count as both barrel and ground caches.
+  - The needs are those for the next steps (`m.needsNext`): open quests and the next hideout levels, without money. Each item counts once per place.
+  - "Behövs" in the layer presets shows quests, the containers of the types that may hold something needed, and the caches. The layer panel's types say how many needed items each may hold, and "Det du behöver" chooses those types.
+  - A container's or cache's card lists up to 8 needed items it may hold, with what is left to find, each a link to the item.
+  - In the panel's items tab, an item whose places are on this map has a button: it shows only those types and the caches, and the map flies to them.
+- **The map's view follows the panel** (`src/pages/LMap.tsx`): the map may be pulled up above the panel as far as the panel reaches. The bounds were set once, when the map opened with the phone's panel folded, so a fly to places low on the map (a quest's too) left them under the opened panel. They are set again when the panel opens or closes, and a fly never zooms out past the whole map.
+- **The map's buttons on a phone** (`src/styles/more.css`): above an open panel they stand in two columns, the view's beside the tools'. With the position button (step 5) the column covered the panel's fold button on a 390 by 664 screen.
+
+## Part 2: deviations, trade-offs and risks
+
+- An item page says where an item can be found, not how often. A container that "may hold" something is a hint, and the card says "Kan innehålla".
+- Places named only in words ("on the shelves in the bunker") have no marker and are not shown. Items whose pages name no place are not shown either.
+- A container type that the item pages and the maps write differently, and that `SAME` does not know, is not matched. The map then shows fewer places, never wrong ones.
+- The main chunk is 590 kB (186 kB gzip), up from 586 kB in step 7's second part.
+- Tests: 336 (332 before): `src/map/loot.test.ts` and an app test that shows the containers with a needed item, opens one, and shows one item's places from the items tab.
+- Checked on the saved real data in a browser:
+  - desktop, Customs: "Behövs" shows 16 of 20 container types; a container's card lists what it may hold; an item's button shows its places and flies to them;
+  - phone (390 by 664), Reserve and Customs: the item's places above the open panel, the buttons in two columns, the map sliding back when the panel folds.

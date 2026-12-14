@@ -2,6 +2,25 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** improvements, step 4, second part: the containers that may hold what you need (K6, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 2"), built on top of step 7's second part; K3b and the cultist circles follow in the same pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- A map with containers (Customs): "Behövs" in the layer presets shows the container types that may hold an item you need for open quests and the next hideout levels, and the caches. In the layer panel each such type shows how many; "Det du behöver" chooses them again after "Alla".
+- Click a container: its card lists "Kan innehålla det du behöver", with what is left of each item. Mark an item found: it leaves the list.
+- The panel's "Föremål" tab: an item with places on this map has a target button; it shows only those types (and caches) and flies to them, with a toast that names them.
+- A phone: open the panel, then show an item's places; they appear above the panel. The map's buttons stand in two columns above the open panel and one column when it is folded; folding the panel lets the map slide back.
+- A build without `items.json`: no "Behövs", no counts, no buttons, the map as before.
+
+**What to review**
+- `placeKey`, `markerPlaces`, `lootByPlace` and `lootAt` in `src/map/loot.ts`; the names `SAME` makes one.
+- `limit` and the fly in `src/pages/LMap.tsx` (the bounds set again when the panel opens or closes; a fly no wider than the map).
+- The two-column rule for `.mtools .grp` in `src/styles/more.css`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 7, second part: where items are found, crafts and barters)
+
 **Feature:** improvements, step 7, second part: where items are found, and the crafts and barters that give them (F10, F13, see `.10x/decisions/sde/improvements-batch-7.md`), built on top of step 5
 
 **What to test**
@@ -15,8 +34,6 @@
 - `parseCrafts`, `parseBarters`, `tradeItems` and `unlockOf` in `scripts/data/wiki-trades.ts`, and `foundIn` in `scripts/data/wiki-places.ts`, against the real tables.
 - `buildItemData` in `scripts/data/build-items.ts` (the ids, the tool icons) and `itemRefs` in `scripts/data/build.ts`.
 - `GetIt`, `CraftRow` and `useLocks` in `src/app/Trades.tsx`, and `Crafts` in `src/pages/Hideout.tsx`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 5: the position from a screenshot)
 
