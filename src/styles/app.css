@@ -670,7 +670,9 @@ kbd {
 .fld input::placeholder {
   color: var(--tx3);
 }
-.sel {
+/* A list box. Only on select: a chosen quest row and a chosen map marker are also .sel, and once took its
+   height and padding (the row shrank under the next one). */
+select.sel {
   height: 36px;
   padding: 0 32px 0 12px;
   border-radius: var(--r2);
