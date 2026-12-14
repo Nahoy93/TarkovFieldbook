@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapData, Objective, QuestPin } from '../data/types.ts';
 import { makeTask } from '../domain/testing.ts';
-import { linkPins, objectiveOn, pinChoices, pinDone, questsOnMap } from './quests.ts';
+import { linkPins, objectiveOn, pinChoices, pinDone, pinObjectives, questsOnMap } from './quests.ts';
 
 const objective = (id: string, type: string, description: string, extra: Partial<Objective> = {}): Objective => ({ id, type, description, mapIds: [], optional: false, ...extra });
 const marked = (title: string, extra: Partial<QuestPin> = {}): QuestPin => ({ mapId: 'reserve', x: 1, y: 2, reason: 'marked', title, ...extra });
@@ -73,6 +73,24 @@ describe('linking the guides’ places to objectives', () => {
     expect(pinDone(fuel, pin, { f1: true, f2: true })).toBe(true);
     expect(pinDone(fuel, marked('Here', { objective: 1 }), { f2: true })).toBe(true);
     expect(pinDone(fuel, { mapId: 'reserve', x: 0, y: 0, reason: 'door', title: 'Door' }, { f1: true, f2: true })).toBe(false);
+  });
+
+  it('keeps a place approved by hand for several objectives, and is done once they all are', () => {
+    // A door the words cannot place, approved for both fuel groups (scripts/data/objective-places.json).
+    const shared: QuestPin = { mapId: 'reserve', x: 0, y: 0, reason: 'door', title: 'Room 214', objectives: [0, 1] };
+    const [pin] = linkPins(fuel, [shared], [{ url: 'u', caption: 'The second group' }]);
+    expect(pin).toBe(shared);
+    expect(pinChoices(fuel, pin)).toEqual([0, 1]);
+    expect(pinDone(fuel, pin, { f1: true })).toBe(false);
+    expect(pinDone(fuel, pin, { f1: true, f2: true })).toBe(true);
+    // An objective the quest no longer has is left out.
+    expect(pinChoices(fuel, { ...shared, objectives: [1, 7] })).toEqual([1]);
+  });
+
+  it('gives the objectives a pin is linked to: its own, those approved, or none', () => {
+    expect(pinObjectives(marked('A', { objective: 2 }))).toEqual([2]);
+    expect(pinObjectives(marked('B', { objectives: [0, 1] }))).toEqual([0, 1]);
+    expect(pinObjectives(marked('C'))).toEqual([]);
   });
 
   it('links the pins of the quests on a map', () => {

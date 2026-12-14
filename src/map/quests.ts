@@ -9,11 +9,16 @@ export const objectiveOn = (task: Task, index: number, mapId: string) => {
 /** Objectives that send you to a place on the map, where a guide's marked place belongs. */
 const PLACE_TYPES = new Set(['visit', 'mark', 'plantItem', 'plantQuestItem', 'findQuestItem']);
 
+/** The objectives a pin is linked to: its own, or those approved by hand for a place several share. */
+export const pinObjectives = (pin: QuestPin): number[] => pin.objectives ?? (pin.objective !== undefined ? [pin.objective] : []);
+
 /**
- * The objectives a pin is for: its own, or for a place marked in a guide picture, the quest's
- * objectives on its map that send you to a place. A key's door is for the quest as a whole.
+ * The objectives a pin is for: its own (or those approved for it), or for a place marked in a guide
+ * picture, the quest's objectives on its map that send you to a place. A key's door is for the quest
+ * as a whole.
  */
 export function pinChoices(task: Task, pin: QuestPin): number[] {
+  if (pin.objectives) return pin.objectives.filter((i) => task.objectives[i]);
   if (pin.objective !== undefined) return task.objectives[pin.objective] ? [pin.objective] : [];
   if (pin.reason !== 'marked') return [];
   return task.objectives.flatMap((o, i) => (!o.optional && PLACE_TYPES.has(o.type) && objectiveOn(task, i, pin.mapId) ? [i] : []));
@@ -46,6 +51,8 @@ const wordsOf = (text: string, skip: Set<string>) =>
  */
 export function linkPins(task: Task, pins: QuestPin[], pictures: QuestPicture[] = []): QuestPin[] {
   return pins.map((pin) => {
+    // Approved by hand: as it is.
+    if (pin.objectives) return pin;
     const choices = pin.objective === undefined ? pinChoices(task, pin) : [];
     if (choices.length === 1) return { ...pin, objective: choices[0] };
     if (choices.length < 2) return pin;

@@ -19,3 +19,27 @@ Run from the repository root, after `npm run data` (step 1 reads `public/data`).
 332 candidate pictures; 224 matched a map (Lighthouse 33 of 35, Shoreline 34 of 38, Streets 51 of 61, Woods 32 of 45, but Customs 7 of 42 and Interchange 7 of 22, whose guide maps are drawn differently). 207 places were read in 137 pictures; the review dropped 8 (the Labyrinth's rooms look alike and matched wrongly, a picture matched to the wrong part of its map, and letters of red labels), which leaves 199 places in 133 pictures for 125 quests.
 
 The review by hand the same day read the sheets again (one more wrong place: the red and white tower of the lighthouse on a Lighthouse map) and added 147 places in 91 pictures: 39 matched pictures whose marks are boxes, labels or arrows, 49 pictures drawn in another style (most of those of Customs, Ground Zero and the Interchange mall), 2 that matched the wrong part of their map, and 1 photo. That makes 345 places in 224 pictures, which pin 195 quests. Of the 254 pairs of an active quest (PvP) and a map where it has a place to go, 249 then had a pin there. The other 5 have no place to show ("Return to the Hideout", "Go to Woods, Lighthouse or Streets of Tarkov"), but for one: the Rodina cinema on Streets of Tarkov in New Paths, which the guide has no picture of and the map no marker for.
+
+## Which objective a place is for: the review view
+
+The map links a guide's place to an objective by its words (`linkPins` in `src/map/quests.ts`). Where the words cannot say, `scripts/data/objective-places.json` does: by quest id, the places approved by hand, each with the objectives it is for (by their text on the wiki) and why. `applyPlaces` in `scripts/data/objective-places.ts` uses them when the data is built.
+
+- A place without a radius is a pin's: the pin within 40 map units of it is linked to its objectives (one, or several that share the place, such as the door of a key the quest needs). If the wiki moves that pin further or removes it, the data step warns ("Approved places that no longer apply") and leaves the approval out.
+- A place with a radius was added by hand where no pin was, with a name and the guide picture that shows it.
+- An objective the wiki no longer has as written is left out, with the same warning.
+
+To review, run `npm run data`, then `npm run places:review` and open http://localhost:5199. The view lists each quest and map where an objective that sends you to a place has no place of its own ("Visa även de där varje mål har en plats" shows the others too), with:
+
+- the objectives, and whether each has a place of its own, shares one, is offered by a guide's place, or has none;
+- the map with the quest's pins, numbered, and the guide's pictures, one at a time beside the map;
+- for each pin, what it is for now and what the words propose: the objectives that share the most words with the pin's name, its picture's caption and section, and the captions that name it (`scripts/guide-places/proposals.ts`).
+
+Tick the objectives a pin is for and write why, and Spara keeps it in the file. "Lägg till en plats" adds a place with a click on the map. Unticking every objective of an approved pin removes the approval. Run `npm run data` again to see the result in the app. `npm run places:review -- --list` prints the same cases as text (`--all` with the others too).
+
+The view only answers at http://localhost:5199 (or 127.0.0.1), saves only from its own page, and writes nothing but the file.
+
+## The review of 14 December 2026
+
+The first review was made from the text alone (the objectives, the pins' names and the pictures' captions), since the sandbox it was made in cannot load the wiki's pictures. It approved 57 places for 43 quests: among them Provocation's Kiba Arms doors, saferoom panel and secret container, the three rooms of Reserve Expert (RB-ORB1, RB-ORB3 and RB-OB), room 303 for both objectives of Golden Swag, and the old champion's hideout on Customs for three quests. It also undid two wrong links of the words: pictures with several places whose guide section names one objective (Inventory Files, Shooting Cans) are now shared by all their objectives.
+
+Of the 460 pairs of an objective that sends you to a place and a map in the saved real data (December 2026), those with a place of their own went from 146 to 156, those that share one from 0 to 47, those a guide's place offers from 230 to 222, and those with only the quest's other pins (a key's door, for the quest as a whole) from 79 to 30; 5 have nothing to show. That leaves 99 quests on a map for the view, mostly those whose guide pictures decide.

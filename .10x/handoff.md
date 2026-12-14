@@ -2,6 +2,59 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** improvements, step 4, second part: where cultists appear, as circles from the wiki's page Cultists (K4's circles, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 4"), on top of K6 and K3b in the same pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- `npm run data` (real data): no "Cultist areas left out" warning; `public/data/maps.json` has `cultists` on customs, woods, shoreline, factory and ground-zero.
+- Customs: the layer panel's "Kultister" (2 markers and 1 area: 3), turned on, draws three dashed purple circles over the construction area, with both cultist markers inside, and the panel says what the wiki says. A click on a circle opens its card with the page's words, when, and the page's picture, which opens large.
+- Woods (the village in the north, the rocks south-east of it, the checkpoint west of the sawmill) and Shoreline (the roadblock, the health resort): each cultist marker inside a circle.
+- Factory and Ground Zero: no circles; the panel says "everywhere" (Night Factory, level 21+).
+- A phone: tap a circle (not a marker): its card opens above the map.
+
+**What to review**
+- The circles in `scripts/data/cultist-areas.json`, against the page's pictures (the project's files, `granskning/backup/research/cultists-2026-12-14/`), above all Customs', placed by hand.
+- `addCultists` in `scripts/data/build-maps.ts` (only for the picture the circles were placed on) and its warning in `scripts/fetch-data.ts`.
+- The circles and their clicks in `src/pages/LMap.tsx` (the `area` selection), the card, the layer row and its count, and the panel's words in `src/pages/MapPage.tsx`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 4, second part: which objective a guide's place is for)
+
+**Feature:** improvements, step 4, second part: which objective a guide's place is for, approved by hand in a review view (K3b, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 3"), on top of K6; the cultist circles follow in the same pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- `npm run data` (real data), then `npm run places:review` and http://localhost:5199: the list (99 quests on a map), the map filter and the search; a quest's objectives with their states; the map with the numbered pins, and a guide picture beside it.
+- Tick another objective for a pin: it asks for a why, then says "Sparas för mål …"; Spara changes only that quest and map in `scripts/data/objective-places.json`. "Lägg till en plats" and a click on the map add a place; "Ta bort" removes it.
+- `npm run data` again: no "Approved places that no longer apply" warning. On the map, Provocation (Interchange) shows its places under each objective, and Golden Swag's room 303 (Customs) is under both objectives, its card saying "Platsen hör till alla de här målen".
+- http://127.0.0.1:5199 works too; a request with another host name gets 403.
+
+**What to review**
+- `applyPlaces`, `isPlace` and `placesCheck` in `scripts/data/objective-places.ts`, and where `buildMapData` and `placesWarnings` use them.
+- `propose` and `reviewCases` in `scripts/guide-places/proposals.ts`; `savePlaces`, `isSaved` and the host and origin checks in `scripts/guide-places/review.ts`.
+- `pinObjectives` and `pinChoices` in `src/map/quests.ts`, and their use in `src/pages/MapPage.tsx`.
+- The 57 approvals and their `why` in `scripts/data/objective-places.json`.
+
+### SDE → QA / review (improvements, step 4, second part: the containers that may hold what you need)
+
+**Feature:** improvements, step 4, second part: the containers that may hold what you need (K6, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 2"), built on top of step 7's second part; K3b and the cultist circles follow in the same pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- A map with containers (Customs): "Behövs" in the layer presets shows the container types that may hold an item you need for open quests and the next hideout levels, and the caches. In the layer panel each such type shows how many; "Det du behöver" chooses them again after "Alla".
+- Click a container: its card lists "Kan innehålla det du behöver", with what is left of each item. Mark an item found: it leaves the list.
+- The panel's "Föremål" tab: an item with places on this map has a target button; it shows only those types (and caches) and flies to them, with a toast that names them.
+- A phone: open the panel, then show an item's places; they appear above the panel. The map's buttons stand in two columns above the open panel and one column when it is folded; folding the panel lets the map slide back.
+- A build without `items.json`: no "Behövs", no counts, no buttons, the map as before.
+
+**What to review**
+- `placeKey`, `markerPlaces`, `lootByPlace` and `lootAt` in `src/map/loot.ts`; the names `SAME` makes one.
+- `limit` and the fly in `src/pages/LMap.tsx` (the bounds set again when the panel opens or closes; a fly no wider than the map).
+- The two-column rule for `.mtools .grp` in `src/styles/more.css`.
+
+### SDE → QA / review (improvements, step 7, second part: where items are found, crafts and barters)
+
 **Feature:** improvements, step 7, second part: where items are found, and the crafts and barters that give them (F10, F13, see `.10x/decisions/sde/improvements-batch-7.md`), built on top of step 5
 
 **What to test**
@@ -15,8 +68,6 @@
 - `parseCrafts`, `parseBarters`, `tradeItems` and `unlockOf` in `scripts/data/wiki-trades.ts`, and `foundIn` in `scripts/data/wiki-places.ts`, against the real tables.
 - `buildItemData` in `scripts/data/build-items.ts` (the ids, the tool icons) and `itemRefs` in `scripts/data/build.ts`.
 - `GetIt`, `CraftRow` and `useLocks` in `src/app/Trades.tsx`, and `Crafts` in `src/pages/Hideout.tsx`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 5: the position from a screenshot)
 

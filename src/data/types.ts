@@ -356,6 +356,30 @@ export interface MapPlan {
   cachesUnmarked?: boolean;
   /** How a position in the game becomes a point on the picture; maps without it show no position. */
   position?: MapPosition;
+  /** Where cultists appear, from the wiki's page Cultists. */
+  cultists?: CultistAreas;
+}
+
+/**
+ * Where cultists appear on a map, from the wiki's page Cultists (scripts/data/cultist-areas.json).
+ * Texts are the page's (English).
+ */
+export interface CultistAreas {
+  /** Who appears and where. */
+  text: string;
+  /** When they appear. */
+  when: string;
+  /** Circles in the map's units, placed from the page's picture. None: anywhere on the map. */
+  areas: CultistArea[];
+  /** The page's picture of this map, which marks the areas. */
+  picture?: string;
+}
+
+export interface CultistArea {
+  x: number;
+  y: number;
+  r: number;
+  title: string;
 }
 
 /**
@@ -397,6 +421,8 @@ export interface QuestPin {
   title: string;
   /** Index of the objective in the task's list; missing for a key the quest needs as a whole. */
   objective?: number;
+  /** The objectives a place is for when it is for several, approved by hand (scripts/data/objective-places.json). */
+  objectives?: number[];
   text?: string;
   /** The marker's picture, or the guide picture that marks the place. */
   image?: string;
