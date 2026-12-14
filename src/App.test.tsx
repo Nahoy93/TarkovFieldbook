@@ -8,14 +8,16 @@ import { loadBundle } from './app/model.ts';
 import { useHideoutFilter } from './app/filters.ts';
 import { useNews } from './app/news.ts';
 import { usePwa } from './app/pwa.ts';
+import { stopShots, useShots } from './app/shots.ts';
 import { useUI } from './app/ui.tsx';
 import type { GameData, GameMode, ItemData, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useQuestFilters } from './app/filters.ts';
 import legacyIds from './state/legacy-ids.json';
-import { MODES } from './state/profile.ts';
+import { emptyProfile, MODES } from './state/profile.ts';
 import { useStore } from './state/store.ts';
 import { setSyncServer } from './sync/api.ts';
+import { forFriends, type FriendPayload } from './sync/merge.ts';
 import { emptySync, useSync } from './sync/state.ts';
 import { fakeServer } from './sync/testing.ts';
 
@@ -834,6 +836,47 @@ describe('maps', () => {
     } finally {
       delete plan.position;
       delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+    }
+  });
+
+  it('shows where friends are, from their screenshots, and offers to follow the screenshots again after a reload', async () => {
+    const b = await loadBundle('pvp');
+    const plan = b.plans.get('customs')!;
+    plan.position = { flip: false, a: 1, b: 0, tx: 0, ty: 0, error: 0 };
+    const view = forFriends(emptyProfile());
+    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const friend = (name: string, color: number, at: string) => {
+      const data: FriendPayload = {
+        v: 1,
+        name,
+        updatedAt: at,
+        profiles: { pvp: view, pve: view, seasonal: view },
+        pos: { mapId: 'customs', mode: 'pvp', x: 600, z: 500, q: [0, 0.70711, 0, 0.70711], at },
+      };
+      return { id: name.padEnd(22, 'x'), key: 'k'.repeat(43), name, added: '', color, data };
+    };
+    const folder = { name: 'Screenshots', kind: 'directory', async *values() {} };
+    try {
+      // Erik took a screenshot two minutes ago; Anna's is from an earlier raid.
+      act(() => useSync.setState({ friends: [friend('Erik', 1, ago(2)), friend('Anna', 2, ago(40))] }));
+      Object.assign(window, { showDirectoryPicker: vi.fn(async () => folder) });
+      await open('#/map/customs');
+      await screen.findByRole('region', { name: 'Quests på Customs' });
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon.mate[title="Erik · 2 min sedan"]')).toBeTruthy());
+      expect(document.querySelectorAll('.leaflet-marker-icon.mate')).toHaveLength(1);
+      expect(document.querySelector('.leaflet-tooltip.matelabel')?.textContent).toBe('Erik · 2 min sedan');
+
+      // Followed before a reload, and the browser wants a click: the map offers it.
+      act(() => useShots.setState({ resume: 'Screenshots' }));
+      const chip = await screen.findByText('Visa din position igen, från Screenshots');
+      fireEvent.click(screen.getByRole('button', { name: 'Visa' }));
+      await waitFor(() => expect(chip.isConnected).toBe(false));
+      expect(screen.getByRole('button', { name: 'Din position' }).getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      stopShots();
+      delete plan.position;
+      delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+      act(() => useSync.setState(emptySync(), true));
     }
   });
 

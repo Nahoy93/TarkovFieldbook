@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LogsFolder } from './logsFolder.ts';
-import { followShots, stopShots, useShots } from './shots.ts';
+import { savedFolder, setFollowing, wasFollowing, type LogsFolder } from './logsFolder.ts';
+import { followShots, resumeShots, stopShots, useShots } from './shots.ts';
+
+// The test browser keeps no folders (no IndexedDB): the remembered one is given here.
+vi.mock('./logsFolder.ts', async (importOriginal) => ({ ...(await importOriginal<typeof import('./logsFolder.ts')>()), savedFolder: vi.fn(async () => null) }));
 
 const shot = (time: string, n = 0) => `2026-12-14[${time}]_10.5, 2, -20_0, 0.70711, 0, 0.70711_9.81 (${n}).png`;
 
 /** A Screenshots folder whose files can be added to while it is followed. */
-function folder(names: string[]): LogsFolder {
+function folder(names: string[], allowed?: { now: 'granted' | 'prompt'; asked: 'granted' | 'denied' }): LogsFolder {
   return {
     name: 'Screenshots',
     kind: 'directory',
@@ -14,6 +17,7 @@ function folder(names: string[]): LogsFolder {
       for (const name of [...names]) yield { kind: 'file', name };
       yield { kind: 'directory', name: shot('20-29') };
     },
+    ...(allowed && { queryPermission: vi.fn(async () => allowed.now), requestPermission: vi.fn(async () => allowed.asked) }),
   } as unknown as LogsFolder;
 }
 
@@ -23,6 +27,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 14, 20, 30));
   picker.mockReset();
+  vi.mocked(savedFolder).mockResolvedValue(null);
   Object.assign(window, { showDirectoryPicker: picker });
 });
 
@@ -51,7 +56,7 @@ describe('following the Screenshots folder', () => {
     expect(useShots.getState().shot?.name).toBe(shot('20-32', 1));
 
     stopShots();
-    expect(useShots.getState()).toEqual({ on: false, folder: '', found: 0, shot: null });
+    expect(useShots.getState()).toEqual({ on: false, folder: '', found: 0, shot: null, resume: null });
     names.push(shot('20-33'));
     await vi.advanceTimersByTimeAsync(6000);
     window.dispatchEvent(new Event('focus'));
@@ -69,5 +74,51 @@ describe('following the Screenshots folder', () => {
     picker.mockRejectedValue(new DOMException('The user aborted a request.', 'AbortError'));
     await expect(followShots()).rejects.toMatchObject({ name: 'AbortError' });
     expect(useShots.getState().on).toBe(false);
+  });
+
+  it('remembers that it follows the folder, and follows it again after a reload: at once when allowed, else after one click', async () => {
+    picker.mockResolvedValue(folder([shot('20-21')]));
+    await followShots();
+    expect(wasFollowing('shots')).toBe(true);
+
+    // The page reloads (still following), and the browser still lets the app read the folder.
+    const reload = () => {
+      stopShots();
+      setFollowing(true, 'shots');
+    };
+    reload();
+    vi.mocked(savedFolder).mockResolvedValue(folder([shot('20-21'), shot('20-25')], { now: 'granted', asked: 'granted' }));
+    await resumeShots();
+    expect(useShots.getState()).toMatchObject({ on: true, resume: null, shot: { name: shot('20-25') } });
+    expect(picker).toHaveBeenCalledTimes(1);
+
+    // The browser wants a click first: the map offers it, and the click needs no picker.
+    reload();
+    const remembered = folder([shot('20-21')], { now: 'prompt', asked: 'granted' });
+    vi.mocked(savedFolder).mockResolvedValue(remembered);
+    await resumeShots();
+    expect(useShots.getState()).toMatchObject({ on: false, resume: 'Screenshots' });
+    expect(remembered.requestPermission).not.toHaveBeenCalled();
+    await followShots();
+    expect(useShots.getState()).toMatchObject({ on: true, resume: null });
+    expect(picker).toHaveBeenCalledTimes(1);
+
+    // Turned down: nothing is offered again, and the next visit does not ask.
+    reload();
+    vi.mocked(savedFolder).mockResolvedValue(folder([shot('20-21')], { now: 'prompt', asked: 'denied' }));
+    await resumeShots();
+    await expect(followShots()).rejects.toMatchObject({ name: 'AbortError' });
+    expect(useShots.getState()).toMatchObject({ on: false, resume: null });
+    expect(wasFollowing('shots')).toBe(false);
+  });
+
+  it('does not follow again after the player stopped it', async () => {
+    picker.mockResolvedValue(folder([shot('20-21')]));
+    await followShots();
+    stopShots();
+    expect(wasFollowing('shots')).toBe(false);
+    vi.mocked(savedFolder).mockResolvedValue(folder([shot('20-21')], { now: 'granted', asked: 'granted' }));
+    await resumeShots();
+    expect(useShots.getState()).toMatchObject({ on: false, resume: null });
   });
 });

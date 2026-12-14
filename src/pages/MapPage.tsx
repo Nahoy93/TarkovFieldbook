@@ -25,9 +25,12 @@ import { lootAt, lootByPlace, markerPlaces, placeKey } from '../map/loot.ts';
 import { placeShot } from '../map/position.ts';
 import { bringList, pinChoices, pinDone, pinObjectives } from '../map/quests.ts';
 import { useStore } from '../state/store.ts';
-import { friendColor, friendsDone, friendsOnMap, nameList, useFriendQuests, type TheirQuest } from '../sync/friends.ts';
+import { syncServer } from '../sync/api.ts';
+import { anyFriendPlaced, friendColor, friendsDone, friendsHere, friendsOnMap, nameList, POSITIONS_EVERY, useFriendQuests, type TheirQuest } from '../sync/friends.ts';
+import { mapShown } from '../sync/position.ts';
+import { useSync } from '../sync/state.ts';
 import { FriendDots } from '../app/FriendDots.tsx';
-import type { MapControls, Me, Placed, Sel } from './LMap.tsx';
+import type { MapControls, Mate, Me, Placed, Sel } from './LMap.tsx';
 
 const LMap = lazy(() => import('./LMap.tsx'));
 
@@ -136,6 +139,43 @@ function MapView({ info }: { info: MapInfo }) {
     return placed && shots.shot ? { ...placed, key: shots.shot.name, label: t('map.you') } : null;
   }, [plan, shots.shot, t]);
   const canShow = !!plan?.position && canFollow();
+  // The map shown places the player's new screenshots for friends, also after the page is left.
+  useEffect(() => mapShown(mapId, plan), [mapId, plan]);
+  const position = useSync((s) => s.position);
+  const sharing = useSync((s) => s.sharePosition && s.shares.length > 0) && !!syncServer();
+  const shared = !!me && sharing && position?.mapId === mapId && position.at === shots.shot?.at.toISOString();
+
+  // Friends who show where they are, on this map; their labels say how old the screenshot is.
+  const syncFriends = useSync((s) => s.friends);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const mates: Mate[] = useMemo(
+    () =>
+      friendsHere(syncFriends, m.b.mode, mapId, plan, now).map((f) => {
+        const min = Math.max(0, Math.floor((now - Date.parse(f.at)) / 60_000));
+        const name = f.name || t('sync.friendNoName');
+        return { key: `${f.id}:${f.at}`, x: f.x, y: f.y, heading: f.heading, color: friendColor(f.color), label: min < 1 ? t('map.mateNow', { name }) : t('map.mateAgo', { name, min }) };
+      }),
+    [syncFriends, m.b.mode, mapId, plan, now, t],
+  );
+  // While the player follows their screenshots or a friend shows where they are, friends are read
+  // more often, so their dots keep up.
+  const following = shots.on;
+  const friendPlaced = useMemo(() => anyFriendPlaced(syncFriends, now), [syncFriends, now]);
+  const hasFriends = syncFriends.length > 0;
+  useEffect(() => {
+    if (!syncServer() || !hasFriends || !(following || friendPlaced)) return;
+    const read = () => {
+      if (document.visibilityState === 'hidden') return;
+      void import('../sync/engine.ts').then((engine) => engine.refreshFriends(false, POSITIONS_EVERY), () => undefined);
+    };
+    read();
+    const timer = setInterval(read, POSITIONS_EVERY);
+    return () => clearInterval(timer);
+  }, [hasFriends, following, friendPlaced]);
   const showMe = async (pick = false) => {
     try {
       await followShots(pick);
@@ -147,7 +187,8 @@ function MapView({ info }: { info: MapInfo }) {
     if (!plan?.position) return t('map.meNoMap', { map: info.map.name });
     if (!shots.shot) return shots.found ? t('map.meWait') : t('map.meEmpty', { folder: shots.folder });
     const time = format.when(shots.shot.at.toISOString());
-    return me ? t('map.meAt', { time }) : t('map.meElsewhere', { time, map: info.map.name });
+    if (!me) return t('map.meElsewhere', { time, map: info.map.name });
+    return shared ? `${t('map.meAt', { time })} · ${t('map.meShared')}` : t('map.meAt', { time });
   })();
 
   const flyTo = (points: { x: number; y: number }[]) => {
@@ -230,6 +271,8 @@ function MapView({ info }: { info: MapInfo }) {
   };
   // On a wide screen the tools stand over the map's right edge; on a phone the map needs the whole width.
   const room: [number, number, number] = wide ? [collapsed ? 0 : 400, 0, 64] : [0, collapsed ? 70 : Math.round(innerHeight * 0.46), 0];
+  // The position's chip sits in the middle of the map beside the panel, not under it.
+  const chipAt = wide ? { left: `calc(50% + ${(room[0] - room[2]) / 2}px)`, maxWidth: `calc(100% - ${room[0] + room[2] + 32}px)` } : undefined;
 
   const selection = (() => {
     if (!sel || !plan) return null;
@@ -308,6 +351,7 @@ function MapView({ info }: { info: MapInfo }) {
             room={room}
             compact={!wide}
             me={me}
+            mates={mates}
             controlsRef={controls}
           />
         </Suspense>
@@ -319,7 +363,7 @@ function MapView({ info }: { info: MapInfo }) {
       )}
 
       {shots.on && plan && (
-        <div className="ovl float mechip" role="status">
+        <div className="ovl float mechip" role="status" style={chipAt}>
           <span className={`medot${me ? '' : ' off'}`} />
           <span className="grow">{meStatus}</span>
           {!shots.found && (
@@ -327,6 +371,19 @@ function MapView({ info }: { info: MapInfo }) {
               {t('map.meFolder')}
             </button>
           )}
+          <button type="button" className="btn ghost ic sm" onClick={stopShots} aria-label={t('map.meStop')} title={t('map.meStop')}>
+            <Ico n="close" className="sm" />
+          </button>
+        </div>
+      )}
+      {/* Followed before the page reloaded, and the browser wants a click to read the folder again. */}
+      {!shots.on && shots.resume && canShow && (
+        <div className="ovl float mechip" role="status" style={chipAt}>
+          <span className="medot off" />
+          <span className="grow">{t('map.meResume', { folder: shots.resume })}</span>
+          <button type="button" className="btn sm" onClick={() => void showMe()}>
+            {t('map.meResumeGo')}
+          </button>
           <button type="button" className="btn ghost ic sm" onClick={stopShots} aria-label={t('map.meStop')} title={t('map.meStop')}>
             <Ico n="close" className="sm" />
           </button>

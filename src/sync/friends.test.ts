@@ -4,8 +4,8 @@ import { makeTask } from '../domain/testing.ts';
 import type { MapInfo } from '../app/model.ts';
 import { questsOnMap } from '../map/quests.ts';
 import { emptyProfile, type Profile } from '../state/profile.ts';
-import { friendQuests, friendsOnMap, sharedByMap } from './friends.ts';
-import { forFriends, type FriendPayload } from './merge.ts';
+import { anyFriendPlaced, friendQuests, friendsHere, friendsOnMap, sharedByMap } from './friends.ts';
+import { forFriends, type FriendPayload, type SharedPosition } from './merge.ts';
 import type { Friend } from './state.ts';
 
 const KEY = 'k'.repeat(43);
@@ -67,5 +67,34 @@ describe("friends' quests", () => {
       ['woods', 1, ['Erik', 'Anna']],
       ['customs', 1, ['Anna']],
     ]);
+  });
+});
+
+describe('where friends are', () => {
+  const now = Date.parse('2026-12-14T20:30:00.000Z');
+  const ago = (min: number) => new Date(now - min * 60_000).toISOString();
+  // Pixels are metres on this map.
+  const plan = { width: 4000, height: 2000, position: { flip: false, a: 1, b: 0, tx: 0, ty: 0, error: 0 } };
+  const at = (name: string, pos: Partial<SharedPosition>, extra: Partial<Friend> = {}, color = 0): Friend => {
+    const f = friend(name, {}, extra, color);
+    return { ...f, data: { ...f.data!, pos: { mapId: 'customs', mode: 'pvp', x: 100, z: 200, q: [0, 0.70711, 0, 0.70711], at: ago(2), ...pos } } };
+  };
+
+  it('shows a friend on the map their screenshot is from, in the same mode, for half an hour', () => {
+    const friends = [
+      at('Erik', { at: ago(29) }, {}, 2),
+      at('Anna', { mapId: 'woods' }),
+      at('Olle', { mode: 'pve' }),
+      at('Lisa', { at: ago(31) }),
+      at('Kim', { x: 9000 }),
+      at('Hidden', {}, { hidden: true }),
+      at('Gone', {}, { gone: true }),
+      friend('Nopos', {}),
+    ];
+    expect(friendsHere(friends, 'pvp', 'customs', plan, now)).toEqual([{ id: friends[0].id, name: 'Erik', color: 2, x: 100, y: 200, heading: expect.closeTo(0, 2), at: ago(29) }]);
+    expect(friendsHere(friends, 'pvp', 'customs', undefined, now)).toEqual([]);
+    expect(friendsHere(friends, 'pvp', 'woods', plan, now).map((f) => f.name)).toEqual(['Anna']);
+    expect(anyFriendPlaced(friends, now)).toBe(true);
+    expect(anyFriendPlaced([friends[3], friends[5], friends[7]], now)).toBe(false);
   });
 });

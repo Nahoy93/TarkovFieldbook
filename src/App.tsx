@@ -8,6 +8,7 @@ import { closeTour, useNews } from './app/news.ts';
 import { themeColor, usePwa } from './app/pwa.ts';
 import { useBundle, useModel, type Model } from './app/model.ts';
 import { go, href, replace, useRoute, type Page } from './app/route.ts';
+import { resumeShots } from './app/shots.ts';
 import { useTimerAlerts } from './app/timers.ts';
 import { Lightbox, toast, Toasts, typing, useUI } from './app/ui.tsx';
 import { staleDays } from './data/freshness.ts';
@@ -139,6 +140,11 @@ function Shell() {
   useEffect(() => {
     if (!wasFollowing()) return;
     void savedFolder().then((folder) => folder && resumeFollowing(folder, false));
+  }, []);
+
+  // Following the screenshots when the page closed: the same (the click is on the map).
+  useEffect(() => {
+    void resumeShots().catch(() => undefined);
   }, []);
 
   // The old settings page opens the settings panel.

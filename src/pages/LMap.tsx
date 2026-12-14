@@ -37,6 +37,18 @@ export interface Me {
   label: string;
 }
 
+/** A friend who shows where they are: a point on the picture, where they look, their colour and a label. */
+export interface Mate {
+  key: string;
+  x: number;
+  y: number;
+  heading?: number;
+  /** A style value (a friend colour). */
+  color: string;
+  /** Their name and how old the screenshot is. */
+  label: string;
+}
+
 /** Buttons outside the map that move it. */
 export interface MapControls {
   zoomIn: () => void;
@@ -84,9 +96,19 @@ function meIcon(heading: number | undefined) {
   });
 }
 
+/** A friend: a dot in their colour with a beam where they look, without the player's pulse. */
+function mateIcon(heading: number | undefined, color: string) {
+  const beam = heading === undefined ? '' : `<path class="beam" transform="rotate(${Math.round(heading)})" d="M0 0L19.9-11.5A23 23 0 0 1 19.9 11.5Z"/>`;
+  return L.divIcon({
+    className: 'mate',
+    iconSize: [48, 48],
+    html: `<svg viewBox="-24 -24 48 48" width="48" height="48" style="color:${color}" aria-hidden="true">${beam}<circle class="out" r="7"/><circle class="in" r="2.6"/></svg>`,
+  });
+}
+
 /**
  * A label as plain text: Leaflet would read a string as HTML, and the titles come from the wiki,
- * which anyone can edit.
+ * which anyone can edit (and a friend's name from their share).
  */
 const text = (s: string) => {
   const span = document.createElement('span');
@@ -112,6 +134,8 @@ interface Props {
   compact?: boolean;
   /** The player, from a screenshot: the map moves to them when a new one comes. */
   me?: Me | null;
+  /** Friends who show where they are, from their screenshots (the map does not move to them). */
+  mates?: Mate[];
   controlsRef: RefObject<MapControls | null>;
 }
 
@@ -120,7 +144,7 @@ const COMPACT = 0.8;
 /** How far a phone's first view may zoom in past the whole map (2^1.5: about three times as large). */
 const COVER_MAX = 1.5;
 
-export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, onSelect, fly, room, compact = false, me, controlsRef }: Props) {
+export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, onSelect, fly, room, compact = false, me, mates, controlsRef }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const overlay = useRef<L.ImageOverlay | null>(null);
@@ -329,6 +353,20 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
       m.remove();
     };
   }, [plan, me]);
+
+  // Friends, under the player and above the markers, each with a label; clicks go through.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mates?.length) return;
+    const shown = mates.map((f) => {
+      const m = L.marker(at(f.x, f.y), { icon: mateIcon(f.heading, f.color), zIndexOffset: 2900, interactive: false, keyboard: false, title: f.label }).addTo(map);
+      m.bindTooltip(text(f.label), { permanent: true, direction: 'right', offset: [10, 0], className: 'mlabel matelabel' });
+      return m;
+    });
+    return () => {
+      for (const m of shown) m.remove();
+    };
+  }, [plan, mates]);
 
   // A new screenshot moves the map to the player, in the part of the screen the panel leaves free.
   useEffect(() => {

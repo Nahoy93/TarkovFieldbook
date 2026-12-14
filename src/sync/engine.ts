@@ -1,17 +1,31 @@
 /**
  * Keeps the progress in step with the sync server. A change on this device is sent a moment after it
  * is made; the other devices' changes are read every minute and when the app shows; what friends see
- * is written to each share when it changes; the friends' shares are read every few minutes. Nothing
- * is sent before the player turns sync on or shares with a friend, and nothing when the site has no
- * sync server.
+ * is written to each share when it changes, the player's position from a new screenshot too; the
+ * friends' shares are read every few minutes, and more often while the map shows where friends are.
+ * Nothing is sent before the player turns sync on or shares with a friend, and nothing when the site
+ * has no sync server.
  */
 import type { GameMode } from '../data/types.ts';
 import i18n from '../i18n/index.ts';
+import { FRESH } from '../map/position.ts';
 import { MODES, type Profile } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 import { deleteRecord, OfflineError, readRecord, syncServer, writeRecord, type ServerError } from './api.ts';
 import { newKey, randomText, seal, unseal } from './crypto.ts';
-import { FRIEND_COLORS, forFriends, MAX_NAME, mergePayload, readDevicePayload, readFriendPayload, type DevicePayload, type FriendLink, type Share } from './merge.ts';
+import {
+  FRIEND_COLORS,
+  forFriends,
+  MAX_NAME,
+  mergePayload,
+  readDevicePayload,
+  readFriendPayload,
+  type DevicePayload,
+  type FriendLink,
+  type SharedPosition,
+  type Share,
+} from './merge.ts';
+import { watchPosition } from './position.ts';
 import { useSync, type Friend, type SyncStatus } from './state.ts';
 
 /** How long after a change it is sent, and how often the other devices and the friends are read. */
@@ -24,8 +38,10 @@ let edits = 0;
 /** Progress being put in from the server: not a change of this device. */
 let applying = false;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let positionTimer: ReturnType<typeof setTimeout> | null = null;
 let running: Promise<void> | null = null;
 let again = false;
+let reading: Promise<void> | null = null;
 
 const setStatus = (status: SyncStatus) => useSync.setState({ status });
 
@@ -96,12 +112,19 @@ function fingerprint(text: string): string {
   return (h >>> 0).toString(36) + text.length.toString(36);
 }
 
+/** The player's position while friends may see it: shown by the player, and from the raid going on. */
+function sharedPosition(): SharedPosition | null {
+  const { position, sharePosition } = useSync.getState();
+  return sharePosition && position && Date.now() - Date.parse(position.at) <= FRESH ? position : null;
+}
+
 /** Writes what friends see to each share whose view changed since it was last written. */
 async function pushShares() {
   const s = useSync.getState();
   if (!s.shares.length) return;
   const profiles = useStore.getState().profiles;
-  const view = { name: s.name, profiles: Object.fromEntries(MODES.map((m) => [m, forFriends(profiles[m])])) };
+  const pos = sharedPosition();
+  const view = { name: s.name, profiles: Object.fromEntries(MODES.map((m) => [m, forFriends(profiles[m])])), ...(pos && { pos }) };
   const print = fingerprint(JSON.stringify(view));
   for (const share of s.shares) {
     if (useSync.getState().sent[share.id] === print) continue;
@@ -181,12 +204,26 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
-/** Reads the friends' shares (each at most every FRIENDS_EVERY, unless `all`). */
-export async function refreshFriends(all = false): Promise<void> {
+/**
+ * Reads the friends' shares: each at most every `every` milliseconds (FRIENDS_EVERY, or more often
+ * while the map shows where friends are), or all of them now (`all`). One read at a time.
+ */
+export async function refreshFriends(all = false, every = FRIENDS_EVERY): Promise<void> {
   if (!syncServer()) return;
+  while (reading) await reading;
+  const run = readFriends(all, every);
+  reading = run;
+  try {
+    await run;
+  } finally {
+    if (reading === run) reading = null;
+  }
+}
+
+async function readFriends(all: boolean, every: number): Promise<void> {
   const now = Date.now();
   for (const friend of useSync.getState().friends) {
-    if (!all && friend.fetchedAt && now - Date.parse(friend.fetchedAt) < FRIENDS_EVERY - 5000) continue;
+    if (!all && friend.fetchedAt && now - Date.parse(friend.fetchedAt) < every - Math.min(5000, every / 4)) continue;
     try {
       const record = await readRecord(friend.id);
       const data = record ? readFriendPayload(await unseal(friend.key, record.data)) : null;
@@ -214,11 +251,28 @@ export function watchProgress() {
   });
 }
 
+/**
+ * The player's position from their screenshots, for the shares (null: none): written a moment
+ * later, when friends may see it.
+ */
+export function setPosition(position: SharedPosition | null) {
+  const s = useSync.getState();
+  if (JSON.stringify(s.position) === JSON.stringify(position)) return;
+  useSync.setState({ position });
+  if (!s.sharePosition || !s.shares.length) return;
+  if (positionTimer) clearTimeout(positionTimer);
+  positionTimer = setTimeout(() => {
+    positionTimer = null;
+    void syncNow();
+  }, PUSH_DELAY);
+}
+
 /** Starts syncing for the app's life: called once at the start. */
 export function startSync() {
   if (started || !syncServer()) return;
   started = true;
   watchProgress();
+  watchPosition(setPosition);
   const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
   setInterval(() => visible() && void syncNow(), PULL_EVERY);
   setInterval(() => visible() && void refreshFriends(), FRIENDS_EVERY);
@@ -361,6 +415,12 @@ export function restoreFriend(friend: Friend) {
   changed();
 }
 
+/** Lets friends see the player's position, or not (a share without it is written at once). */
+export function setSharePosition(on: boolean): Promise<void> {
+  useSync.setState({ sharePosition: on });
+  return syncNow();
+}
+
 /** Shows a friend on the map, or not. */
 export function toggleFriend(id: string) {
   useSync.setState((x) => ({ friends: x.friends.map((f) => (f.id === id ? { ...f, hidden: f.hidden ? undefined : true } : f)) }));
@@ -373,8 +433,11 @@ export function resetEngine() {
   applying = false;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
+  if (positionTimer) clearTimeout(positionTimer);
+  positionTimer = null;
   running = null;
   again = false;
+  reading = null;
 }
 
 export type { FriendLink, ServerError };

@@ -84,5 +84,24 @@ describe('merging two copies of the progress', () => {
     const friend = readFriendPayload({ v: 1, name: 'Erik', profiles: { pvp: { level: 12, items: { bolts: 3 }, tasks: { debut: 'done' } } } });
     expect(friend?.profiles.pvp).toEqual(forFriends({ ...emptyProfile(), level: 12, tasks: { debut: 'done' } }));
     expect(Object.keys(friend!.profiles.pvp)).not.toContain('items');
+    expect(friend).not.toHaveProperty('pos');
+  });
+
+  it("reads a friend's position only when every part of it is valid", () => {
+    const pos = { mapId: 'ground-zero', mode: 'pve', x: -12.5, z: 300, q: [0, 0.70711, 0, 0.70711], at: '2026-12-14T10:00:00.000Z' };
+    const payload = (p: unknown) => readFriendPayload({ v: 1, name: 'Erik', profiles: {}, pos: p });
+    expect(payload(pos)?.pos).toEqual(pos);
+    expect(payload({ ...pos, extra: '<b>' })?.pos).toEqual(pos);
+    for (const bad of [
+      { ...pos, mapId: '../customs' },
+      { ...pos, mode: 'arena' },
+      { ...pos, x: Number.NaN },
+      { ...pos, z: 1e9 },
+      { ...pos, q: [0, 1, 0] },
+      { ...pos, q: [0, 1, 0, '1'] },
+      { ...pos, at: 'yesterday' },
+      'customs',
+    ])
+      expect(payload(bad)).not.toHaveProperty('pos');
   });
 });

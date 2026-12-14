@@ -6,6 +6,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Ico } from '../app/icons.tsx';
+import { canFollow } from '../app/logsFolder.ts';
 import { readLink } from '../app/route.ts';
 import { Chk, Confirm, toast, useUI } from '../app/ui.tsx';
 import { num, useFormat } from '../format.ts';
@@ -19,6 +20,7 @@ import {
   restart,
   restoreFriend,
   setName,
+  setSharePosition,
   syncNow,
   toggleFriend,
   turnOn,
@@ -187,6 +189,7 @@ function Shares() {
   const { t } = useTranslation();
   const format = useFormat();
   const shares = useSync((s) => s.shares);
+  const sharePosition = useSync((s) => s.sharePosition);
   const [label, setLabel] = useState('');
   const [open, setOpen] = useState<string | null>(null);
 
@@ -239,6 +242,16 @@ function Shares() {
             );
           })}
         </ul>
+      )}
+      {/* Only a computer that can read the Screenshots folder has a position to show. */}
+      {canFollow() && (
+        <>
+          <button type="button" className="tgl" role="switch" aria-checked={sharePosition} onClick={() => void setSharePosition(!sharePosition)}>
+            <i />
+            {t('sync.sharePosition')}
+          </button>
+          <p className="mut small">{t('sync.sharePositionHelp')}</p>
+        </>
       )}
     </div>
   );

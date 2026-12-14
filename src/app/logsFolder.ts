@@ -1,8 +1,8 @@
 /**
  * The game's Logs folder (and its Screenshots folder), remembered between visits: Chrome and Edge can
- * keep a folder handle in IndexedDB. Together with a flag for whether the player was following the
- * game, the app can pick up again after a reload, with one click when the browser wants its
- * permission again.
+ * keep a folder handle in IndexedDB. Together with a flag for whether the player was following it,
+ * the app can pick up again after a reload, with one click when the browser wants its permission
+ * again.
  */
 import { local } from './safe.ts';
 
@@ -10,7 +10,8 @@ const DB = 'tarkovfieldbook';
 const STORE = 'handles';
 /** The folders kept: the game's Logs folder, and its Screenshots folder (the player's position on the map). */
 type FolderKey = 'logs' | 'shots';
-const FLAG = 'tarkovfieldbook.follow';
+/** Whether the player was following each folder (the logs' flag kept its first name). */
+const FLAGS: Record<FolderKey, string> = { logs: 'tarkovfieldbook.follow', shots: 'tarkovfieldbook.followShots' };
 
 type Permission = 'granted' | 'denied' | 'prompt';
 export type LogsFolder = FileSystemDirectoryHandle & {
@@ -68,9 +69,9 @@ export const canFollow = () => typeof window !== 'undefined' && 'showDirectoryPi
 export const pickFolder = (o: { id: string; startIn?: 'documents' }): Promise<LogsFolder> =>
   (window as unknown as { showDirectoryPicker: (o: object) => Promise<LogsFolder> }).showDirectoryPicker({ ...o, mode: 'read' });
 
-/** Whether the player was following the game when the page last closed. */
-export const wasFollowing = () => local.get(FLAG) === 'on';
-export const setFollowing = (on: boolean) => local.set(FLAG, on ? 'on' : 'off');
+/** Whether the player was following the game (or the screenshots) when the page last closed. */
+export const wasFollowing = (key: FolderKey = 'logs') => local.get(FLAGS[key]) === 'on';
+export const setFollowing = (on: boolean, key: FolderKey = 'logs') => local.set(FLAGS[key], on ? 'on' : 'off');
 
 /** Whether the browser still lets the app read the folder ('prompt': it asks on the next click). */
 export async function permission(folder: LogsFolder, ask: boolean): Promise<Permission> {

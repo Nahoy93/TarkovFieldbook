@@ -6,8 +6,24 @@ import { emptyProfile, MODES, type Profile } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 import { setSyncServer } from './api.ts';
 import { unseal } from './crypto.ts';
-import { addFriend, addShare, deleteAll, join, leave, quietly, refreshFriends, removeShare, resetEngine, restart, syncNow, turnOn, watchProgress } from './engine.ts';
-import { readFriendPayload } from './merge.ts';
+import {
+  addFriend,
+  addShare,
+  deleteAll,
+  join,
+  leave,
+  quietly,
+  refreshFriends,
+  removeShare,
+  resetEngine,
+  restart,
+  setPosition,
+  setSharePosition,
+  syncNow,
+  turnOn,
+  watchProgress,
+} from './engine.ts';
+import { readFriendPayload, type SharedPosition } from './merge.ts';
 import { emptySync, useSync, type SyncState } from './state.ts';
 import { fakeServer } from './testing.ts';
 
@@ -219,5 +235,65 @@ describe('sharing with friends', () => {
     await act(() => syncNow());
     expect(useSync.getState().shares).toEqual([]);
     await vi.waitFor(() => expect(server.records.has(share.id)).toBe(false));
+  });
+
+  it("shows friends where the player is while it is from the raid going on, and not once they turn it off", async () => {
+    const johan = fresh();
+    const erik = fresh();
+    use(johan);
+    act(() => useSync.setState({ name: 'Johan' }));
+    const share = addShare('Erik');
+    await settle();
+    const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+    const here: SharedPosition = { mapId: 'customs', mode: 'pvp', x: 120.5, z: -40, q: [0, 0.70711, 0, 0.70711], at: minutesAgo(1) };
+    const read = async () => readFriendPayload(await unseal(share.key, server.records.get(share.id)!.data));
+
+    act(() => setPosition(here));
+    await settle();
+    expect(server.writes).toHaveLength(2);
+    expect((await read())?.pos).toEqual(here);
+    // The same position again: nothing to write.
+    act(() => setPosition({ ...here }));
+    await settle();
+    expect(server.writes).toHaveLength(2);
+
+    use(erik);
+    await addFriend({ id: share.id, key: share.key });
+    expect(useSync.getState().friends[0].data?.pos).toEqual(here);
+
+    // Turned off: the share is written without it.
+    use(johan);
+    await act(() => setSharePosition(false));
+    expect((await read())?.pos).toBeUndefined();
+    await act(() => setSharePosition(true));
+    expect((await read())?.pos).toEqual(here);
+
+    // A screenshot older than a raid is not shown; nor after the player stops following.
+    act(() => setPosition({ ...here, at: minutesAgo(31) }));
+    await settle();
+    expect((await read())?.pos).toBeUndefined();
+    act(() => setPosition(here));
+    await settle();
+    act(() => setPosition(null));
+    await settle();
+    expect((await read())?.pos).toBeUndefined();
+    expect(useSync.getState().position).toBeNull();
+  });
+
+  it("reads friends' shares more often when asked, but each once at a time", async () => {
+    const shared = await server.share('Erik', { level: 10 });
+    use(fresh());
+    await addFriend(shared);
+    const reads = () => server.fetch.mock.calls.filter(([, init]) => !init?.method).length;
+    const before = reads();
+    // Read moments ago: not again, even every 20 seconds.
+    await act(() => refreshFriends(false, 20_000));
+    expect(reads()).toBe(before);
+    // Read 16 seconds ago: again every 20 seconds, but not every three minutes.
+    act(() => useSync.setState((x) => ({ friends: x.friends.map((f) => ({ ...f, fetchedAt: new Date(Date.now() - 16_000).toISOString() })) })));
+    await act(() => refreshFriends());
+    expect(reads()).toBe(before);
+    await act(() => Promise.all([refreshFriends(false, 20_000), refreshFriends(false, 20_000)]));
+    expect(reads()).toBe(before + 1);
   });
 });
