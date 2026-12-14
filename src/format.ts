@@ -13,6 +13,8 @@ export interface Format {
   /** Two calendar dates as a range: "3 Aug – 7 Dec 2026". */
   dayRange: (start: string, end: string) => string;
   duration: (seconds: number) => string;
+  /** A time soon: "14:32" today, "Tue 09:10" within a week, the date and time after that. */
+  when: (iso: string, now?: number) => string;
 }
 
 /** A YYYY-MM-DD date as midnight UTC, so it formats as the same day everywhere. */
@@ -25,6 +27,8 @@ export function makeFormat(lang: Lang): Format {
   const percent = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
+  const weekdayClock = new Intl.DateTimeFormat(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   return {
     number: (n) => number.format(n),
     signed: (n) => signed.format(n),
@@ -48,6 +52,12 @@ export function makeFormat(lang: Lang): Format {
       const h = Math.floor(minutes / 60);
       const m = minutes % 60;
       return m ? `${h} h ${m} min` : `${h} h`;
+    },
+    when: (iso, now = Date.now()) => {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso;
+      if (d.toDateString() === new Date(now).toDateString()) return clock.format(d);
+      return d.getTime() - now < 6 * 86_400_000 ? weekdayClock.format(d) : date.format(d);
     },
   };
 }

@@ -1,14 +1,16 @@
 /**
  * What the player does, with an undo toast each: quests done or failed (and what that opens), a
- * whole chain marked at once, a hideout level built (its items used up).
+ * whole chain marked at once, a hideout level built (its items used up, its build time counted down
+ * if the player wants).
  */
 import { computeTaskStates, marksWithPrerequisites } from '../domain/quests.ts';
 import { isCurrency } from '../domain/items.ts';
-import { num } from '../format.ts';
+import { num, shortDuration } from '../format.ts';
 import i18n from '../i18n/index.ts';
-import { applyPatches, undoPatches, type Profile } from '../state/profile.ts';
+import { applyPatches, timerKey, undoPatches, type Profile } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 import { isActive, needKey, type Model } from './model.ts';
+import { askToNotify } from './timers.ts';
 import { toast } from './ui.tsx';
 
 const current = () => {
@@ -77,8 +79,12 @@ export function markChain(m: Model, taskId: string) {
   });
 }
 
-/** Builds a station's next level: the items it takes are used up from what was collected. */
-export function buildLevel(m: Model, stationId: string) {
+/**
+ * Builds a station's next level: the items it takes are used up from what was collected, as when the
+ * build starts in the game. With `countdown` the build time counts down from now, and the app says
+ * when it is done. Building ends a countdown of the station's level before.
+ */
+export function buildLevel(m: Model, stationId: string, { countdown = false } = {}) {
   const before = current();
   const s = m.station.get(stationId);
   if (!s) return;
@@ -93,6 +99,21 @@ export function buildLevel(m: Model, stationId: string) {
     if (left > 0) items[key] = left;
     else delete items[key];
   }
-  useStore.getState().replaceProfile({ ...before.profile, hideout: { ...before.profile.hideout, [stationId]: built + 1 }, items }, before.mode);
-  toast({ title: i18n.t('toast.built', { station: s.name, level: built + 1 }), sub: i18n.t('toast.builtSub'), icon: 'hideout', undo: restore(before) });
+  const timers = { ...before.profile.timers };
+  const key = timerKey('build', stationId);
+  delete timers[key];
+  const counting = countdown && level.constructionTime > 0;
+  if (counting) timers[key] = { level: level.level, doneAt: new Date(Date.now() + level.constructionTime * 1000).toISOString() };
+  useStore
+    .getState()
+    .replaceProfile({ ...before.profile, hideout: { ...before.profile.hideout, [stationId]: built + 1 }, items, timers }, before.mode);
+  if (counting) {
+    askToNotify();
+    toast({
+      title: i18n.t('toast.building', { station: s.name, level: level.level }),
+      sub: i18n.t('toast.buildingSub', { time: shortDuration(level.constructionTime) }),
+      icon: 'clock',
+      undo: restore(before),
+    });
+  } else toast({ title: i18n.t('toast.built', { station: s.name, level: built + 1 }), sub: i18n.t('toast.builtSub'), icon: 'hideout', undo: restore(before) });
 }

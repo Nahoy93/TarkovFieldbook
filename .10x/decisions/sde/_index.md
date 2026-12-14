@@ -13,7 +13,8 @@
 | improvements-batch-1 | Step 1 of 7 of the review's improvements, design and safety: touch targets, Back closes panels, search keeps the first keys and reads objectives, contrast and screen readers, the phone map, the remembered logs folder, a new season with an archive, undo per change, an error boundary, backup reminders, the daily update kept alive, a content security policy | Done, live (#7) |
 | improvements-batch-2 | Step 2 of 7, quests and planning: started quests (by hand, from the log), the map worth a raid and why, a Kappa and Lightkeeper planner, skills in the hideout | Done, live (#8) |
 | improvements-batch-3 | Step 3 of 7, data: the game's quest ids from tarkov.dev, a dry run for a patch and a new season, a stop on big drops and "Nytt i datan", hand-made data dated and checked, the level before in the hideout and hand-overs that name no item | Done, live (#9) |
-| improvements-batch-4 | Step 4 of 7, the map: the guides' places linked to their objectives, a filter per container type, a layer each for cultists, raiders and snipers; no newer Customs picture exists; the cultist circles, items on the map and more guide places follow in a second pull request | First part in a pull request (14 Dec 2026) |
+| improvements-batch-4 | Step 4 of 7, the map: the guides' places linked to their objectives, a filter per container type, a layer each for cultists, raiders and snipers; no newer Customs picture exists; the cultist circles, items on the map and more guide places follow in a second pull request | First part done, live (#10); the rest follows |
+| improvements-batch-7 | Step 7 of 7 (built before 5 and 6), hideout and offline: install as an app and work without a network, hideout countdowns with notifications; where items are found and crafts and barters follow in a second pull request | First part in a pull request (14 Dec 2026) |
 
 ## Cross-cutting notes
 
@@ -33,4 +34,5 @@
 - The built page has a content security policy (`CSP` in `vite.config.ts`): a new picture or data host must be added there.
 - Things other than the profile that the browser keeps: `tarkovfieldbook.archive` (archived seasons), `.backupAt`, `.backupReminder`, `.backupSnooze`, `.changesSeen`, `.follow`, `.news`, and the logs folder in IndexedDB (`tarkovfieldbook` / `handles`).
 - The quest list's filters live in `src/app/filters.ts` with the hideout's; `showQuests` opens the list with a collection's quests.
-- Profile parts besides the marks: `started` (quests under way) and `skills` (by the wiki's skill name). Both are keyed parts of `undoPatches`.
+- Profile parts besides the marks: `started` (quests under way), `skills` (by the wiki's skill name) and `timers` (hideout countdowns, `build:<station>` and `craft:<station>`). All are keyed parts of `undoPatches`.
+- The service worker (`scripts/pwa/sw.js`, made by `scripts/pwa/plugin.ts` at build time) saves the build's files, the data and the wiki's map pictures, in the caches `tfb-app-<version>`, `tfb-data`, `tfb-maps` and `tfb-pictures`. A file in `public/` that the app needs offline must be listed in `PUBLIC_FILES`. The app's files are matched by address alone (`ignoreVary`).

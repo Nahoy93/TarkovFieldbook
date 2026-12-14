@@ -2,6 +2,23 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** improvements, step 7 of 7: hideout and offline (see `.10x/decisions/sde/improvements-batch-7.md`), built in part on top of step 4's first part (live, #10); where items are found and crafts and barters follow in a second pull request
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- The built site, once with a network: then without one (the browser's offline mode), reload and open the overview, quests, items, hideout, a map, the Story and the goals. All open, with "Inget nät: appen visar datan den sparade, från …".
+- Chrome or Edge: Settings offers "Installera som app"; installed, the app opens in its own window. iPhone: Settings says how to add it to the home screen.
+- Hideout: "Starta bygget" on a level with a build time counts it down; a station that makes things takes a name and a time; "Ändra tid" and "Ta bort" work. The stations with a countdown come first, and the overview lists them.
+- Allow notifications, set a countdown a minute ahead: a toast and a notification from the system come when it is done; a click on the notification shows the app. Close the app before one ends: the next start says it is done, once.
+
+**What to review**
+- `fresh`, `saved` and `picture` in `scripts/pwa/sw.js` (what is saved, and when the save answers), and `workerSource` in `scripts/pwa/plugin.ts`.
+- `untold`, `useTimerAlerts`, `tell` and `notify` in `src/app/timers.ts`, and `buildLevel` with `countdown` in `src/app/actions.ts`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 4: the map)
+
 **Feature:** improvements, step 4 of 7: the map (see `.10x/decisions/sde/improvements-batch-4.md`), built in part on top of step 3 (pull request); the cultist circles, items on the map and more guide places follow in a second pull request
 
 **What to test**
@@ -14,8 +31,6 @@
 **What to review**
 - `linkPins` and `pinChoices` in `src/map/quests.ts` (when a place is linked to one objective, and the words that do not count).
 - `boxType` in `src/map/layers.ts` and the type list in the layer panel of `src/pages/MapPage.tsx`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 3: data)
 

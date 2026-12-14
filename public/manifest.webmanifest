@@ -1,0 +1,16 @@
+{
+  "name": "TarkovFieldbook",
+  "short_name": "Fieldbook",
+  "description": "Escape from Tarkov companion: quest tracker, maps and hideout planner, in Swedish and English.",
+  "lang": "sv",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#11140f",
+  "theme_color": "#11140f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

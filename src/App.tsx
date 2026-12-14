@@ -5,8 +5,10 @@ import { Ico, type IconName } from './app/icons.tsx';
 import { useLive } from './app/liveFlag.ts';
 import { permission, savedFolder, setFollowing, wasFollowing, type LogsFolder } from './app/logsFolder.ts';
 import { closeTour, useNews } from './app/news.ts';
+import { themeColor, usePwa } from './app/pwa.ts';
 import { useBundle, useModel, type Model } from './app/model.ts';
 import { go, href, replace, useRoute, type Page } from './app/route.ts';
+import { useTimerAlerts } from './app/timers.ts';
 import { Lightbox, toast, Toasts, typing, useUI } from './app/ui.tsx';
 import { staleDays } from './data/freshness.ts';
 import { useFormat } from './format.ts';
@@ -66,6 +68,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    themeColor();
   }, [theme]);
 
   useEffect(() => {
@@ -120,6 +123,8 @@ function Shell() {
   const ui = useUI();
   const onboarded = useStore((s) => s.settings.onboarded);
   const gAt = useRef(0);
+  // The hideout's countdowns: the app says when one is done.
+  useTimerAlerts(m.stationName);
 
   // A new page starts at its top: the main area (or, on a phone, the page) keeps its scroll otherwise.
   useEffect(() => {
@@ -235,6 +240,7 @@ function Shell() {
 
       <main className={`main${fill ? ' fill' : ''}`} id="main" tabIndex={-1}>
         {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
+        <Offline />
         <StaleData />
         <ErrorBoundary resetKey={`${route.page}/${route.arg ?? ''}`}>
           <Suspense fallback={<p className="pload">{t('app.loading')}</p>}>{page}</Suspense>
@@ -264,6 +270,20 @@ function Shell() {
       <Lightbox />
       <Toasts />
     </div>
+  );
+}
+
+/** Says so when there is no network: the app shows the data it saved, of that day. */
+function Offline() {
+  const { t } = useTranslation();
+  const m = useM();
+  const format = useFormat();
+  const offline = usePwa((s) => s.offline);
+  if (!offline) return null;
+  return (
+    <p className="banner" role="status">
+      {t('app.offline', { date: format.date(m.b.data.meta.fetchedAt) })}
+    </p>
   );
 }
 

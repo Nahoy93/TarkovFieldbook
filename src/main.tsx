@@ -15,6 +15,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { installBackClose } from './app/back.ts';
 import { asksQuietly, hasProgress, keepStorage, savedState } from './app/backup.ts';
+import { setupPwa } from './app/pwa.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useStore } from './state/store.ts';
 
@@ -34,6 +35,9 @@ addEventListener('vite:preloadError', (event) => {
 
 // Back closes the open panel first.
 installBackClose();
+
+// Works without a network and can be installed as an app.
+setupPwa();
 
 // Ask the browser to keep the progress (where it answers without asking the player).
 if (asksQuietly() && hasProgress(savedState())) void keepStorage();
