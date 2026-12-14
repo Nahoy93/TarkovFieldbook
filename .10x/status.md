@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each. Step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), is in a pull request for the owner to merge; step 2, quests and planning (`improvements-batch-2.md`), is built and goes in the next pull request. Before it: the redesign and faction, level and loyalty from the log, on `main` and live.
+Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each. Step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), is on `main` and live (#7); step 2, quests and planning (`improvements-batch-2.md`), is in a pull request for the owner to merge; step 3, data, is being built. Before it: the redesign and faction, level and loyalty from the log, on `main` and live.
 
 ## Tasks
 
@@ -24,9 +24,9 @@ Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals
 | Redesign: overview, search everything, compact quest list, full-screen map panel, hideout and item filters, keep or sell, progress from the game's log folder, first visit, Interchange's hidden caches | SDE | Done, live (#5) |
 | Faction, level and loyalty from the game's log (the game logs neither: quests that need them raise the profile), only the newest character per game mode | SDE | Done, live (#6) |
 | Review of the whole tool: 55 proposals with pros and cons (design, function, data); the owner picked 41 | SDE | Done (13 Dec 2026) |
-| Step 1, design and safety: U1–U9, K1, F7, F15–F18, O1, O3 | SDE | Pull request, waiting for the owner's merge |
-| Step 2, quests and planning: F1, F8, F9, F14 | SDE | Built and tested (`improvements-batch-2.md`); its pull request follows step 1's merge |
-| Step 3, data: D1–D5 | SDE | Next |
+| Step 1, design and safety: U1–U9, K1, F7, F15–F18, O1, O3 | SDE | Done, live (#7) |
+| Step 2, quests and planning: F1, F8, F9, F14 | SDE | Pull request, waiting for the owner's merge |
+| Step 3, data: D1–D5 | SDE | In progress |
 | Step 4, the map: K3a, K7, K4, K6, K9, K3b | SDE | To do |
 | Step 5, the log: F2, F3 | SDE | To do |
 | Step 6, share and sync with friends (own small Cloudflare server, the owner's choice): F5, F12, F6 | SDE | To do; the owner needs a short guide to the Cloudflare account and token first |

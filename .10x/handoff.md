@@ -2,7 +2,7 @@
 
 ## Current handoff (SDE → QA / review)
 
-**Feature:** improvements, step 2 of 7: quests and planning (see `.10x/decisions/sde/improvements-batch-2.md`), on top of step 1 (#7)
+**Feature:** improvements, step 2 of 7: quests and planning (see `.10x/decisions/sde/improvements-batch-2.md`), in a pull request on top of step 1 (live, #7)
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
@@ -20,7 +20,7 @@
 
 ### SDE → QA / review (improvements, step 1: design and safety)
 
-**Feature:** improvements, step 1 of 7: design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), pull request #7
+**Feature:** improvements, step 1 of 7: design and safety (see `.10x/decisions/sde/improvements-batch-1.md`), on main and live (#7)
 
 **What to test**
 - `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
