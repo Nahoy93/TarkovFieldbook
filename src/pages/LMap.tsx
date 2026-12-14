@@ -26,6 +26,16 @@ export interface Placed {
 
 export type Sel = { type: 'pin'; taskId: string; index: number } | { type: 'marker'; index: number };
 
+/** The player, from a screenshot: a point on the picture, where they look, and a key that changes with each screenshot. */
+export interface Me {
+  x: number;
+  y: number;
+  /** Degrees on the picture: 0 is right, 90 is down. */
+  heading?: number;
+  key: string;
+  label: string;
+}
+
 /** Buttons outside the map that move it. */
 export interface MapControls {
   zoomIn: () => void;
@@ -59,6 +69,20 @@ function icon(glyph: Glyph, color: string, size: number, o: { sel?: boolean; dim
 
 const at = (x: number, y: number) => L.latLng(-y, x);
 
+/** The player: a white dot with a beam where they look, fading outwards. */
+function meIcon(heading: number | undefined) {
+  const beam =
+    heading === undefined
+      ? ''
+      : '<defs><radialGradient id="mebeam" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="27"><stop offset="0.3" stop-color="#fff" stop-opacity="0.9"/><stop offset="1" stop-color="#fff" stop-opacity="0.08"/></radialGradient></defs>' +
+        `<path class="beam" fill="url(#mebeam)" transform="rotate(${Math.round(heading)})" d="M0 0L23.4-13.5A27 27 0 0 1 23.4 13.5Z"/>`;
+  return L.divIcon({
+    className: 'me',
+    iconSize: [56, 56],
+    html: `<svg viewBox="-28 -28 56 56" width="56" height="56" aria-hidden="true">${beam}<circle class="pulse" r="8"/><circle class="out" r="8"/><circle class="in" r="4"/></svg>`,
+  });
+}
+
 /**
  * A label as plain text: Leaflet would read a string as HTML, and the titles come from the wiki,
  * which anyone can edit.
@@ -85,6 +109,8 @@ interface Props {
   room: [number, number, number];
   /** A phone: the map starts zoomed in to fill the screen, around the open quests, with smaller markers. */
   compact?: boolean;
+  /** The player, from a screenshot: the map moves to them when a new one comes. */
+  me?: Me | null;
   controlsRef: RefObject<MapControls | null>;
 }
 
@@ -93,7 +119,7 @@ const COMPACT = 0.8;
 /** How far a phone's first view may zoom in past the whole map (2^1.5: about three times as large). */
 const COVER_MAX = 1.5;
 
-export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, onSelect, fly, room, compact = false, controlsRef }: Props) {
+export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, onSelect, fly, room, compact = false, me, controlsRef }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const overlay = useRef<L.ImageOverlay | null>(null);
@@ -262,6 +288,28 @@ export default function LMap({ plan, quality, layers, boxes, pins, sel, focus, o
       }
     }
   }, [plan, layers, boxes, pins, sel, focus, compact]);
+
+  // The player, above every marker; clicks go through to what lies below.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !me) return;
+    const m = L.marker(at(me.x, me.y), { icon: meIcon(me.heading), zIndexOffset: 3000, interactive: false, keyboard: false, title: me.label }).addTo(map);
+    return () => {
+      m.remove();
+    };
+  }, [plan, me]);
+
+  // A new screenshot moves the map to the player, in the part of the screen the panel leaves free.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !me) return;
+    const [left, bottom, right] = roomRef.current;
+    const zoom = map.getZoom();
+    const point = map.project(at(me.x, me.y), zoom).add(L.point((right - left) / 2, bottom / 2));
+    map.panTo(map.unproject(point, zoom), { duration: 0.5 });
+    // Only a new screenshot moves the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.key]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -354,6 +354,22 @@ export interface MapPlan {
   markers: MapMarker[];
   /** The wiki lists hidden caches on this map but marks them on no map (Reserve). */
   cachesUnmarked?: boolean;
+  /** How a position in the game becomes a point on the picture; maps without it show no position. */
+  position?: MapPosition;
+}
+
+/**
+ * How a position in the game (x and z, in metres) becomes a point on a map's picture: x is mirrored
+ * when `flip` is set, then px = a·x − b·z + tx and py = b·x + a·z + ty (scripts/data/map-positions.json).
+ */
+export interface MapPosition {
+  flip: boolean;
+  a: number;
+  b: number;
+  tx: number;
+  ty: number;
+  /** How far apart the game and the picture were at the extracts it was made from, in metres. */
+  error: number;
 }
 
 /** A picture from a quest page's guide; captions are the wiki's (English). */

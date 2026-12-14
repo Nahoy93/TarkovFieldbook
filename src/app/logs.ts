@@ -9,7 +9,7 @@
  * The game writes neither the character's level nor its faction to the logs (TarkovMonitor says the
  * same of the level). What the quests give instead is in logHints.
  */
-import type { LogsFolder } from './logsFolder.ts';
+import { pickFolder, type LogsFolder } from './logsFolder.ts';
 import { loadGameIds } from '../data/load.ts';
 import type { Faction, GameMode, Task, Trader } from '../data/types.ts';
 
@@ -256,7 +256,7 @@ export function logHints(seen: string[], tasks: ReadonlyMap<string, Task>, trade
 
 type Dir = LogsFolder;
 
-export const canFollow = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+export { canFollow } from './logsFolder.ts';
 
 /**
  * Asks for the Logs folder (or uses the one remembered from before), then reads the newest session's
@@ -264,8 +264,7 @@ export const canFollow = () => typeof window !== 'undefined' && 'showDirectoryPi
  * the folder and a stop function.
  */
 export async function followLogs(onEvent: (e: LogEvent) => void, folder?: Dir): Promise<{ root: Dir; stop: () => void }> {
-  const pick = (window as unknown as { showDirectoryPicker: (o?: object) => Promise<Dir> }).showDirectoryPicker;
-  const root = folder ?? (await pick({ id: 'tarkov-logs', mode: 'read' }));
+  const root = folder ?? (await pickFolder({ id: 'tarkov-logs' }));
   const tasks = await taskIds();
   const seen = new Set<string>();
   // The first read only learns what is already in the log; later reads report what is new.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addCaches, buildMapData, CACHE_TEXT, type GuidePlaces, markedPins, mentions, namedDoors, namesPlace, questPins } from './build-maps.ts';
+import { addCaches, addPositions, buildMapData, CACHE_TEXT, type GuidePlaces, type MapPositions, markedPins, mentions, namedDoors, namesPlace, questPins } from './build-maps.ts';
 import type { MapPlan } from '../../src/data/types.ts';
+import { toPicture } from '../../src/map/position.ts';
 import { FIXTURE_GUIDE_PLACES, fixtureBundle } from './fixtures.ts';
 import { parseQuest } from './wiki-pages.ts';
 
@@ -87,6 +88,43 @@ describe('addCaches', () => {
     const file = JSON.parse(await readFile(new URL('./cache-places.json', import.meta.url), 'utf8'));
     expect(file.maps.interchange.places.length).toBe(88);
     expect(file.maps.reserve.places).toEqual([]);
+  });
+});
+
+describe('addPositions', () => {
+  const base = 'https://static.wikia.nocookie.net/escapefromtarkov_gamepedia/images';
+  const plan = (mapId: string, image: string, width = 4097, height = 2142): MapPlan => ({ mapId, image: `${base}/${image}/revision/latest`, width, height, wiki: 'w', markers: [] });
+  const move = { flip: true, a: 3.9, b: 0.01, tx: 2677, ty: 1072, error: 8 };
+
+  it('gives a map its position transform only for the picture it was made for', () => {
+    const positions: MapPositions = {
+      customs: { ...move, picture: 'Customs Interactive Map Base.png', width: 4097, height: 2142 },
+      woods: { ...move, picture: 'Woods Interactive Map Base.png', width: 4097, height: 2142 },
+      shoreline: { ...move, picture: 'Shoreline Interactive Map Base.png', width: 4097, height: 2142 },
+    };
+    const plans = [
+      plan('customs', 'a/a4/Customs_Interactive_Map_Base.png'),
+      // A new picture, or the same one at another size: the transform no longer fits.
+      plan('woods', 'b/b1/Woods_Interactive_Map_Base_v2.png'),
+      plan('shoreline', 'c/c3/Shoreline_Interactive_Map_Base.png', 8194, 4284),
+      plan('factory', 'd/d0/Factory_Interactive_Map_Base.jpg'),
+    ];
+    expect(addPositions(plans, positions)).toEqual(['woods', 'shoreline']);
+    expect(plans.map((p) => p.position)).toEqual([move, undefined, undefined, undefined]);
+  });
+
+  it('puts two extracts of Customs where the wiki marks them', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const file = JSON.parse(await readFile(new URL('./map-positions.json', import.meta.url), 'utf8')) as { maps: MapPositions };
+    expect(Object.keys(file.maps).sort()).toEqual(['customs', 'factory', 'ground-zero', 'interchange', 'lighthouse', 'reserve', 'shoreline', 'streets-of-tarkov', 'the-lab', 'woods']);
+    // tarkov.dev's positions in the game (x, z) and the wiki's markers (pixels on the picture).
+    const customs = file.maps.customs;
+    const metres = (game: [number, number], marker: [number, number]) => {
+      const [x, y] = toPicture(customs, ...game);
+      return Math.hypot(x - marker[0], y - marker[1]) / Math.hypot(customs.a, customs.b);
+    };
+    expect(metres([310.71, -174.95], [1455, 378])).toBeLessThan(10); // Old Gas Station
+    expect(metres([-336.33, -86.39], [3975, 742])).toBeLessThan(10); // Crossroads
   });
 });
 

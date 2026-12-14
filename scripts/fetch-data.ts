@@ -20,7 +20,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { ChangedQuest, DataMeta, GameData, GameMode } from '../src/data/types.ts';
-import { buildMapData, type CachePlaces, type GuidePlaces } from './data/build-maps.ts';
+import { addPositions, buildMapData, type CachePlaces, type GuidePlaces, type MapPositions } from './data/build-maps.ts';
 import { buildSnapshot } from './data/build.ts';
 import { FIXTURE_GAME_TASKS, FIXTURE_GUIDE_MADE, FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
 import { CHANGES_FORMAT, DROP_LIMIT, countTable, dropText, findDrops, mapCounts, questChanges, readChanges, rollChanges, snapshotCounts, type Counts, type Drop } from './data/compare.ts';
@@ -37,6 +37,8 @@ const MODES: GameMode[] = ['pvp', 'pve', 'seasonal'];
 /** The places the guides' map pictures mark (made by matching them with the maps, see README), and when. */
 const readGuidePlaces = (): { pictures: GuidePlaces; made?: string } => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'guide-places.json'), 'utf8'));
 const readCachePlaces = (): CachePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'cache-places.json'), 'utf8')).maps;
+/** How a position in the game becomes a point on each map's picture, made once from tarkov.dev's extracts (see the file). */
+const readPositions = (): MapPositions => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'map-positions.json'), 'utf8')).maps;
 /** The game ids made once from tarkov.dev, which the app also uses for progress saved before the wiki. */
 const readIdTable = (): Record<string, string> => JSON.parse(readFileSync(join(ROOT, 'src', 'state', 'legacy-ids.json'), 'utf8')).tasks;
 
@@ -146,6 +148,7 @@ async function main() {
   for (const mode of idsWanted ? MODES : wanted) built.set(mode, snapshotOf(read.wiki, mode, today, read.source));
   const guide = fixtures ? { pictures: FIXTURE_GUIDE_PLACES, made: FIXTURE_GUIDE_MADE } : readGuidePlaces();
   const maps = mapsWanted ? buildMapData(read.wiki, read.source, guide.pictures, fixtures ? {} : readCachePlaces(), guide.made) : undefined;
+  const movedPictures = maps ? addPositions(maps.plans, readPositions()) : [];
 
   // 2. The data online now (the deploy passes its address): what changed, and whether much would be lost.
   let published: Published | undefined;
@@ -196,6 +199,11 @@ async function main() {
   // What a patch brought that needs work by hand, and the data written by hand next to the new data.
   // These only warn: they never stop a deploy.
   for (const [title, text] of patchWarnings(read.wiki, built, maps, published?.snapshots)) warn(title, text);
+  if (movedPictures.length)
+    warn(
+      'Map pictures changed',
+      `${movedPictures.join(', ')}: the wiki uses another picture than the one the positions from screenshots were made for (scripts/data/map-positions.json). These maps show no position until they are made again.`,
+    );
   if (maps) {
     const check = guideCheck(maps, [...built.values()], guide.pictures, fixtures ? undefined : published?.maps, changed);
     for (const [title, text] of guideWarnings(check)) warn(title, text);
