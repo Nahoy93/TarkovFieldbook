@@ -2,6 +2,22 @@
 
 ## Current handoff (SDE → QA / review)
 
+**Feature:** a fix after the review: the chosen quest row slid under the next one (see `.10x/decisions/sde/improvements-batch-1.md`, "Later fixes")
+
+**What to test**
+- `npm ci && npm run data:fixtures && npm run lint && npm run typecheck && npm test && npm run build`.
+- Quests, on a computer: click a quest in the list. Its row keeps its height, with the accent border round the whole row, and the next row starts below it. The same with J and K.
+- A touch screen wide enough for the list and the details side by side (a tablet across): the same.
+- The list boxes (the quests page's order and map, and the first visit's last quest per trader) look as before.
+- A map: click a marker. It grows and gets its ring on the same spot, not 12 px to the right.
+
+**What to review**
+- `select.sel` in `src/styles/app.css` and in the touch rules of `src/styles/more.css`.
+
+## Handoff history
+
+### SDE → QA / review (improvements, step 4, second part: where cultists appear)
+
 **Feature:** improvements, step 4, second part: where cultists appear, as circles from the wiki's page Cultists (K4's circles, see `.10x/decisions/sde/improvements-batch-4.md`, "Part 4"), on top of K6 and K3b in the same pull request
 
 **What to test**
@@ -16,8 +32,6 @@
 - The circles in `scripts/data/cultist-areas.json`, against the page's pictures (the project's files, `granskning/backup/research/cultists-2026-12-14/`), above all Customs', placed by hand.
 - `addCultists` in `scripts/data/build-maps.ts` (only for the picture the circles were placed on) and its warning in `scripts/fetch-data.ts`.
 - The circles and their clicks in `src/pages/LMap.tsx` (the `area` selection), the card, the layer row and its count, and the panel's words in `src/pages/MapPage.tsx`.
-
-## Handoff history
 
 ### SDE → QA / review (improvements, step 4, second part: which objective a guide's place is for)
 

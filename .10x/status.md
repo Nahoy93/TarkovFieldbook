@@ -2,7 +2,9 @@
 
 ## Current phase
 
-Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each. On `main` and live: step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`, #7), step 2, quests and planning (`improvements-batch-2.md`, #8), step 3, data (`improvements-batch-3.md`, #9), step 4's first part (`improvements-batch-4.md`, #10), step 7, hideout and offline (`improvements-batch-7.md`, #11 and #14), step 6, share and sync with friends (`improvements-batch-6.md`, #12; the sync server is deployed, and the site offers sharing once the owner has set its address), and step 5's first part, the position from a screenshot (`improvements-batch-5.md`, #13). Before them: the redesign and faction, level and loyalty from the log, on `main` and live. Step 4's second part (K6, K3b and K4's cultist circles) is in the last pull request. Left after it: F2 (which map the log says), waiting for the owner's log folder.
+Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals, built in seven steps, one pull request each, all on `main` and live: step 1, design and safety (see `.10x/decisions/sde/improvements-batch-1.md`, #7), step 2, quests and planning (`improvements-batch-2.md`, #8), step 3, data (`improvements-batch-3.md`, #9), step 4, the map (`improvements-batch-4.md`, #10 and #15), step 5's first part, the position from a screenshot (`improvements-batch-5.md`, #13), step 6, share and sync with friends (`improvements-batch-6.md`, #12; the owner set `SYNC_URL` on 14 Dec 2026 and the site was built again, so it offers sharing), and step 7, hideout and offline (`improvements-batch-7.md`, #11 and #14). Left: F2 (which map the log says), waiting for the owner's log folder.
+
+After the review (14 Dec 2026), from the owner: a chosen quest row slid under the next one (fixed in its own pull request, see `improvements-batch-1.md`, "Later fixes"); next, the position follows new screenshots by itself, and friends who sync see it.
 
 ## Tasks
 
@@ -27,8 +29,10 @@ Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals
 | Step 1, design and safety: U1–U9, K1, F7, F15–F18, O1, O3 | SDE | Done, live (#7) |
 | Step 2, quests and planning: F1, F8, F9, F14 | SDE | Done, live (#8) |
 | Step 3, data: D1–D5 | SDE | Done, live (#9); its first deploy read 496 game ids from tarkov.dev and found nothing new against the published data |
-| Step 4, the map: K3a, K7, K4, K6, K9, K3b | SDE | K3a, K7 and K4's layers done, live (#10, the first part); K9 needs no change (the wiki has no newer Customs picture); K6, K3b and K4's cultist circles (from the wiki's page Cultists, the owner's choice) in the last pull request |
+| Step 4, the map: K3a, K7, K4, K6, K9, K3b | SDE | Done, live: K3a, K7 and K4's layers (#10), K6, K3b and K4's cultist circles from the wiki's page Cultists, the owner's choice (#15); K9 needs no change (the wiki has no newer Customs picture) |
 | Step 5, the log and the screenshots: F2, F3 | SDE | F3 done, live (#13), from tarkov.dev's extract positions read once; F2 waits for a session folder from the owner's game |
-| Step 6, share and sync with friends (own small Cloudflare server, the owner's choice): F5, F12, F6 | SDE | Done, live (#12); the server is deployed, and the site offers sharing once the owner has set `SYNC_URL` (the guide is in the project's files) |
-| Set up Cloudflare for the sync server | Owner | Steps 1–5 done (the server was deployed when step 6 merged); steps 6–7 left: the `SYNC_URL` variable and a new build of the site |
+| Step 6, share and sync with friends (own small Cloudflare server, the owner's choice): F5, F12, F6 | SDE | Done, live (#12); the server is deployed and the site has its address (`SYNC_URL`, 14 Dec 2026) |
+| Set up Cloudflare for the sync server | Owner | Done: the server was deployed when step 6 merged; `SYNC_URL` set and the site built again on 14 Dec 2026 |
 | Step 7, hideout and offline: F4, F10, F13, F19 | SDE | Done, live: F19 and F4 (#11), F10 and F13 from the second read of the wiki (#14) |
+| Fix: a chosen quest row slid under the next one (the list box's class `sel` on the row) | SDE | In its own pull request |
+| The position follows new screenshots by itself; friends who sync see it on the map | SDE | In progress |
