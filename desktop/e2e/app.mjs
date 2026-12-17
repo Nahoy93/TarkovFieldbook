@@ -17,7 +17,8 @@ let port = 4700;
 
 /**
  * Starts the app. `game` gives the folders; `site` the test site; `env` anything else the shell
- * should be told (TFB_PICK). Returns the WebDriver session and `stop`.
+ * should be told (TFB_PICK, or TFB_BESIDE for a program that runs beside another). Returns the
+ * WebDriver session and `stop`.
  */
 export async function startApp({ site, game, env = {} }) {
   const mine = (port += 2);
@@ -109,6 +110,9 @@ export const notices = (game) => {
   return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
 };
 
+/** The program's windows on a Linux test display (two programs may run side by side). */
+const windowsOf = (pid) => execFileSync('xdotool', ['search', '--all', '--pid', String(pid), '--name', '^TarkovFieldbook']).toString().trim().split('\n').filter(Boolean);
+
 /**
  * Minimizes the program's window, or brings it back: a page that does not show is the page as it is
  * while the game is played in front of it.
@@ -119,13 +123,19 @@ export function minimize(pid, on = true) {
     execFileSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'ignore' });
     return;
   }
-  const windows = execFileSync('xdotool', ['search', '--name', '^TarkovFieldbook']).toString().trim().split('\n');
+  const windows = windowsOf(pid);
   for (const id of windows) spawnSync('xdotool', [on ? 'windowminimize' : 'windowmap', id], { stdio: 'ignore' });
   if (!on) spawnSync('xdotool', ['windowactivate', windows.at(-1)], { stdio: 'ignore' });
 }
 
-/** Saves a picture of the window under a name. */
+/** Brings the program's window to the front, where the keys go (on a Linux test display). */
+export function front(pid) {
+  execFileSync('xdotool', ['windowactivate', '--sync', windowsOf(pid).at(-1)], { stdio: 'ignore' });
+}
+
+/** Saves a picture of the window under a name, once the page has painted what it holds now. */
 export async function picture(session, name) {
   mkdirSync(PICTURES, { recursive: true });
+  await session.wait('await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); setTimeout(done, 1000); });');
   writeFileSync(join(PICTURES, `${name}.png`), await session.screenshot());
 }

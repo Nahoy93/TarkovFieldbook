@@ -2989,6 +2989,8 @@ details.newdata[open] > summary {
   gap: 8px;
   width: 100%;
   min-height: 36px;
+  /* Room for the line that says what became of the key in the game. */
+  padding: 3px 0;
 }
 .chatset .keyrow .grow {
   flex: 1;

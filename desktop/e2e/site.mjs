@@ -13,6 +13,13 @@ export const REPO = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const BASE = '/TarkovFieldbook/';
 /** Where the built site goes (not the repository's own dist). */
 export const BUILT = join(REPO, 'desktop', 'target', 'e2e-site');
+/**
+ * The sync server the test site is built for: one on this computer (sync.mjs). Its address is fixed
+ * when the site is built, so its port is the same in every run. A site takes a sync server that is
+ * not https only under the name "localhost".
+ */
+export const SYNC_PORT = 4690;
+export const SYNC_URL = `http://localhost:${SYNC_PORT}`;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -26,9 +33,9 @@ const TYPES = {
   '.zip': 'application/zip',
 };
 
-/** Builds the site into BUILT (with the game data's fixtures when no data was fetched). */
+/** Builds the site into BUILT (with the game data's fixtures when no data was fetched), with the tests' sync server as its own. */
 export function buildSite() {
-  const env = { ...process.env, BASE_PATH: BASE };
+  const env = { ...process.env, BASE_PATH: BASE, VITE_SYNC_URL: SYNC_URL };
   const run = (args) => {
     const done = spawnSync('npx', args, { cwd: REPO, env, stdio: 'inherit', shell: process.platform === 'win32' });
     if (done.status !== 0) throw new Error(`npx ${args.join(' ')} failed`);

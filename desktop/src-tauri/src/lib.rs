@@ -125,10 +125,23 @@ fn open_window(app: &tauri::App, site: Url, data: &Path) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Whether this start may run beside another one. Never, but in the end-to-end tests of sharing
+/// and chat, where two players' apps run on one computer (TFB_BESIDE).
+fn beside() -> bool {
+    #[cfg(feature = "e2e")]
+    if std::env::var_os("TFB_BESIDE").is_some_and(|v| !v.is_empty()) {
+        return true;
+    }
+    false
+}
+
 pub fn run() {
-    tauri::Builder::default()
-        // First, so a second start hands over to the first before anything else is set up.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+    let mut builder = tauri::Builder::default();
+    // First, so a second start hands over to the first before anything else is set up.
+    if !beside() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)));
+    }
+    builder
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)

@@ -13,6 +13,7 @@
     "e2e": "node e2e/run.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.1"
+    "@tauri-apps/cli": "^2.13.1",
+    "ws": "^8.23.3"
   }
 }

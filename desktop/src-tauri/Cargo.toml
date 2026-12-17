@@ -40,6 +40,7 @@ windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"]
 
 [features]
 # For the end-to-end tests only: the site's address, the folders and the picker's answer come from
-# the environment (TFB_SITE, TFB_DATA, TFB_LOGS, TFB_SHOTS, TFB_PICK), and the test site is let in when
-# the program starts. A release is never built with it (the workflow checks).
+# the environment (TFB_SITE, TFB_DATA, TFB_LOGS, TFB_SHOTS, TFB_PICK), the test site is let in when
+# the program starts, and two of it may run side by side (TFB_BESIDE). A release is never built
+# with it (the workflow checks).
 e2e = ["tauri/dynamic-acl"]
