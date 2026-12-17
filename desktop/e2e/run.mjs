@@ -10,7 +10,8 @@
  *   node e2e/run.mjs --keep     skip the two builds: the last ones are used (TFB_KEEP=1 does the same)
  */
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildSite, POLICY, REPO } from './site.mjs';
@@ -48,4 +49,7 @@ const files = readdirSync(here)
 // On a GitHub run the failures are also told where they can be read without the log.
 const reporters = ['--test-reporter=spec', '--test-reporter-destination=stdout'];
 if (process.env.GITHUB_ACTIONS) reporters.push(`--test-reporter=${pathToFileURL(join(here, 'annotate.mjs')).href}`, '--test-reporter-destination=stdout');
-sh(process.execPath, ['--test', '--test-concurrency=1', ...reporters, ...files]);
+// Where the tests write down how long the program took to start, for that summary.
+const notes = mkdtempSync(join(tmpdir(), 'tfb-run-'));
+process.on('exit', () => rmSync(notes, { recursive: true, force: true }));
+sh(process.execPath, ['--test', '--test-concurrency=1', ...reporters, ...files], { env: { ...process.env, TFB_STARTS: join(notes, 'starts.txt') } });

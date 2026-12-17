@@ -53,8 +53,10 @@ function xdotoolArgs(steps) {
 
 /** Presses the keys of `steps`, and returns when the last one is done. */
 export function press(steps) {
-  if (WINDOWS) powershell(windowsScript(steps));
-  else execFileSync('xdotool', xdotoolArgs(steps), { stdio: 'ignore' });
+  // As long as the steps themselves wait, and a while more.
+  const patience = 20_000 + steps.reduce((sum, [what, value]) => sum + (what === 'sleep' ? Number(value) : 0), 0);
+  if (WINDOWS) powershell(windowsScript(steps), patience + 40_000);
+  else execFileSync('xdotool', xdotoolArgs(steps), { stdio: 'ignore', timeout: patience });
 }
 
 let asked;
@@ -75,7 +77,7 @@ export function cannotPress() {
       }
     }
     if (process.platform !== 'linux') return 'pressing keys in a test is set up for Linux (xdotool) and Windows only';
-    return spawnSync('xdotool', ['version'], { stdio: 'ignore' }).status === 0 ? false : 'xdotool is not installed';
+    return spawnSync('xdotool', ['version'], { stdio: 'ignore', timeout: 10_000 }).status === 0 ? false : 'xdotool is not installed';
   })();
   return asked;
 }

@@ -3,7 +3,7 @@
  * driven over WebDriver by tauri-driver, with a pretend game's folders and the local test site.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO } from './site.mjs';
 import { Session, until } from './webdriver.mjs';
@@ -22,6 +22,7 @@ let port = 4700;
  * a newer version of the program to pretend is out). Returns the WebDriver session and `stop`.
  */
 export async function startApp({ site, game, env = {} }) {
+  const began = Date.now();
   const mine = (port += 2);
   const args = ['--port', String(mine), '--native-port', String(mine + 1)];
   if (process.env.TFB_NATIVE_DRIVER) args.push('--native-driver', process.env.TFB_NATIVE_DRIVER);
@@ -35,17 +36,28 @@ export async function startApp({ site, game, env = {} }) {
   const base = `http://127.0.0.1:${mine}`;
   try {
     await until('the driver to listen', async () => (await fetch(`${base}/status`)).ok, 20000);
-    const session = await Session.start(base, { 'tauri:options': { application: BINARY }, browserName: 'wry' });
+    const options = { application: BINARY };
+    // Windows' driver gives the web view an empty memory of its own at every start unless it is
+    // told a folder. It is told the one this test's computer has, so that what the site saved is
+    // there at the next start, as on a player's computer (on Linux the program's own folder is used).
+    if (WINDOWS) options.webviewOptions = { userDataFolder: memory(game) };
+    const session = await Session.start(base, { 'tauri:options': options, browserName: 'wry' });
+    // How long the start took, for the run's summary (annotate.mjs).
+    if (process.env.TFB_STARTS) appendFileSync(process.env.TFB_STARTS, `${Date.now() - began}\n`);
     return {
       session,
       /** The program's process id (a test build writes it down as it starts). */
       pid: () => running(game),
       stop: async () => {
         const pid = running(game);
+        // On Windows the window is closed as a player closes it, so the web view ends in its own
+        // time and keeps what the site wrote last; the driver would end the program at once.
+        if (WINDOWS) closeAndWait(pid, game);
         await session.end();
         // The driver closes the program when its session ends, a moment after it says so: stopped
         // before that, the driver would leave the program running.
         await ended(pid);
+        if (WINDOWS) released(game);
         driver.kill();
       },
       /**
@@ -55,6 +67,7 @@ export async function startApp({ site, game, env = {} }) {
       gone: async (patience = 15000) => {
         const byItself = await ended(running(game), patience);
         await session.end();
+        if (WINDOWS) released(game);
         driver.kill();
         return byItself;
       },
@@ -62,6 +75,46 @@ export async function startApp({ site, game, env = {} }) {
   } catch (error) {
     driver.kill();
     throw new Error(`${error.message}\n${output.join('')}`);
+  }
+}
+
+/** Where the web view keeps the site's memory for this test's computer (the same folder the program itself would use). */
+const memory = (game) => join(game.data, 'webview');
+
+/** A text inside single quotes in a PowerShell script. */
+const quoted = (text) => `'${String(text).replaceAll("'", "''")}'`;
+
+/**
+ * Waits until no web view process of this test's computer is left (Windows): the web view's own
+ * processes live a moment longer than the program, and the next start, which is told another
+ * port for the driver, cannot share them.
+ */
+const RELEASED = (game) => `$folder = ${quoted(memory(game))}
+$until = (Get-Date).AddSeconds(20)
+do {
+  $left = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($folder) }).Count
+  if ($left -eq 0) { break }
+  Start-Sleep -Milliseconds 200
+} while ((Get-Date) -lt $until)
+"left: $left"`;
+
+function released(game) {
+  try {
+    powershell(RELEASED(game));
+  } catch {
+    // The next start says so if the folder is still in use.
+  }
+}
+
+/** Closes the program's window as a player does (Windows), and waits for the program and its web view to end. */
+function closeAndWait(pid, game) {
+  if (!alive(pid)) return;
+  try {
+    powershell(`$p = Get-Process -Id ${Number(pid)} -ErrorAction SilentlyContinue
+if ($p) { [void]$p.CloseMainWindow(); [void]$p.WaitForExit(8000) }
+${RELEASED(game)}`);
+  } catch {
+    // The driver ends it instead.
   }
 }
 
@@ -121,8 +174,12 @@ export const notices = (game) => {
   return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
 };
 
+/** How long one call to xdotool may take, in milliseconds: one that waits for a window that never comes fails the test. */
+export const XDOTOOL = 15_000;
+
 /** The program's windows on a Linux test display (two programs may run side by side). */
-const windowsOf = (pid) => execFileSync('xdotool', ['search', '--all', '--pid', String(pid), '--name', '^TarkovFieldbook']).toString().trim().split('\n').filter(Boolean);
+const windowsOf = (pid) =>
+  execFileSync('xdotool', ['search', '--all', '--pid', String(pid), '--name', '^TarkovFieldbook'], { timeout: XDOTOOL }).toString().trim().split('\n').filter(Boolean);
 
 /**
  * Minimizes the program's window, or brings it back: a page that does not show is the page as it is
@@ -135,13 +192,13 @@ export function minimize(pid, on = true) {
     return;
   }
   const windows = windowsOf(pid);
-  for (const id of windows) spawnSync('xdotool', [on ? 'windowminimize' : 'windowmap', id], { stdio: 'ignore' });
-  if (!on) spawnSync('xdotool', ['windowactivate', windows.at(-1)], { stdio: 'ignore' });
+  for (const id of windows) spawnSync('xdotool', [on ? 'windowminimize' : 'windowmap', id], { stdio: 'ignore', timeout: XDOTOOL });
+  if (!on) spawnSync('xdotool', ['windowactivate', windows.at(-1)], { stdio: 'ignore', timeout: XDOTOOL });
 }
 
 /** Brings the program's window to the front, where the keys go (on a Linux test display). */
 export function front(pid) {
-  execFileSync('xdotool', ['windowactivate', '--sync', windowsOf(pid).at(-1)], { stdio: 'ignore' });
+  execFileSync('xdotool', ['windowactivate', '--sync', windowsOf(pid).at(-1)], { stdio: 'ignore', timeout: XDOTOOL });
 }
 
 /**

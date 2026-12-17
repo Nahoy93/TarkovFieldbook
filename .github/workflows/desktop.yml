@@ -150,7 +150,7 @@ jobs:
           export DISPLAY=:99
           openbox >/dev/null 2>&1 &
           sleep 1
-          node ci/step.mjs "The tests in the program" -- node e2e/run.mjs --keep
+          node ci/step.mjs --within 30 "The tests in the program" -- node e2e/run.mjs --keep
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -164,7 +164,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.windows == 'true'
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -217,11 +217,11 @@ jobs:
             desktop/target
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: The tests, in the real program
-        run: node ci/step.mjs "The tests in the program on Windows" -- node e2e/run.mjs --keep
+        run: node ci/step.mjs --within 45 "The tests in the program on Windows" -- node e2e/run.mjs --keep
       # Also when a test above failed: the two answer different questions.
       - name: An installed older version updates itself to a newer one, and refuses one that was tampered with
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node ci/step.mjs "A real update, with the installer" -- node e2e/installer.mjs
+        run: node ci/step.mjs --within 40 "A real update, with the installer" -- node e2e/installer.mjs
         env:
           TFB_KEEP: '1'
       - if: always()

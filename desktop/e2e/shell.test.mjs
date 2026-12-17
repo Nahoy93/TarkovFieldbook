@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { alive, ask, atSite, listen, opened, picture, startApp, told } from './app.mjs';
+import { alive, ask, atSite, listen, opened, picture, startApp, told, XDOTOOL } from './app.mjs';
 import { Game, head } from './game.mjs';
 import { cannotPress, press } from './keys.mjs';
 import { serveSite } from './site.mjs';
@@ -286,7 +286,7 @@ describe('without a network', () => {
 });
 
 /** Whether the test display has a window manager, which is what closes a window when the player asks. */
-const windowManager = () => process.platform !== 'linux' || spawnSync('xdotool', ['get_num_desktops'], { stdio: 'ignore' }).status === 0;
+const windowManager = () => process.platform !== 'linux' || spawnSync('xdotool', ['get_num_desktops'], { stdio: 'ignore', timeout: XDOTOOL }).status === 0;
 
 /** Closes the program's window as a player does: Alt+F4, or the window's own close message on Windows. */
 function closeWindow(pid) {
@@ -294,9 +294,9 @@ function closeWindow(pid) {
     powershell(`[void](Get-Process -Id ${pid}).CloseMainWindow()`);
     return;
   }
-  const windows = execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^TarkovFieldbook$']).toString().trim().split('\n');
-  execFileSync('xdotool', ['windowactivate', '--sync', windows.at(-1)], { stdio: 'ignore' });
-  execFileSync('xdotool', ['key', 'alt+F4'], { stdio: 'ignore' });
+  const windows = execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^TarkovFieldbook$'], { timeout: XDOTOOL }).toString().trim().split('\n');
+  execFileSync('xdotool', ['windowactivate', '--sync', windows.at(-1)], { stdio: 'ignore', timeout: XDOTOOL });
+  execFileSync('xdotool', ['key', 'alt+F4'], { stdio: 'ignore', timeout: XDOTOOL });
 }
 
 describe('closing the window', { skip: !windowManager() && 'the test display has no window manager to close a window with (openbox)' }, () => {

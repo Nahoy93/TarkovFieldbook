@@ -125,6 +125,11 @@ export class Game {
   }
 
   remove() {
-    rmSync(this.root, { recursive: true, force: true });
+    try {
+      // On Windows a file may be held a moment longer by the web view that just closed.
+      rmSync(this.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+    } catch {
+      // Left for the system to clear with its other temporary files: no test depends on it.
+    }
   }
 }

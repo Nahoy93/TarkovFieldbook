@@ -12,13 +12,25 @@ export class WebDriverError extends Error {
   }
 }
 
-async function call(base, method, path, body) {
-  const response = await fetch(`${base}${path}`, {
-    method,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json; charset=utf-8' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await response.text();
+/** The longest one request may take, in milliseconds: no test waits that long inside the page. */
+const PATIENCE = 120_000;
+
+async function call(base, method, path, body, patience = PATIENCE) {
+  let response;
+  let text;
+  try {
+    response = await fetch(`${base}${path}`, {
+      method,
+      headers: body === undefined ? undefined : { 'content-type': 'application/json; charset=utf-8' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      // A driver that never answers fails the test that asked, and does not hold up the whole run.
+      signal: AbortSignal.timeout(patience),
+    });
+    text = await response.text();
+  } catch (error) {
+    if (error?.name === 'TimeoutError') throw new WebDriverError('no answer', `${method} ${path}: the driver did not answer in ${patience / 1000} s`);
+    throw error;
+  }
   let json;
   try {
     json = JSON.parse(text);
@@ -40,7 +52,8 @@ export class Session {
 
   /** Starts the app named in `capabilities` and returns its session. */
   static async start(base, capabilities) {
-    const value = await call(base, 'POST', '/session', { capabilities: { alwaysMatch: capabilities } });
+    // The first start of the system's web view on a fresh computer can take a while.
+    const value = await call(base, 'POST', '/session', { capabilities: { alwaysMatch: capabilities } }, 180_000);
     return new Session(base, value.sessionId);
   }
 

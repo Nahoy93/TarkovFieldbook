@@ -227,22 +227,28 @@ describe('a raid, as the app shows it', () => {
   });
 
   test('with the game in front, the app tells of the game with notifications, and still marks quests', async () => {
+    // Until now the app was in front, and told of the raids above in its own window only. (Where
+    // the test's computer really gave the window the focus: Windows does not always, for a
+    // program that another program started.)
+    const inFront = await s.run(`return document.visibilityState === 'visible' && document.hasFocus()`);
+    const had = notices(game).length;
+    if (inFront) assert.equal(had, 0, 'nothing is told by a notification while the app is in front');
     // The app's window is out of sight, as while the game is played in front of it.
     minimize(app.pid());
     try {
       await until('the page to be out of sight', async () => (await s.run(`return document.visibilityState !== 'visible' || !document.hasFocus()`)) === true, 8000);
-      assert.deepEqual(notices(game), []);
       game.raid(session, new Date(), 'loads', { scene: 'woods_preset' });
       game.raid(session, new Date(), 'queued');
       await sleep(1500);
+      assert.equal(notices(game).length, had, 'a map that loads and a queue are not worth a notification');
       game.raid(session, new Date(), 'found', { location: 'Woods', raidId: 'XYZ789' });
-      await until('the notification of the match', () => notices(game).length === 1, 10000);
+      await until('the notification of the match', () => notices(game).length === had + 1, 10000);
       game.raid(session, new Date(), 'countdown');
       game.raid(session, new Date(), 'started');
-      await until('the notification of the raid', () => notices(game).length === 2, 10000);
+      await until('the notification of the raid', () => notices(game).length === had + 2, 10000);
       game.quest(session, new Date(), finished.bsg, 'finished');
-      await until('the notification of the quest', () => notices(game).length === 3, 10000);
-      const told = notices(game);
+      await until('the notification of the quest', () => notices(game).length === had + 3, 10000);
+      const told = notices(game).slice(had);
       assert.deepEqual(
         told.slice(0, 2).map((n) => n.body),
         ['Woods', 'Woods'],
