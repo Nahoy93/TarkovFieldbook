@@ -4,9 +4,15 @@ import { AWAY, CHECK_EVERY, checkForUpdate, isNewer, siteBuild, useUpdates, watc
 
 /** A build's id, as the build makes it: its time in base 36. */
 const at = (ms: number) => ms.toString(36);
-const MINE = at(Date.parse('2026-12-14T04:17:00Z'));
-const NEWER = at(Date.parse('2026-12-15T04:17:00Z'));
-const OLDER = at(Date.parse('2026-12-13T04:17:00Z'));
+const DAY = 86_400_000;
+/**
+ * This app's own build (__BUILD_ID__: the time the test run started) and builds a day after and before
+ * it. Not fixed dates: the nightly build runs the tests, and a fixed "newer" build is older than the app
+ * from the day after it on.
+ */
+const MINE = __BUILD_ID__;
+const NEWER = at(parseInt(MINE, 36) + DAY);
+const OLDER = at(parseInt(MINE, 36) - DAY);
 
 /** The site's version.json says this build (null: the site cannot be reached). */
 function site(build: string | null) {
@@ -76,12 +82,13 @@ describe('an app left open', () => {
   let stop = () => undefined as void;
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    // The clock only measures how long the app is hidden: the builds above do not depend on it.
     vi.setSystemTime(Date.parse('2026-12-14T12:00:00Z'));
   });
   afterEach(() => stop());
 
   it('loads a newer build at once when it shows again after a while', async () => {
-    const fetch = site(at(Date.now() + 86_400_000));
+    const fetch = site(NEWER);
     const reload = vi.fn();
     stop = watchUpdates({ on: true, reload });
     setVisibility('hidden');
@@ -92,7 +99,7 @@ describe('an app left open', () => {
   });
 
   it('does not look when it was away only a moment, nor load a build that is not newer', async () => {
-    const fetch = site(__BUILD_ID__);
+    const fetch = site(MINE);
     const reload = vi.fn();
     stop = watchUpdates({ on: true, reload });
     setVisibility('hidden');
@@ -108,13 +115,13 @@ describe('an app left open', () => {
   });
 
   it('looks every half hour while it shows, and offers a newer build in use instead of loading it', async () => {
-    const fetch = site(at(Date.now() + 86_400_000));
+    const fetch = site(NEWER);
     const reload = vi.fn();
     stop = watchUpdates({ on: true, reload });
     vi.advanceTimersByTime(CHECK_EVERY - 1);
     expect(fetch).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    await vi.waitFor(() => expect(useUpdates.getState().next).toBe(at(Date.parse('2026-12-15T12:00:00Z'))));
+    await vi.waitFor(() => expect(useUpdates.getState().next).toBe(NEWER));
     expect(reload).not.toHaveBeenCalled();
     // Hidden, it does not look.
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -126,7 +133,7 @@ describe('an app left open', () => {
     const worker = new EventTarget();
     Object.defineProperty(navigator, 'serviceWorker', { value: worker, configurable: true });
     try {
-      const fetch = site(at(Date.now() + 86_400_000));
+      const fetch = site(NEWER);
       stop = watchUpdates({ on: true, reload: vi.fn() });
       worker.dispatchEvent(new Event('controllerchange'));
       await vi.waitFor(() => expect(useUpdates.getState().next).not.toBeNull());
