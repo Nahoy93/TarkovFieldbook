@@ -262,11 +262,26 @@ pub fn bridge_notify(app: AppHandle, shell: State<'_, Shell>, title: String, bod
     if !shell.may_notify() {
         return Err("too-many");
     }
+    let body = body.map(|b| clip(&b, 400)).filter(|b| !b.is_empty());
+    #[cfg(feature = "e2e")]
+    written_down(&title, body.as_deref());
     let mut notification = app.notification().builder().title(title);
-    if let Some(body) = body.map(|b| clip(&b, 400)).filter(|b| !b.is_empty()) {
+    if let Some(body) = body {
         notification = notification.body(body);
     }
     notification.show().map_err(|_| "io")
+}
+
+/// A build for the end-to-end tests also writes each notification down, since a test cannot read
+/// the screen's corner: a line of JSON in notices.txt, in the folder the test gave.
+#[cfg(feature = "e2e")]
+fn written_down(title: &str, body: Option<&str>) {
+    use std::io::Write;
+    let Some(data) = std::env::var_os("TFB_DATA") else { return };
+    let file = std::path::Path::new(&data).join("notices.txt");
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
+        let _ = writeln!(file, "{}", serde_json::json!({ "title": title, "body": body }));
+    }
 }
 
 #[cfg(test)]

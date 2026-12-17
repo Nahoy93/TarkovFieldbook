@@ -2,7 +2,7 @@
  * Starts the real app for a test: the shell built for the end-to-end tests (cargo feature `e2e`),
  * driven over WebDriver by tauri-driver, with a pretend game's folders and the local test site.
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO } from './site.mjs';
@@ -102,6 +102,27 @@ export const opened = (game) => {
   const file = join(game.data, 'opened.txt');
   return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
 };
+
+/** The notifications the shell showed (a test build writes them down too), oldest first. */
+export const notices = (game) => {
+  const file = join(game.data, 'notices.txt');
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
+};
+
+/**
+ * Minimizes the program's window, or brings it back: a page that does not show is the page as it is
+ * while the game is played in front of it.
+ */
+export function minimize(pid, on = true) {
+  if (WINDOWS) {
+    const script = `$t = Add-Type -PassThru -Name W -Namespace Tfb -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);'; [void]$t::ShowWindowAsync((Get-Process -Id ${pid}).MainWindowHandle, ${on ? 6 : 9})`;
+    execFileSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'ignore' });
+    return;
+  }
+  const windows = execFileSync('xdotool', ['search', '--name', '^TarkovFieldbook']).toString().trim().split('\n');
+  for (const id of windows) spawnSync('xdotool', [on ? 'windowminimize' : 'windowmap', id], { stdio: 'ignore' });
+  if (!on) spawnSync('xdotool', ['windowactivate', windows.at(-1)], { stdio: 'ignore' });
+}
 
 /** Saves a picture of the window under a name. */
 export async function picture(session, name) {

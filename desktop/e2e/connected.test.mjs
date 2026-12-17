@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { atSite, picture, startApp } from './app.mjs';
+import { atSite, minimize, notices, picture, startApp } from './app.mjs';
 import { Game } from './game.mjs';
 import { BUILT, serveSite } from './site.mjs';
 import { until } from './webdriver.mjs';
@@ -145,6 +145,113 @@ describe('the app in its shell, with a game to follow', () => {
 
     game.quest(session, new Date(), started.bsg, 'finished');
     await until('a quest finished after the restart', async () => (await saved(s)).profiles.pve.tasks[started.id] === 'done', 8000);
+  });
+});
+
+describe('a raid, as the app shows it', () => {
+  let game, app, s, session;
+  const [finished] = quests();
+
+  before(async () => {
+    game = new Game();
+    session = game.session(ago(10));
+    game.app(session, ago(10), 'Session mode: Pve');
+    game.app(session, ago(9), 'SelectProfile ProfileId:5f0a1b2c3d4e5f6a7b8c9d0e AccountId:1234567');
+    app = await startApp({ site, game });
+    s = app.session;
+    await atSite(s, site);
+    await until('the intro', () => shows(s, '.onb'), 30000);
+    await s.click(await s.find('.onb footer .btn.ghost'));
+    await s.click(await until('the offer', () => s.find('.banner.offer .btn:not(.ghost)')));
+    await until('the app to follow the game', () => shows(s, '.livechip'));
+  });
+  after(async () => {
+    await app?.stop();
+    game?.remove();
+  });
+
+  test('the top of the window says what the game does, and the raid’s map and game mode open by themselves', async () => {
+    // The player looks at another map, in another game mode than the one played.
+    await s.run(`location.hash = '#/map/woods'`);
+    assert.equal((await saved(s)).settings.mode, 'pvp');
+
+    game.raid(session, new Date(), 'loads', { scene: 'customs_preset' });
+    await until('the app to say that a map loads', () => shows(s, '.livechip.raid.loading'), 8000);
+    await until('the raid’s map to open', async () => (await s.url()).endsWith('#/map/customs'));
+    assert.equal((await saved(s)).settings.mode, 'pve', 'the app is in the game mode of the game’s session');
+
+    game.raid(session, new Date(), 'queued');
+    await until('the queue', () => shows(s, '.livechip.raid.matching .clock'), 8000);
+    game.raid(session, new Date(), 'found', { location: 'bigmap' });
+    await until('the match', () => shows(s, '.livechip.raid.found'), 8000);
+    game.raid(session, new Date(), 'countdown');
+    await until('the countdown', () => shows(s, '.livechip.raid.countdown'), 8000);
+    game.raid(session, new Date(), 'started');
+    await until('the raid and its clock', () => shows(s, '.livechip.raid.raid .clock'), 8000);
+
+    const clock = () => s.run(`return document.querySelector('.livechip.raid .clock').textContent`);
+    const first = await clock();
+    assert.match(first, /^0:0\d$/);
+    await until('the clock to count', async () => (await clock()) !== first, 4000);
+    await picture(s, 'app-in-raid');
+  });
+
+  test('a screenshot shows the player in the raid, and the end of the raid takes the position off the map', async () => {
+    game.shot(new Date(), [100, 1.5, 50]);
+    await until('the player on the map', () => shows(s, '.leaflet-marker-pane .me'), 8000);
+    await picture(s, 'app-in-raid-position');
+
+    game.raid(session, new Date(), 'over', { location: 'bigmap' });
+    await until('the raid to be over', async () => !(await shows(s, '.livechip.raid')), 8000);
+    await until('the position to leave the map', async () => !(await shows(s, '.leaflet-marker-pane .me')), 4000);
+    assert.equal(await shows(s, '.livechip'), true, 'the game is still followed');
+  });
+
+  test('a place the app does not know is asked about once, and remembered', async () => {
+    game.raid(session, new Date(), 'loads', { scene: 'new_place_preset' });
+    game.raid(session, new Date(), 'found', { location: 'NewPlace', raidId: 'NEW001' });
+    await until('the question', () => shows(s, '.raidask select'), 8000);
+    await picture(s, 'app-unknown-map');
+    await s.run(`const pick = document.querySelector('.raidask select'); pick.value = 'woods'; pick.dispatchEvent(new Event('change', { bubbles: true }));`);
+    await until('the question to go', async () => !(await shows(s, '.raidask')));
+    await until('the named map to open', async () => (await s.url()).endsWith('#/map/woods'));
+    game.raid(session, new Date(), 'over', { location: 'NewPlace', raidId: 'NEW001' });
+    await until('the raid to be over', async () => !(await shows(s, '.livechip.raid')), 8000);
+
+    // The next raid there needs no question.
+    game.raid(session, new Date(), 'found', { location: 'NewPlace', raidId: 'NEW002' });
+    await until('the next raid', () => shows(s, '.livechip.raid.found'), 8000);
+    assert.equal(await shows(s, '.raidask'), false);
+    game.raid(session, new Date(), 'over', { location: 'NewPlace', raidId: 'NEW002' });
+    await until('the raid to be over', async () => !(await shows(s, '.livechip.raid')), 8000);
+  });
+
+  test('with the game in front, the app tells of the game with notifications, and still marks quests', async () => {
+    // The app's window is out of sight, as while the game is played in front of it.
+    minimize(app.pid());
+    try {
+      await until('the page to be out of sight', async () => (await s.run(`return document.visibilityState !== 'visible' || !document.hasFocus()`)) === true, 8000);
+      assert.deepEqual(notices(game), []);
+      game.raid(session, new Date(), 'loads', { scene: 'woods_preset' });
+      game.raid(session, new Date(), 'queued');
+      await sleep(1500);
+      game.raid(session, new Date(), 'found', { location: 'Woods', raidId: 'XYZ789' });
+      await until('the notification of the match', () => notices(game).length === 1, 10000);
+      game.raid(session, new Date(), 'countdown');
+      game.raid(session, new Date(), 'started');
+      await until('the notification of the raid', () => notices(game).length === 2, 10000);
+      game.quest(session, new Date(), finished.bsg, 'finished');
+      await until('the notification of the quest', () => notices(game).length === 3, 10000);
+      const told = notices(game);
+      assert.deepEqual(
+        told.slice(0, 2).map((n) => n.body),
+        ['Woods', 'Woods'],
+      );
+      assert.ok(told[2].title.includes(finished.name), told[2].title);
+      assert.equal((await saved(s)).profiles.pve.tasks[finished.id], 'done');
+    } finally {
+      minimize(app.pid(), false);
+    }
   });
 });
 

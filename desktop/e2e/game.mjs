@@ -90,6 +90,28 @@ export class Game {
     });
   }
 
+  /**
+   * A step of a raid, as the game logs it: a map `loads` (its file's name), the map is loaded and
+   * the game is `queued`, a match is `found` (the game's name for the map, the raid's number, and
+   * whether it is on the game's servers), the `countdown`, the raid has `started`, and the server
+   * says it is `over`.
+   */
+  raid(session, at, step, { scene, location, raidId = 'ABC123', online = true } = {}) {
+    if (step === 'loads') this.app(session, at, `scene preset path:maps/${scene}.bundle rcid:${scene}.scenespreset.asset`);
+    else if (step === 'queued') this.app(session, at, 'LocationLoaded:12.34 real:13.21 diff:0.87');
+    else if (step === 'found') {
+      this.app(session, at, 'MatchingCompleted:25.10 real:25.92 diff:0.82');
+      this.app(
+        session,
+        at,
+        `TRACE-NetworkGameCreate profileStatus: 'Profileid: 5f0a1b2c3d4e5f6a7b8c9d0e, Status: Busy, RaidMode: ${online ? 'Online' : 'Local'}, Ip: 10.0.0.1, Port: 17000, Location: ${location}, Sid: 10.0.0.1-17000_PLAYER_17.12.26_18-30-00, GameMode: deathmatch, shortId: ${raidId}'`,
+      );
+    } else if (step === 'countdown') this.app(session, at, 'GameStarting:8.21 real:8.30 diff:0.09');
+    else if (step === 'started') this.app(session, at, 'GameStarted:10.42 real:10.61 diff:0.19');
+    else if (step === 'over') this.notify(session, at, 'UserMatchOver', { type: 'userMatchOver', eventId: 'e'.repeat(24), location, shortId: raidId });
+    else throw new Error(`no such step of a raid: ${step}`);
+  }
+
   /** Takes a screenshot (an empty file: only its name is ever read). Returns its name. */
   shot(at, position, n = 0) {
     const name = shotName(at, position, n);
