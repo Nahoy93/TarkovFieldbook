@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "site",
+  "description": "What the published site may ask the shell for: the bridge's commands and nothing else. No plugin's commands and none of Tauri's own are given to any page.",
+  "windows": ["main"],
+  "local": false,
+  "remote": {
+    "urls": ["https://nahoy93.github.io/TarkovFieldbook/*"]
+  },
+  "permissions": [
+    "allow-bridge-hello",
+    "allow-bridge-find",
+    "allow-bridge-pick",
+    "allow-bridge-list",
+    "allow-bridge-read",
+    "allow-bridge-watch",
+    "allow-bridge-keys",
+    "allow-bridge-notify"
+  ]
+}

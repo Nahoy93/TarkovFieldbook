@@ -1,5 +1,6 @@
-//! What the app remembers between starts: the folders the player chose, whether the game keys are
-//! on, and whether the site has ever loaded. One small JSON file in the app's own data folder.
+//! What the shell remembers between starts: the folders the player chose, and whether the site has
+//! ever loaded. One small JSON file in the app's own data folder. Everything else the player sets
+//! is the site's to remember, as in a browser.
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -13,8 +14,6 @@ pub struct Settings {
     pub logs: Option<PathBuf>,
     /// The Screenshots folder the player chose.
     pub shots: Option<PathBuf>,
-    /// Whether the Morse keys are taken while the app runs (Ctrl+Shift+1, 2, 3).
-    pub keys: bool,
     /// The site has loaded at least once, so its saved copy can start without a network.
     pub seen: bool,
 }
@@ -50,7 +49,6 @@ mod tests {
         let settings = Settings {
             logs: Some("C:/Games/EFT/Logs".into()),
             shots: None,
-            keys: true,
             seen: true,
         };
         save(&path, &settings).unwrap();
@@ -65,11 +63,11 @@ mod tests {
         let path = dir.path().join("settings.json");
         fs::write(&path, "{ not json").unwrap();
         assert_eq!(load(&path), Settings::default());
-        fs::write(&path, r#"{ "keys": true, "something_newer": 1 }"#).unwrap();
+        fs::write(&path, r#"{ "seen": true, "keys": true, "something_newer": 1 }"#).unwrap();
         assert_eq!(
             load(&path),
             Settings {
-                keys: true,
+                seen: true,
                 ..Settings::default()
             }
         );

@@ -57,8 +57,9 @@ pub fn log_files(root: &Path, session: &str) -> Result<Vec<LogFile>, Error> {
     Ok(out)
 }
 
-/// The screenshots' names, by name. The game makes the folder with the first screenshot, so a
-/// folder that is not there yet has none.
+/// The names of the screenshots that carry a position, by name: the only names of this folder the
+/// site is ever told (the player may have chosen a folder with other pictures in it). The game makes
+/// the folder with the first screenshot, so a folder that is not there yet has none.
 pub fn shots(dir: &Path) -> Result<Vec<String>, Error> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
@@ -67,8 +68,13 @@ pub fn shots(dir: &Path) -> Result<Vec<String>, Error> {
     };
     let mut out = Vec::new();
     for entry in entries {
-        let Ok(name) = entry?.file_name().into_string() else { continue };
-        if names::shot_ok(&name) {
+        let entry = entry?;
+        // The listing itself says what each entry is: no file is opened or asked about.
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if names::position_shot(&name).is_some() {
             out.push(name);
         }
     }
@@ -180,11 +186,12 @@ mod tests {
             "",
         )
         .unwrap();
-        write(root.path().join("b.PNG"), "").unwrap();
+        write(root.path().join("holiday.PNG"), "").unwrap();
         write(root.path().join("notes.txt"), "").unwrap();
+        create_dir(root.path().join("2026-12-17[18-23]_1.0, 2.0, 3.0_0.0, 0.0, 0.0, 1.0_12.34 (1).png")).unwrap();
         assert_eq!(
             shots(root.path()).unwrap(),
-            ["2026-12-17[18-22]_1.0, 2.0, 3.0_0.0, 0.0, 0.0, 1.0_12.34 (0).png", "b.PNG"]
+            ["2026-12-17[18-22]_1.0, 2.0, 3.0_0.0, 0.0, 0.0, 1.0_12.34 (0).png"]
         );
     }
 

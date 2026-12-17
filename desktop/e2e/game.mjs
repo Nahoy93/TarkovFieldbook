@@ -1,0 +1,76 @@
+/**
+ * A pretend game on disk for the tests: a Logs folder with sessions as the game names them, and a
+ * Screenshots folder. The lines follow the game's own format (date, time, zone | version | level |
+ * log | message), so the tests read what the app will read from the real game.
+ */
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export const VERSION = '1.0.0.5.42334';
+
+const two = (n) => String(n).padStart(2, '0');
+
+/** A session folder's name: the hour has no leading zero, as the game writes it. */
+export const sessionName = (d) => `log_${d.getFullYear()}.${two(d.getMonth() + 1)}.${two(d.getDate())}_${d.getHours()}-${two(d.getMinutes())}-${two(d.getSeconds())}_${VERSION}`;
+
+/** A log line's start: `2026-12-17 18:03:25.123 +01:00|1.0.0.5.42334|Info|application|`. */
+export function head(d, log, level = 'Info') {
+  const ms = String(d.getMilliseconds()).padStart(3, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${ms} +01:00|${VERSION}|${level}|${log}|`;
+}
+
+/** A screenshot's name: the time, where the player stands, where they look, and a running number. */
+export function shotName(d, [x, y, z], n = 0) {
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}[${two(d.getHours())}-${two(d.getMinutes())}]_${x}, ${y}, ${z}_0.0, 0.70711, 0.0, 0.70711_12.34 (${n}).png`;
+}
+
+export class Game {
+  constructor() {
+    this.root = mkdtempSync(join(tmpdir(), 'tfb-game-'));
+    this.logs = join(this.root, 'Escape from Tarkov', 'Logs');
+    this.shots = join(this.root, 'Documents', 'Escape From Tarkov', 'Screenshots');
+    this.data = join(this.root, 'appdata');
+    mkdirSync(this.logs, { recursive: true });
+    mkdirSync(this.shots, { recursive: true });
+    mkdirSync(this.data, { recursive: true });
+  }
+
+  /** Starts a session at a time; returns its folder name. */
+  session(at) {
+    const name = sessionName(at);
+    mkdirSync(join(this.logs, name), { recursive: true });
+    return name;
+  }
+
+  /** A session's log file path: `application` or `notifications`. */
+  file(session, log) {
+    return join(this.logs, session, `${session.slice(4)} ${log}_000.log`);
+  }
+
+  /** Adds text to a session's log, as the game appends lines. */
+  write(session, log, text) {
+    appendFileSync(this.file(session, log), text);
+  }
+
+  /** Adds one line to a session's application log. */
+  app(session, at, message) {
+    this.write(session, 'application', `${head(at, 'application')}${message}\r\n`);
+  }
+
+  /** Adds a notification with its JSON on the lines after it, as the game writes them. */
+  notify(session, at, kind, json) {
+    this.write(session, 'notifications', `${head(at, 'push-notifications')}Got notification | ${kind}\r\n${JSON.stringify(json, null, 2).replace(/\n/g, '\r\n')}\r\n`);
+  }
+
+  /** Takes a screenshot (an empty file: only its name is ever read). Returns its name. */
+  shot(at, position, n = 0) {
+    const name = shotName(at, position, n);
+    writeFileSync(join(this.shots, name), '');
+    return name;
+  }
+
+  remove() {
+    rmSync(this.root, { recursive: true, force: true });
+  }
+}

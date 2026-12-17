@@ -1,0 +1,117 @@
+/* The start page: what the window shows for a moment before the site, and when the first start has
+   no network. The site's default colours (Fältgrå), and the system's own font. */
+:root {
+  color-scheme: dark;
+  --bg: #11140f;
+  --panel: #191d16;
+  --line: #2f3529;
+  --ink: #ece8d9;
+  --mute: #a9ab96;
+  --accent: #df7b4c;
+  --on-accent: #12150f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.5 'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+
+main {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+img {
+  border-radius: 22px;
+}
+
+h1 {
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+#status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--mute);
+}
+
+#offline {
+  max-width: 440px;
+  margin-top: 12px;
+  padding: 20px 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+#offline[hidden] {
+  display: none;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+#offline p {
+  margin: 0 0 16px;
+  color: var(--mute);
+}
+
+button {
+  min-height: 40px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.08);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+#version {
+  margin: 0;
+  padding: 12px;
+  color: var(--mute);
+  font-size: 13px;
+  text-align: center;
+}

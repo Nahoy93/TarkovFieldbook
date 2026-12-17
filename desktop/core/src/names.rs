@@ -24,9 +24,97 @@ pub fn log_file_ok(name: &str) -> bool {
     safe(name) && name.len() > 4 && name[name.len() - 4..].eq_ignore_ascii_case(".log")
 }
 
-/// A screenshot: any `.png`. Its name carries the position; the picture is never opened.
-pub fn shot_ok(name: &str) -> bool {
-    name.len() > 4 && name.len() <= 260 && name.is_char_boundary(name.len() - 4) && name[name.len() - 4..].eq_ignore_ascii_case(".png")
+/// The endings a screenshot can have (the game writes `.png`; the site reads the same ones).
+const SHOT_ENDINGS: [&str; 4] = [".png", ".jpg", ".jpeg", ".bmp"];
+
+/// Takes `count` digits off the front, as a number.
+fn digits(text: &mut &str, count: usize) -> Option<u32> {
+    let head = text.get(..count)?;
+    if !head.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    *text = &text[count..];
+    head.parse().ok()
+}
+
+/// Takes one character off the front, if it is there.
+fn eat(text: &mut &str, c: char) -> Option<()> {
+    *text = text.strip_prefix(c)?;
+    Some(())
+}
+
+/// Takes a number off the front, as the game writes a coordinate: `-124.5`, `0`, `1.5E-05`.
+fn number(text: &mut &str) -> Option<()> {
+    fn run(text: &mut &str) -> Option<()> {
+        let n = text.bytes().take_while(u8::is_ascii_digit).count();
+        *text = &text[n..];
+        (n > 0).then_some(())
+    }
+    if let Some(rest) = text.strip_prefix('-') {
+        *text = rest;
+    }
+    run(text)?;
+    // A fraction or an exponent only when digits follow: "1.png" is the number 1 and an ending.
+    let mut ahead = *text;
+    if eat(&mut ahead, '.').and_then(|()| run(&mut ahead)).is_some() {
+        *text = ahead;
+    }
+    let mut ahead = *text;
+    if ahead.starts_with(['e', 'E']) {
+        ahead = &ahead[1..];
+        if let Some(rest) = ahead.strip_prefix('-') {
+            ahead = rest;
+        }
+        if run(&mut ahead).is_some() {
+            *text = ahead;
+        }
+    }
+    Some(())
+}
+
+/// Takes the comma between two coordinates, and any spaces after it.
+fn comma(text: &mut &str) -> Option<()> {
+    eat(text, ',')?;
+    *text = text.trim_start();
+    Some(())
+}
+
+/// When a screenshot with a position in its name was taken: year, month, day, hour and minute, as
+/// the name says. The game names a screenshot after the time, where the player stands and where they
+/// look: `2026-12-17[18-22]_-124.5, 1.2, 33.9_0.0, 0.7, 0.0, 0.7_12.34 (0).png`. Any other file is
+/// none of the shell's business: it is neither listed for the site nor ever moved to the bin.
+pub fn position_shot(name: &str) -> Option<[u32; 5]> {
+    if name.len() > 260 {
+        return None;
+    }
+    let lower = name.to_ascii_lowercase();
+    let ending = SHOT_ENDINGS.iter().find(|end| lower.ends_with(**end))?;
+    let mut rest = name.get(..name.len() - ending.len())?;
+    let text = &mut rest;
+    let year = digits(text, 4)?;
+    eat(text, '-')?;
+    let month = digits(text, 2)?;
+    eat(text, '-')?;
+    let day = digits(text, 2)?;
+    eat(text, '[')?;
+    let hour = digits(text, 2)?;
+    eat(text, '-')?;
+    let minute = digits(text, 2)?;
+    eat(text, ']')?;
+    eat(text, '_')?;
+    number(text)?;
+    comma(text)?;
+    number(text)?;
+    comma(text)?;
+    number(text)?;
+    eat(text, '_')?;
+    number(text)?;
+    for _ in 0..3 {
+        comma(text)?;
+        number(text)?;
+    }
+    // Then nothing more, or more after an underscore or a space (the game adds a number).
+    (text.is_empty() || text.starts_with(['_', ' '])).then_some([year, month, day, hour, minute])
 }
 
 /// When a session started, read from its folder's name. The game writes the hour without a leading
@@ -70,7 +158,10 @@ mod tests {
         assert!(session_ok("log_2026.12.17_18-03-22_1.0.0.5.42334"));
         assert!(log_file_ok("2026.12.17_9-05-22_1.0.0.5.42334 application_000.log"));
         assert!(log_file_ok("2026.12.17_9-05-22_1.0.0.5.42334 notifications.LOG"));
-        assert!(shot_ok("2026-12-17[18-22]_-124.5, 1.2, 33.9_0.0, 0.7, 0.0, 0.7_12.34 (0).png"));
+        assert_eq!(
+            position_shot("2026-12-17[18-22]_-124.5, 1.2, 33.9_0.0, 0.7, 0.0, 0.7_12.34 (0).png"),
+            Some([2026, 12, 17, 18, 22])
+        );
     }
 
     #[test]
@@ -108,8 +199,44 @@ mod tests {
             assert!(!log_file_ok(bad), "{bad:?} must be refused as a log file");
         }
         assert!(!session_ok(&format!("log_{}", "a".repeat(200))));
-        assert!(!shot_ok("picture.jpg"));
-        assert!(!shot_ok(".png"));
+    }
+
+    #[test]
+    fn knows_a_screenshot_with_a_position_from_any_other_picture() {
+        // The names the site's own reader takes (src/map/position.ts) …
+        for good in [
+            "2026-12-17[18-22]_-124.5, 1.2, 33.9_0.0, 0.7, 0.0, 0.7_12.34 (0).png",
+            "2026-12-14[20-15]_-123.45, 6.78, 90.12_0.0, 0.70711, 0.0, 0.70711_12.34 (0).png",
+            "2026-01-02[03-04]_1, 2, 3_0, 0, 0, 1.png",
+            "2026-01-02[03-04]_1,2,3_0,0,0,1.PNG",
+            "2026-01-02[03-04]_1.5E-05, -2e3, 3_0, 0, 0, 1 (12).jpg",
+            "2026-01-02[03-04]_1, 2, 3_0, 0, 0, 1_anything at all.jpeg",
+            "2026-01-02[03-04]_1, 2, 3_0, 0, 0, 1.5.bmp",
+        ] {
+            assert!(position_shot(good).is_some(), "{good:?} has a position");
+        }
+        // … and those it does not.
+        for bad in [
+            "picture.png",
+            ".png",
+            "holiday 2026-12-17.jpg",
+            "2026-12-17[18-22].png",
+            "2026-12-17[18-22]_1, 2, 3.png",
+            "2026-12-17[18-22]_1, 2, 3_0, 0, 0.png",
+            "2026-12-17[18-22]_1, 2, 3_0, 0, 0, 1x.png",
+            "2026-12-17[18-22]_1, 2, 3_0, 0, 0, 1.txt",
+            "2026-12-17[18-22]_a, 2, 3_0, 0, 0, 1.png",
+            "2026-12-17[18-22]_1, 2, 3_0, 0, 0, .png",
+            "x2026-12-17[18-22]_1, 2, 3_0, 0, 0, 1.png",
+            "2026-12-17[1８-22]_1, 2, 3_0, 0, 0, 1.png",
+            "2026-12-17[18-22]_1, 2, 3_0, 0, 0, 1.png.exe",
+        ] {
+            assert_eq!(position_shot(bad), None, "{bad:?} has no position");
+        }
+        assert_eq!(
+            position_shot(&format!("2026-01-02[03-04]_1, 2, 3_0, 0, 0, 1_{}.png", "a".repeat(260))),
+            None
+        );
     }
 
     #[test]

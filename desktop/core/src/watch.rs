@@ -44,7 +44,7 @@ pub fn logs_stamp(root: &Path) -> String {
     format!("{}/{files}", list::stamp(sessions.iter().map(String::as_str)))
 }
 
-/// The Screenshots folder's stamp: its names.
+/// The Screenshots folder's stamp: the names of its screenshots with a position.
 pub fn shots_stamp(dir: &Path) -> String {
     match list::shots(dir) {
         Ok(shots) => list::stamp(shots.iter().map(String::as_str)),
@@ -136,11 +136,13 @@ mod tests {
         assert_eq!(watch.look(None, Some(&shots)), []);
         create_dir(&shots).unwrap();
         assert_eq!(watch.look(None, Some(&shots)), [], "an empty folder says the same as none");
-        write(shots.join("a.png"), "").unwrap();
+        let shot = shots.join("2026-12-17[18-22]_1.0, 2.0, 3.0_0.0, 0.0, 0.0, 1.0_12.34 (0).png");
+        write(&shot, "").unwrap();
         assert_eq!(watch.look(None, Some(&shots)), [Change::Shots]);
         write(shots.join("notes.txt"), "").unwrap();
-        assert_eq!(watch.look(None, Some(&shots)), []);
-        remove_file(shots.join("a.png")).unwrap();
+        write(shots.join("holiday.png"), "").unwrap();
+        assert_eq!(watch.look(None, Some(&shots)), [], "only screenshots with a position count");
+        remove_file(&shot).unwrap();
         assert_eq!(watch.look(None, Some(&shots)), [Change::Shots]);
     }
 

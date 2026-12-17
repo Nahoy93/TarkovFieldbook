@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TarkovFieldbook",
+  "identifier": "io.github.nahoy93.tarkovfieldbook",
+  "build": {
+    "frontendDist": "../start"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://nahoy93.github.io; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "publisher": "Nahoy93",
+    "homepage": "https://nahoy93.github.io/TarkovFieldbook/",
+    "license": "MIT",
+    "category": "Utility",
+    "shortDescription": "Escape from Tarkov companion that follows the game",
+    "longDescription": "TarkovFieldbook for Windows: quests, maps, hideout and items, and it follows the game's logs and screenshots without touching the game.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "Swedish"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}
