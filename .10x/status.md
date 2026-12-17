@@ -6,6 +6,8 @@ Improvements from the review of 13 Dec 2026: the owner picked 41 of 55 proposals
 
 After the review (14 Dec 2026), from the owner: a chosen quest row slid under the next one (fixed, live, #16; see `improvements-batch-1.md`, "Later fixes"); the position follows new screenshots by itself, and friends who get a share see it (`position-follow-and-share.md`, live, #17); the app on a computer, installed from Chrome or Edge (the owner's choice over an .exe), kept up to date while it is open, with sync working in the installed app (`desktop-app-and-updates.md`, live, #18); ending raid mode takes the position off the map and out of the friends' shares (`raid-end-clears-position.md`, live, #19); and a live chat between friends, with their new messages played as Morse code (`friends-chat.md`, live, #20); its button now always shows and the chat says what it takes (live, #21); and a quest's marker on the map opens that quest in the list beside it (`map-marker-opens-quest.md`, live, #22); and writing in the chat in Morse code with keys of the player's own, in the game through an add-on for Chrome and Edge (`morse-keys-addon.md`, in a pull request). Then, from the owner: a click on the map's free ground closes the quest a marker opened, so all markers show again (`map-marker-opens-quest.md`, "Later changes", in the same pull request).
 
+Then (17 Dec 2026), from the owner: the whole app as a Windows program that follows the game's logs and screenshots by itself, clear of the anti-cheat, with sharing, the position and the chat working (`windows-app`). Designed (`.10x/specs/2026-12-17-windows-app-design.md`, `.10x/adrs/001-windows-app-shell-shows-the-site.md`): a Tauri shell that shows the published site and gives it eight commands. The owner chose that over a built-in copy and over Electron on a card. The base is being built on `claude/project-thread-mbn60r`; 15 improvements (W1 to W15) wait for the owner's ticks on the page "TarkovFieldbook som Windows-app".
+
 ## Tasks
 
 | Task | Owner | Status |
@@ -43,3 +45,6 @@ After the review (14 Dec 2026), from the owner: a chosen quest row slid under th
 | A quest's marker on the map also opens that quest in the list beside it, where the list shows | SDE | Done, live (#22) |
 | Writing in the chat in Morse code: a Morse key and a send key of the player's own, a speed, the draft above the app with the chat closed; an add-on for Chrome and Edge for keying in the game (Ctrl+Shift+1, 2, 3) | SDE | In a pull request (`morse-keys-addon.md`) |
 | A click on the map's free ground closes the quest a marker opened, so all markers show again | SDE | In a pull request (#23, with the Morse keys) |
+| The Windows app: design, the owner's choice of technology | CTO, PM, Architect | Done (17 Dec 2026): Tauri showing the site |
+| The Windows app, base: shell, folders found, logs and screenshots followed, game keys, notifications, installer, tests on Linux and Windows | SDE | In progress |
+| The Windows app, improvements W1 to W15 | SDE | Waits for the owner's ticks |

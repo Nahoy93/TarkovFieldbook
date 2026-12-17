@@ -1,6 +1,20 @@
 # Handoff
 
-## Current handoff (SDE → QA / review)
+## Current handoff (Design → SDE)
+
+**Feature:** the Windows app (`windows-app`): see `.10x/specs/2026-12-17-windows-app-design.md`, `.10x/adrs/001-windows-app-shell-shows-the-site.md` and the role files `.10x/decisions/*/windows-app.md`.
+
+**Decided:** Tauri 2 on WebView2, the window shows `https://nahoy93.github.io/TarkovFieldbook/`, eight bridge commands for that address only, all game logic in the site (ADR-001, the owner's choice of 17 Dec 2026).
+
+**To build, in order** (`.10x/decisions/engineering-manager/windows-app.md`): `desktop/core`, `desktop/src-tauri` with `desktop/start`, `src/desktop` and the seam in `src/app/logsFolder.ts`, `desktop/e2e`, `.github/workflows/desktop.yml`, the documents and the pull request.
+
+**Not to build yet:** the improvements W1 to W15, until the owner has ticked them (artifact `3724dec2-bbc2-4b93-ac1c-ac7630aa25f1`, collection `picks`).
+
+**Rules that must hold** (the spec's list): never touch the game's process, read only, no input to the game, no window on top, keys through `RegisterHotKey`, no network code in the shell.
+
+## Handoff history
+
+### SDE → QA / review (Morse keys and the add-on)
 
 **Feature:** writing in the chat in Morse code with keys of the player's own, and an add-on for Chrome and Edge for the game (see `.10x/decisions/sde/morse-keys-addon.md`)
 
@@ -14,8 +28,6 @@
 
 **What to review**
 - `src/app/morseKey.ts`; the keys' effect and `KeyerBar` in `src/App.tsx`; the key choice in `src/overlays/ChatSheet.tsx`; the tones in `src/app/morse.ts`; `extension/`; `scripts/addon/plugin.ts`; the `.zip` line in `scripts/pwa/sw.js`; `selectOnMap` in `src/pages/MapPage.tsx`.
-
-## Handoff history
 
 ### SDE → QA / review (a quest's marker opens the quest in the map's list)
 
