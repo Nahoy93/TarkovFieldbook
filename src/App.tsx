@@ -14,6 +14,10 @@ import { Lightbox, toast, Toasts, typing, useUI } from './app/ui.tsx';
 import { clearDraft, isChoosing, keyDown, keyUp, listenAddon, sendDraft } from './app/morseKey.ts';
 import { loadNewer, useUpdates } from './app/updates.ts';
 import { staleDays } from './data/freshness.ts';
+import { inShell } from './desktop/bridge.ts';
+import { heldInGame, listenKeys } from './desktop/keys.ts';
+import { answerOffer } from './desktop/setup.ts';
+import { useDesktop } from './desktop/state.ts';
 import { useFormat } from './format.ts';
 import i18n from './i18n/index.ts';
 import Tour from './overlays/Tour.tsx';
@@ -40,9 +44,12 @@ const ChatSheet = lazy(() => import('./overlays/ChatSheet.tsx'));
 const Story = lazy(() => import('./pages/Story.tsx'));
 const Goals = lazy(() => import('./pages/Goals.tsx'));
 
-/** Follows the game again in the remembered folder; `ask` lets the browser ask for its permission (a click). */
-async function resumeFollowing(folder: LogsFolder, ask: boolean) {
-  if ((await permission(folder, ask)) !== 'granted') {
+/**
+ * Follows the game again in the remembered folder; `ask` lets the browser ask for its permission (a
+ * click). The Windows app has no folder to give and nothing to ask: its shell knows the game's.
+ */
+async function resumeFollowing(folder: LogsFolder | null, ask: boolean) {
+  if (folder && (await permission(folder, ask)) !== 'granted') {
     if (ask) {
       setFollowing(false);
       useLive.setState({ resume: null });
@@ -51,7 +58,7 @@ async function resumeFollowing(folder: LogsFolder, ask: boolean) {
   }
   try {
     const { startLive } = await import('./app/live.ts');
-    await startLive(folder);
+    await startLive(folder ?? undefined);
   } catch {
     setFollowing(false);
     useLive.setState({ resume: null });
@@ -149,7 +156,8 @@ function Shell() {
   // Following the game when the page closed: go on (one click if the browser asks again).
   useEffect(() => {
     if (!wasFollowing()) return;
-    void savedFolder().then((folder) => folder && resumeFollowing(folder, false));
+    if (inShell()) void resumeFollowing(null, false);
+    else void savedFolder().then((folder) => folder && resumeFollowing(folder, false));
   }, []);
 
   // Following the screenshots when the page closed: the same (the click is on the map).
@@ -218,17 +226,23 @@ function Shell() {
     const up = (e: KeyboardEvent) => {
       if (e.code === useChatPrefs.getState().morseKey?.code) keyUp(performance.now());
     };
-    // A key held down as the app loses focus would never come up here.
-    const blur = () => keyUp(performance.now());
+    // A key held down as the app loses focus would never come up here (one held in the game, in the
+    // Windows app, comes up when its shell says so).
+    const blur = () => {
+      if (!heldInGame()) keyUp(performance.now());
+    };
     addEventListener('keydown', down, true);
     addEventListener('keyup', up, true);
     addEventListener('blur', blur);
     const stopAddon = listenAddon(said);
+    // The Windows app's shell hears the keys in the game, as the browser add-on does.
+    const stopShell = inShell() ? listenKeys(said) : null;
     return () => {
       removeEventListener('keydown', down, true);
       removeEventListener('keyup', up, true);
       removeEventListener('blur', blur);
       stopAddon();
+      stopShell?.();
     };
   }, [t]);
 
@@ -303,7 +317,7 @@ function Shell() {
         </div>
         <div className="sp" />
         {/* While the browser offers it (Chrome and Edge): the app gets its own window and works without a network. */}
-        {install && !installed() && (
+        {install && !installed() && !inShell() && (
           <button type="button" className="nv" onClick={() => void install()} title={t('nav.installTitle')}>
             <Ico n="download" />
             {t('nav.install')}
@@ -323,6 +337,7 @@ function Shell() {
 
       <main className={`main${fill ? ' fill' : ''}`} id="main" tabIndex={-1}>
         {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
+        <FollowOffer />
         <Update />
         <Offline />
         <StaleData />
@@ -446,6 +461,33 @@ function KeyerBar() {
       </button>
       <button type="button" className="btn sm ghost ic" onClick={clearDraft} aria-label={t('chat.clearDraft')} title={t('chat.clearDraft')}>
         <Ico n="close" className="sm" />
+      </button>
+    </div>
+  );
+}
+
+/** The Windows app's first start, when its shell found the game: offers to follow it from now on. */
+function FollowOffer() {
+  const { t } = useTranslation();
+  const offer = useDesktop((d) => d.offer);
+  const onboarded = useStore((s) => s.settings.onboarded);
+  const [busy, setBusy] = useState(false);
+  if (!offer || !onboarded) return null;
+  const yes = async () => {
+    setBusy(true);
+    const done = await answerOffer(true);
+    if (done.logs) toast({ title: t('desktop.following'), sub: t(done.shots ? 'desktop.followingBoth' : 'desktop.followingLogs'), icon: 'live' });
+    else toast({ title: t('top.resumeFailed'), icon: 'alert' });
+  };
+  return (
+    <div className="banner upd offer" role="status">
+      <span>{t('desktop.offer')}</span>
+      <button type="button" className="btn sm" onClick={() => void yes()} disabled={busy}>
+        <Ico n="live" className="sm" />
+        {t('desktop.offerYes')}
+      </button>
+      <button type="button" className="btn ghost sm" onClick={() => void answerOffer(false)} disabled={busy}>
+        {t('desktop.offerNo')}
       </button>
     </div>
   );

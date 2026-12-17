@@ -4,7 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { setupI18n } from '../i18n/index.ts';
 import { emptyProfile, MODES } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
-import { doneText, untold, useTimerAlerts, withTime } from './timers.ts';
+import { fakeShell } from '../desktop/testing.ts';
+import { askToNotify, doneText, notify, startTimer, untold, useTimerAlerts, withTime } from './timers.ts';
 import { useUI } from './ui.tsx';
 
 const NAMES: Record<string, string> = { generator: 'Generator', lavatory: 'Lavatory', workbench: 'Workbench' };
@@ -112,6 +113,28 @@ describe('countdowns', () => {
     await act(() => vi.advanceTimersByTimeAsync(31_000));
     expect(toastTitles()).toEqual(['Generator level 1 is done']);
     expect(FakeNotification.shown).toEqual([]);
+  });
+
+  it('shows Windows’ own notification in the Windows app, where nothing has to be allowed first', async () => {
+    // The app's web view has no notifications of its own to ask for.
+    vi.stubGlobal('Notification', undefined);
+    const shell = fakeShell();
+    try {
+      act(() => startTimer('build:generator', { level: 1, doneAt: at(30) }));
+      expect(askToNotify()).toBeUndefined();
+      renderHook(() => useTimerAlerts(name));
+      await act(() => vi.advanceTimersByTimeAsync(31_000));
+      expect(toastTitles()).toEqual(['Generator level 1 is done']);
+      expect(shell.notices).toEqual([{ title: 'Generator level 1 is done' }]);
+      // With a line of its own (a friend's message).
+      await notify('From Vän', 'chat:room', 'Hej');
+      expect(shell.notices.at(-1)).toEqual({ title: 'From Vän', body: 'Hej' });
+      // The shell holds notifications to a few a minute: one too many is just not shown.
+      Object.defineProperty(window, '__tfbShell', { value: { invoke: () => Promise.reject('too-many') }, configurable: true });
+      await expect(notify('One more', 'x')).resolves.toBeUndefined();
+    } finally {
+      shell.remove();
+    }
   });
 
   it('lists what is not told yet, soonest first, and starts a countdown again untold', () => {

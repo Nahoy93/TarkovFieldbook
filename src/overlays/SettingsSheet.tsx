@@ -10,7 +10,8 @@ import ChangeList from '../app/ChangeList.tsx';
 import { Ico } from '../app/icons.tsx';
 import { useLive } from '../app/liveFlag.ts';
 import { raiseProfile, startLive, stopLive } from '../app/live.ts';
-import { canFollow, logHints, scanLogs, type LogHints, type LogScan } from '../app/logs.ts';
+import { shellSource } from '../app/logSource.ts';
+import { canFollow, logHints, scanLogs, scanSource, type LogHints, type LogScan } from '../app/logs.ts';
 import { appleDevice, installed, usePwa } from '../app/pwa.ts';
 import { demoProfile, useBundle } from '../app/model.ts';
 import { href } from '../app/route.ts';
@@ -19,6 +20,9 @@ import { Av, Chk, Confirm, Seg, Sheet, Step, Tabs, toast, useUI, type SheetTab }
 import { tabPanel } from '../app/tabs.ts';
 import { checkForUpdate, loadNewer } from '../app/updates.ts';
 import { STORY_CHECKED, STORY_PATCH } from '../data/story.ts';
+import { inShell, type ShellFolder } from '../desktop/bridge.ts';
+import { changeFolder } from '../desktop/setup.ts';
+import { hello, shellFolder, useDesktop, type FolderKind } from '../desktop/state.ts';
 import type { GameMode } from '../data/types.ts';
 import { marksWithPrerequisites, type TaskMark } from '../domain/quests.ts';
 import { num, useFormat } from '../format.ts';
@@ -382,6 +386,13 @@ function ImportTab() {
   const [chain, setChain] = useState(true);
   const [target, setTarget] = useState<GameMode>(mode);
   const [liveNote, setLiveNote] = useState('');
+  // The Windows app reads the Logs folder its shell knows: nothing to choose, unless it found none.
+  const desktop = inShell();
+  const logs = useDesktop((d) => d.logs);
+  const [progress, setProgress] = useState('');
+  useEffect(() => {
+    if (desktop) void hello().catch(() => undefined);
+  }, [desktop]);
   // The chosen mode's data: its quests' levels and factions differ between modes.
   const targetData = useBundle(target).bundle;
   const targetTasks = useMemo(
@@ -398,20 +409,49 @@ function ImportTab() {
     input.current?.setAttribute('directory', '');
   }, []);
 
+  const took = (res: LogScan) => {
+    setScan(res);
+    const best = [...MODES].sort((a, b) => res.byMode[b].done.length - res.byMode[a].done.length)[0];
+    if (res.byMode[best].done.length) setTarget(best);
+    if (!res.events.length) setError(t('import.noEvents'));
+  };
+
   const read = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
     setError('');
     try {
-      const res = await scanLogs(files);
-      setScan(res);
-      const best = [...MODES].sort((a, b) => res.byMode[b].done.length - res.byMode[a].done.length)[0];
-      if (res.byMode[best].done.length) setTarget(best);
-      if (!res.events.length) setError(t('import.noEvents'));
+      took(await scanLogs(files));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  // The Windows app: every session of the game's Logs folder, read through the shell.
+  const readShell = async () => {
+    setBusy(true);
+    setError('');
+    setProgress('');
+    try {
+      const known = await shellFolder('logs');
+      if (!known?.there) setError(t('desktop.noLogs'));
+      else took(await scanSource(shellSource(known.name ?? 'Logs'), (done, total) => setProgress(t('desktop.progress', { done, total }))));
+    } catch {
+      setError(t('desktop.readFailed'));
+    } finally {
+      setBusy(false);
+      setProgress('');
+    }
+  };
+
+  const chooseLogs = async () => {
+    setError('');
+    try {
+      await changeFolder('logs');
+    } catch {
+      setError(t('desktop.pickFailed'));
     }
   };
 
@@ -466,7 +506,8 @@ function ImportTab() {
       await startLive();
       setLiveNote(t('import.following'));
     } catch (e) {
-      setLiveNote(e instanceof Error && e.name === 'AbortError' ? t('import.noFolder') : t('import.followFailed'));
+      const name = e instanceof Error ? e.name : '';
+      setLiveNote(name === 'AbortError' ? t('import.noFolder') : name === 'NotFoundError' ? t('desktop.noLogs') : t('import.followFailed'));
     }
   };
 
@@ -481,16 +522,35 @@ function ImportTab() {
           </span>
           <div className="grow">
             <b>{t('import.logsTitle')}</b>
-            <p>
-              {t('import.logsText')} <code>C:\Battlestate Games\Escape from Tarkov\Logs</code>
-            </p>
-            <div className="btns">
-              <button type="button" className="btn pri" onClick={() => input.current?.click()} disabled={busy}>
-                <Ico n="folder" />
-                {busy ? t('import.reading') : t('import.chooseFolder')}
-              </button>
-            </div>
-            <input ref={input} type="file" multiple hidden onChange={(e) => void read(e.target.files)} />
+            {desktop ? (
+              <>
+                <p>
+                  {t('import.logsText')} {logs?.path ? <code>{logs.path}</code> : t('desktop.notFound')}
+                </p>
+                <div className="btns">
+                  <button type="button" className="btn pri" onClick={() => void readShell()} disabled={busy || !logs?.there}>
+                    <Ico n="folder" />
+                    {busy ? progress || t('import.reading') : t('desktop.readLogs')}
+                  </button>
+                  <button type="button" className={logs?.there ? 'btn ghost' : 'btn'} onClick={() => void chooseLogs()} disabled={busy}>
+                    {t(logs?.path ? 'desktop.change' : 'import.chooseFolder')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>
+                  {t('import.logsText')} <code>C:\Battlestate Games\Escape from Tarkov\Logs</code>
+                </p>
+                <div className="btns">
+                  <button type="button" className="btn pri" onClick={() => input.current?.click()} disabled={busy}>
+                    <Ico n="folder" />
+                    {busy ? t('import.reading') : t('import.chooseFolder')}
+                  </button>
+                </div>
+                <input ref={input} type="file" multiple hidden onChange={(e) => void read(e.target.files)} />
+              </>
+            )}
           </div>
         </div>
 
@@ -576,7 +636,7 @@ function ImportTab() {
                   {t('import.stop')}
                 </button>
               ) : (
-                <button type="button" className="btn" onClick={() => void follow()} disabled={!canFollow()}>
+                <button type="button" className="btn" onClick={() => void follow()} disabled={!canFollow() || (desktop && !logs?.there)}>
                   <Ico n="play" />
                   {canFollow() ? t('import.start') : t('import.needsChrome')}
                 </button>
@@ -602,6 +662,7 @@ function SettingsTab() {
   const { setLang, setTheme, setQuality, setOnboarded } = useStore.getState();
   const set = useUI((x) => x.set);
   const install = usePwa((x) => x.install);
+  const desktop = inShell();
   const meta = m.b.data.meta;
   const failed = Object.entries(meta.parts)
     .filter(([, status]) => !status.startsWith('ok'))
@@ -667,14 +728,14 @@ function SettingsTab() {
             <Ico n="keyboard" />
             {t('nav.keysTitle')}
           </button>
-          {install && (
+          {install && !desktop && (
             <button type="button" className="btn ghost" onClick={() => void install()}>
               <Ico n="download" />
               {t('settings.install')}
             </button>
           )}
         </div>
-        {installed() ? (
+        {desktop ? null : installed() ? (
           <p className="note">{t('settings.installed')}</p>
         ) : (
           !install && (
@@ -685,6 +746,7 @@ function SettingsTab() {
           )
         )}
       </div>
+      {desktop ? <DesktopApp /> : <GetDesktopApp />}
       <div className="sec">
         <span className="lbl">{t('settings.data')}</span>
         <p className="note">
@@ -704,6 +766,79 @@ function SettingsTab() {
         <Credit />
       </div>
     </>
+  );
+}
+
+/** Where the Windows app can be had: the newest release on GitHub. */
+const DESKTOP_APP = 'https://github.com/Nahoy93/TarkovFieldbook/releases/latest';
+
+/** In a browser on Windows: there is an app that follows the game also when it is behind it. */
+function GetDesktopApp() {
+  const { t } = useTranslation();
+  if (!/Windows/.test(navigator.userAgent)) return null;
+  return (
+    <div className="sec">
+      <span className="lbl">{t('desktop.title')}</span>
+      <p className="note">{t('desktop.get')}</p>
+      <div className="btns">
+        <a className="btn" href={DESKTOP_APP} target="_blank" rel="noreferrer">
+          <Ico n="download" />
+          {t('desktop.download')}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** The Windows app: its version, and the game's two folders as its shell found them or the player chose them. */
+function DesktopApp() {
+  const { t } = useTranslation();
+  const version = useDesktop((d) => d.version);
+  const logs = useDesktop((d) => d.logs);
+  const shots = useDesktop((d) => d.shots);
+  useEffect(() => {
+    void hello().catch(() => undefined);
+  }, []);
+  const change = (kind: FolderKind, forget: boolean) => void changeFolder(kind, forget).catch(() => toast({ title: t('desktop.pickFailed'), icon: 'alert' }));
+  const row = (kind: FolderKind, folder: ShellFolder | null) => (
+    <div className="deskrow">
+      <b>{t(`desktop.${kind}`)}</b>
+      {folder?.path ? <code>{folder.path}</code> : <span className="mut">{t('desktop.notFound')}</span>}
+      <span className="mut small">
+        {!folder?.path
+          ? t(kind === 'logs' ? 'desktop.noLogs' : 'desktop.noShots')
+          : [
+              t(folder.chosen ? 'desktop.chosen' : 'desktop.found'),
+              !folder.there && t(kind === 'logs' ? 'desktop.gone' : 'desktop.notYet'),
+              folder.there && folder.sessions !== null && t('desktop.sessions', { count: folder.sessions }),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+      </span>
+      <div className="btns">
+        <button type="button" className="btn ghost sm" onClick={() => change(kind, false)}>
+          <Ico n="folder" className="sm" />
+          {t(folder?.path ? 'desktop.change' : 'import.chooseFolder')}
+        </button>
+        {folder?.chosen && (
+          <button type="button" className="btn ghost sm" onClick={() => change(kind, true)}>
+            {t('desktop.findAgain')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  return (
+    <div className="sec">
+      <span className="lbl">{t('desktop.title')}</span>
+      <p className="note">{version ? t('desktop.version', { version }) : t('app.loading')}</p>
+      {row('logs', logs)}
+      {row('shots', shots)}
+      <p className="note">
+        <Ico n="info" className="sm" />
+        {t('desktop.safe')}
+      </p>
+    </div>
   );
 }
 

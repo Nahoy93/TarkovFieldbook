@@ -69,11 +69,13 @@ export interface ChatPrefs {
   sendKey: BoundKey | null;
   /** How fast the player keys, in words a minute: it sets how long a dash and the pauses are. */
   wpm: number;
+  /** The Windows app: the keys work in the game too (desktop/keys.ts). */
+  gameKeys: boolean;
 }
 
 export const CHAT_KEY = 'tarkovfieldbook.chat';
 
-const defaults = (): ChatPrefs => ({ morseIn: true, morseRaid: true, morseOut: true, seen: {}, morseKey: null, sendKey: null, wpm: 12 });
+const defaults = (): ChatPrefs => ({ morseIn: true, morseRaid: true, morseOut: true, seen: {}, morseKey: null, sendKey: null, wpm: 12, gameKeys: true });
 
 const boundKey = (value: unknown): BoundKey | null => {
   if (typeof value !== 'object' || value === null) return null;
@@ -95,6 +97,7 @@ export function sanitizeChatPrefs(value: unknown): ChatPrefs {
     morseKey: boundKey(v.morseKey),
     sendKey: boundKey(v.sendKey),
     wpm: SPEEDS.includes(v.wpm as (typeof SPEEDS)[number]) ? (v.wpm as number) : d.wpm,
+    gameKeys: v.gameKeys !== false,
   };
 }
 

@@ -3038,3 +3038,47 @@ details.newdata[open] > summary {
   font: 600 13px/1.4 ui-monospace, monospace;
   letter-spacing: 0.08em;
 }
+
+/* The Windows app: the game's folders in the settings (where each is, how it was found, how to change it). */
+.deskrow {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ln);
+}
+.deskrow code {
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+/* … and the Morse keys in the game: the three fixed ones, and what became of each key. */
+.chatset .keylist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 6px;
+}
+.chatset .keylist li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chatset .keylist .grow {
+  flex: 1;
+  margin-left: 4px;
+}
+.keystate {
+  color: var(--tx2);
+  white-space: nowrap;
+}
+.keyrow .keystate {
+  display: block;
+}
+.keystate.got {
+  color: var(--ok);
+}
+.keystate.busy,
+.keystate.refused {
+  color: var(--warn);
+}

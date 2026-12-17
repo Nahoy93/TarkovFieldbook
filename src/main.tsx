@@ -18,6 +18,8 @@ import { asksQuietly, hasProgress, keepStorage, savedState } from './app/backup.
 import { setupPwa } from './app/pwa.ts';
 import { loadNewer, watchUpdates } from './app/updates.ts';
 import { followOtherWindows } from './app/windows.ts';
+import { inShell } from './desktop/bridge.ts';
+import { setupDesktop } from './desktop/setup.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useStore } from './state/store.ts';
 
@@ -46,6 +48,9 @@ watchUpdates();
 
 // An installed app and a browser tab read what the other saves, so neither writes over the other.
 followOtherWindows();
+
+// The Windows app: its shell reads the game's folders and hears the Morse keys in the game.
+if (inShell()) setupDesktop();
 
 // Ask the browser to keep the progress (where it answers without asking the player).
 if (asksQuietly() && hasProgress(savedState())) void keepStorage();

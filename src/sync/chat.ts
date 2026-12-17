@@ -9,6 +9,7 @@
 import { playMorse } from '../app/morse.ts';
 import { notify } from '../app/timers.ts';
 import { toast, useUI } from '../app/ui.tsx';
+import { inShell } from '../desktop/bridge.ts';
 import i18n from '../i18n/index.ts';
 import { roomSocket, syncServer } from './api.ts';
 import { inOrder, markRead, MAX_TEXT, useChat, useChatPrefs, type ChatMessage } from './chatState.ts';
@@ -275,7 +276,8 @@ function arrived(m: ChatMessage) {
   if (m.morse && prefs.morseIn && (prefs.morseRaid || !ui.raiding)) void playMorse(m.text, name);
   if (ui.chat && visible()) return;
   if (visible()) toast({ title: name, sub: short(m.text), icon: 'chat', action: { label: i18n.t('chat.open'), run: () => useUI.getState().set({ chat: true }) } });
-  else void notify(i18n.t('chat.from', { name }), `chat:${m.room}`, short(m.text));
+  // The Windows app's window counts as showing also behind the game, where nobody sees its message.
+  if (!visible() || (inShell() && !document.hasFocus())) void notify(i18n.t('chat.from', { name }), `chat:${m.room}`, short(m.text));
 }
 
 /* ---------- What the player writes ---------- */
