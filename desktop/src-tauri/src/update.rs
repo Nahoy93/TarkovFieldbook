@@ -181,7 +181,10 @@ async fn ask(app: &AppHandle, way: &Way) -> Result<Option<String>, Fail> {
     match way {
         Way::Off => Err(OFF),
         #[cfg(windows)]
-        Way::Signed => Ok(signed::newer(app).await.map_err(failed)?.map(|update| update.version)),
+        Way::Signed => Ok(signed::newer(app)
+            .await
+            .map_err(|why| failed(app, why))?
+            .map(|update| update.version)),
         #[cfg(feature = "e2e")]
         Way::Pretend(version) => Ok(Some(version.clone())),
     }
@@ -209,12 +212,12 @@ async fn install_now(app: &AppHandle, way: &Way) -> Result<(), Fail> {
         #[cfg(windows)]
         Way::Signed => {
             // Asked again now: what is installed is what is out at this moment, not what was seen before.
-            let Some(update) = signed::newer(app).await.map_err(failed)? else {
+            let Some(update) = signed::newer(app).await.map_err(|why| failed(app, why))? else {
                 app.state::<Shell>().change(|s| s.newer = None);
                 return Err(NO_UPDATE);
             };
             app.state::<Shell>().change(|s| s.begin_install(&update.version));
-            signed::install(update).await.map_err(failed)
+            signed::install(update).await.map_err(|why| failed(app, why))
         }
         #[cfg(feature = "e2e")]
         Way::Pretend(version) => {
@@ -222,19 +225,30 @@ async fn install_now(app: &AppHandle, way: &Way) -> Result<(), Fail> {
             shell.change(|s| s.begin_install(version));
             // TFB_UPDATE_FAILS: the pretend installer is stopped by something, as a real one may be.
             if std::env::var_os("TFB_UPDATE_FAILS").is_some_and(|v| !v.is_empty()) {
-                return Err(failed("told to fail".into()));
+                return Err(failed(app, "told to fail".into()));
             }
-            std::fs::write(shell.data().join("updated.txt"), version).map_err(|why| failed(why.to_string()))?;
+            std::fs::write(shell.data().join("updated.txt"), version).map_err(|why| failed(app, why.to_string()))?;
             app.exit(0);
             Ok(())
         }
     }
 }
 
-/// Says why on the program's own error output (a developer's console), and gives the site the short word.
+/// Says why on the program's own error output (a developer's console), and gives the site the
+/// short word. A build for the end-to-end tests also writes the reason down (update-errors.txt in
+/// its data folder), so a test can tell a refused signature from a download that failed.
 #[cfg(any(windows, feature = "e2e"))]
-fn failed(why: String) -> Fail {
+fn failed(app: &AppHandle, why: String) -> Fail {
     eprintln!("the update: {why}");
+    #[cfg(feature = "e2e")]
+    {
+        use std::io::Write;
+        let file = app.state::<Shell>().data().join("update-errors.txt");
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
+            let _ = writeln!(file, "{}", why.replace('\n', " "));
+        }
+    }
+    let _ = app;
     FAILED
 }
 

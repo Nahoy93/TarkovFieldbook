@@ -1,0 +1,6 @@
+# The Rust that builds and checks the program, here and at GitHub: the same one everywhere, so a
+# newer compiler's new warnings never fail a build that nobody changed. Raise it on purpose.
+[toolchain]
+channel = "1.97.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

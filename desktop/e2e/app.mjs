@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO } from './site.mjs';
 import { Session, until } from './webdriver.mjs';
+import { powershell, USER32 } from './windows.mjs';
 
 const WINDOWS = process.platform === 'win32';
 export const BINARY = join(REPO, 'desktop', 'target', 'debug', WINDOWS ? 'tarkovfieldbook.exe' : 'tarkovfieldbook');
@@ -129,8 +130,8 @@ const windowsOf = (pid) => execFileSync('xdotool', ['search', '--all', '--pid', 
  */
 export function minimize(pid, on = true) {
   if (WINDOWS) {
-    const script = `$t = Add-Type -PassThru -Name W -Namespace Tfb -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);'; [void]$t::ShowWindowAsync((Get-Process -Id ${pid}).MainWindowHandle, ${on ? 6 : 9})`;
-    execFileSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'ignore' });
+    // 6 minimizes a window, 9 brings it back as it was.
+    powershell(`${USER32}\n[void]$u::ShowWindowAsync((Get-Process -Id ${pid}).MainWindowHandle, ${on ? 6 : 9})`);
     return;
   }
   const windows = windowsOf(pid);
@@ -141,6 +142,20 @@ export function minimize(pid, on = true) {
 /** Brings the program's window to the front, where the keys go (on a Linux test display). */
 export function front(pid) {
   execFileSync('xdotool', ['windowactivate', '--sync', windowsOf(pid).at(-1)], { stdio: 'ignore' });
+}
+
+/**
+ * Puts a program behind, as it is while the game is played in front of it: on Linux another
+ * program's window (`other`) is brought in front of it, on Windows, where a test may not choose
+ * the window in front, its own window is minimized. Returns what puts it back.
+ */
+export function behind(pid, other) {
+  if (!WINDOWS) {
+    front(other);
+    return () => front(pid);
+  }
+  minimize(pid);
+  return () => minimize(pid, false);
 }
 
 /** Saves a picture of the window under a name, once the page has painted what it holds now. */

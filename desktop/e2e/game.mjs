@@ -3,7 +3,7 @@
  * Screenshots folder. The lines follow the game's own format (date, time, zone | version | level |
  * log | message), so the tests read what the app will read from the real game.
  */
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,7 +27,8 @@ export function shotName(d, [x, y, z], n = 0) {
 
 export class Game {
   constructor() {
-    this.root = mkdtempSync(join(tmpdir(), 'tfb-game-'));
+    // The temporary folder by its full name: Windows may hand it out by a short one (RUNNER~1).
+    this.root = mkdtempSync(join(realpathSync.native(tmpdir()), 'tfb-game-'));
     this.logs = join(this.root, 'Escape from Tarkov', 'Logs');
     this.shots = join(this.root, 'Documents', 'Escape From Tarkov', 'Screenshots');
     this.data = join(this.root, 'appdata');

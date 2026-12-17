@@ -9,8 +9,10 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { alive, ask, atSite, listen, opened, picture, startApp, told } from './app.mjs';
 import { Game, head } from './game.mjs';
+import { cannotPress, press } from './keys.mjs';
 import { serveSite } from './site.mjs';
 import { until } from './webdriver.mjs';
+import { powershell } from './windows.mjs';
 
 const MORNING = new Date(2026, 11, 17, 9, 5, 22);
 const EVENING = new Date(2026, 11, 17, 18, 3, 22);
@@ -289,7 +291,7 @@ const windowManager = () => process.platform !== 'linux' || spawnSync('xdotool',
 /** Closes the program's window as a player does: Alt+F4, or the window's own close message on Windows. */
 function closeWindow(pid) {
   if (process.platform === 'win32') {
-    execFileSync('powershell', ['-NoProfile', '-Command', `[void](Get-Process -Id ${pid}).CloseMainWindow()`], { stdio: 'ignore' });
+    powershell(`[void](Get-Process -Id ${pid}).CloseMainWindow()`);
     return;
   }
   const windows = execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^TarkovFieldbook$']).toString().trim().split('\n');
@@ -319,9 +321,7 @@ describe('closing the window', { skip: !windowManager() && 'the test display has
   });
 });
 
-describe('the Morse keys', { skip: process.platform !== 'linux' && 'pressing keys in a test is set up for Linux only (xdotool)' }, () => {
-  const key = (...args) => execFileSync('xdotool', args, { stdio: 'ignore' });
-
+describe('the Morse keys', { skip: cannotPress() }, () => {
   test('the keys are heard while another program could have the focus, with the time of each', async () => {
     const game = new Game();
     const app = await startApp({ site, game });
@@ -333,9 +333,7 @@ describe('the Morse keys', { skip: process.platform !== 'linux' && 'pressing key
       assert.deepEqual((await ask(s, 'hello')).keys, report);
 
       await listen(s);
-      key('key', 'ctrl+shift+1');
-      key('key', 'ctrl+shift+2');
-      key('key', 'ctrl+shift+3');
+      press([['key', 'ctrl+shift+1'], ['sleep', 150], ['key', 'ctrl+shift+2'], ['sleep', 150], ['key', 'ctrl+shift+3']]);
       await until('the three keys', async () => (await told(s)).length >= 3);
       const three = await told(s);
       assert.deepEqual(
@@ -350,9 +348,7 @@ describe('the Morse keys', { skip: process.platform !== 'linux' && 'pressing key
 
       // The held key: a press and a release, 300 ms apart by the shell's own clock.
       await listen(s);
-      key('keydown', 'F8');
-      await sleep(300);
-      key('keyup', 'F8');
+      press([['down', 'F8'], ['sleep', 300], ['up', 'F8']]);
       await until('the press and the release', async () => (await told(s)).length >= 2);
       const [down, up] = await told(s);
       assert.deepEqual([down.id, down.down, up.id, up.down], ['morse', true, 'morse', false]);
@@ -361,8 +357,7 @@ describe('the Morse keys', { skip: process.platform !== 'linux' && 'pressing key
       // Off: the keys are given back.
       assert.deepEqual(await ask(s, 'keys', { want: { on: false } }), { on: false, got: [], busy: [], refused: [] });
       await listen(s);
-      key('key', 'ctrl+shift+1');
-      key('key', 'F8');
+      press([['key', 'ctrl+shift+1'], ['sleep', 100], ['key', 'F8']]);
       await sleep(700);
       assert.deepEqual(await told(s), []);
     } finally {

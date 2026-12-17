@@ -5,7 +5,6 @@
  * has chosen.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -13,6 +12,7 @@ import { atSite, picture, startApp } from './app.mjs';
 import { Game } from './game.mjs';
 import { serveSite } from './site.mjs';
 import { until } from './webdriver.mjs';
+import { powershell } from './windows.mjs';
 
 const WINDOWS = process.platform === 'win32';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,8 +23,7 @@ const prefs = (s) => s.run(`return JSON.parse(localStorage.getItem('tarkovfieldb
 /** The names in the system's recycle bin (on Linux the test gives the app a bin of its own). */
 function recycled(game) {
   if (WINDOWS) {
-    const script = `(New-Object -ComObject Shell.Application).NameSpace(10).Items() | ForEach-Object { $_.Name }`;
-    return execFileSync('powershell', ['-NoProfile', '-Command', script]).toString().split(/\r?\n/).filter(Boolean);
+    return powershell(`(New-Object -ComObject Shell.Application).NameSpace(10).Items() | ForEach-Object { $_.Name }`).split(/\r?\n/).filter(Boolean);
   }
   const bin = join(game.root, 'xdg', 'Trash', 'files');
   return existsSync(bin) ? readdirSync(bin) : [];

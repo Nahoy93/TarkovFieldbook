@@ -6,12 +6,12 @@
  * type and paste, and the pretend games write their logs and screenshots.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { atSite, front, minimize, notices, picture, startApp } from './app.mjs';
+import { atSite, behind, minimize, notices, picture, startApp } from './app.mjs';
 import { Game } from './game.mjs';
+import { cannotPress, press } from './keys.mjs';
 import { BUILT, serveSite } from './site.mjs';
 import { serveSync } from './sync.mjs';
 import { until } from './webdriver.mjs';
@@ -294,23 +294,27 @@ describe('two players, each with the app', () => {
 
   test(
     'keyed with another program in front, the message goes to the friend: a short press is a dot, a long one a dash',
-    { skip: process.platform !== 'linux' && 'pressing keys in a test is set up for Linux only (xdotool)' },
+    { skip: cannotPress() },
     async () => {
       await openChat(erik.s);
       const had = (await chat(erik.s)).length;
-      // Erik's window is in front of Anna's, as the game would be.
-      front(erik.app.pid());
-      await until('Anna’s app to be behind', async () => (await anna.s.run('return document.hasFocus()')) === false, 8000);
+      // Anna's app is behind, as it is with the game in front of it.
+      const back = behind(anna.app.pid(), erik.app.pid());
+      try {
+        await until('Anna’s app to be behind', async () => (await anna.s.run('return document.hasFocus()')) === false, 8000);
 
-      // A: a dot and a dash on her own key (a tenth of a second is a dot at the speed the app starts with), then her send key.
-      execFileSync('xdotool', ['key', 'F8', 'sleep', '0.05', 'keydown', 'F8', 'sleep', '0.45', 'keyup', 'F8', 'sleep', '0.15', 'key', 'F9'], { stdio: 'ignore' });
-      await until('the keyed letter to reach Erik', async () => (await chat(erik.s)).length === had + 1, 10000);
-      assert.deepEqual((await chat(erik.s)).at(-1), { who: 'Anna', text: 'A', mine: false, there: true });
+        // A: a dot and a dash on her own key (a tenth of a second is a dot at the speed the app starts with), then her send key.
+        press([['key', 'F8'], ['sleep', 50], ['down', 'F8'], ['sleep', 450], ['up', 'F8'], ['sleep', 150], ['key', 'F9']]);
+        await until('the keyed letter to reach Erik', async () => (await chat(erik.s)).length === had + 1, 10000);
+        assert.deepEqual((await chat(erik.s)).at(-1), { who: 'Anna', text: 'A', mine: false, there: true });
 
-      // N: a dash and a dot on the keys every player has (Ctrl+Shift+2, then 1), and Ctrl+Shift+3 sends.
-      execFileSync('xdotool', ['key', 'ctrl+shift+2', 'sleep', '0.05', 'key', 'ctrl+shift+1', 'sleep', '0.15', 'key', 'ctrl+shift+3'], { stdio: 'ignore' });
-      await until('the second letter to reach Erik', async () => (await chat(erik.s)).length === had + 2, 10000);
-      assert.equal((await chat(erik.s)).at(-1).text, 'N');
+        // N: a dash and a dot on the keys every player has (Ctrl+Shift+2, then 1), and Ctrl+Shift+3 sends.
+        press([['key', 'ctrl+shift+2'], ['sleep', 50], ['key', 'ctrl+shift+1'], ['sleep', 150], ['key', 'ctrl+shift+3']]);
+        await until('the second letter to reach Erik', async () => (await chat(erik.s)).length === had + 2, 10000);
+        assert.equal((await chat(erik.s)).at(-1).text, 'N');
+      } finally {
+        if (process.platform === 'win32') back();
+      }
     },
   );
 

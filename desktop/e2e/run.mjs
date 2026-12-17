@@ -6,29 +6,33 @@
  *
  *   node e2e/run.mjs            build everything, run every test
  *   node e2e/run.mjs keys       … only the test files whose name has "keys" in it
- *   TFB_KEEP=1 node e2e/run.mjs skip the two builds (the last ones are used)
+ *   node e2e/run.mjs --build    only the two builds
+ *   node e2e/run.mjs --keep     skip the two builds: the last ones are used (TFB_KEEP=1 does the same)
  */
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildSite, REPO } from './site.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildSite, POLICY, REPO } from './site.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const only = process.argv.slice(2);
+const flags = process.argv.slice(2).filter((word) => word.startsWith('--'));
+const only = process.argv.slice(2).filter((word) => !word.startsWith('--'));
+for (const flag of flags) {
+  if (flag !== '--build' && flag !== '--keep') {
+    console.error(`Not known: ${flag}`);
+    process.exit(2);
+  }
+}
 
-/**
- * The start page may ask only the site whether it is there (its content security policy names the
- * site). The test site is on this computer, so the test build's policy names this computer instead.
- */
-const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; base-uri 'none'; form-action 'none'";
-
+/** Runs a program (cargo, node) and ends with its failure when it fails. No shell is in between. */
 function sh(command, args, options = {}) {
-  const done = spawnSync(command, args, { stdio: 'inherit', shell: process.platform === 'win32', ...options });
+  const done = spawnSync(command, args, { stdio: 'inherit', ...options });
+  if (done.error) console.error(`${command} could not be started: ${done.error.message}`);
   if (done.status !== 0) process.exit(done.status ?? 1);
 }
 
-if (!process.env.TFB_KEEP) {
+if (!process.env.TFB_KEEP && !flags.includes('--keep')) {
   buildSite();
   sh('cargo', ['build', '-p', 'tarkovfieldbook', '--features', 'e2e'], {
     cwd: join(REPO, 'desktop'),
@@ -36,7 +40,12 @@ if (!process.env.TFB_KEEP) {
   });
 }
 
+if (flags.includes('--build')) process.exit(0);
+
 const files = readdirSync(here)
   .filter((f) => f.endsWith('.test.mjs') && (!only.length || only.some((word) => f.includes(word))))
   .map((f) => join(here, f));
-sh(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=spec', ...files]);
+// On a GitHub run the failures are also told where they can be read without the log.
+const reporters = ['--test-reporter=spec', '--test-reporter-destination=stdout'];
+if (process.env.GITHUB_ACTIONS) reporters.push(`--test-reporter=${pathToFileURL(join(here, 'annotate.mjs')).href}`, '--test-reporter-destination=stdout');
+sh(process.execPath, ['--test', '--test-concurrency=1', ...reporters, ...files]);

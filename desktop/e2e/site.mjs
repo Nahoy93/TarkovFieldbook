@@ -20,6 +20,11 @@ export const BUILT = join(REPO, 'desktop', 'target', 'e2e-site');
  */
 export const SYNC_PORT = 4690;
 export const SYNC_URL = `http://localhost:${SYNC_PORT}`;
+/**
+ * The start page may ask only the site whether it is there (its content security policy names the
+ * site). The test site is on this computer, so a test build's policy names this computer instead.
+ */
+export const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; base-uri 'none'; form-action 'none'";
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -36,12 +41,15 @@ const TYPES = {
 /** Builds the site into BUILT (with the game data's fixtures when no data was fetched), with the tests' sync server as its own. */
 export function buildSite() {
   const env = { ...process.env, BASE_PATH: BASE, VITE_SYNC_URL: SYNC_URL };
+  // Node itself runs both (no npx, no shell): the same on every system, whatever is in a path.
   const run = (args) => {
-    const done = spawnSync('npx', args, { cwd: REPO, env, stdio: 'inherit', shell: process.platform === 'win32' });
-    if (done.status !== 0) throw new Error(`npx ${args.join(' ')} failed`);
+    const done = spawnSync(process.execPath, args, { cwd: REPO, env, stdio: 'inherit' });
+    if (done.status !== 0) throw new Error(`node ${args.join(' ')} failed (${done.status ?? done.error})`);
   };
-  if (!existsSync(join(REPO, 'public', 'data', 'maps.json'))) run(['node', 'scripts/fetch-data.ts', '--fixtures']);
-  run(['vite', 'build', '--outDir', BUILT, '--emptyOutDir']);
+  const data = join(REPO, 'public', 'data', 'maps.json');
+  if (!existsSync(data)) run([join(REPO, 'scripts', 'fetch-data.ts'), '--fixtures']);
+  if (!existsSync(data)) throw new Error(`The game data's sample pages were not built: there is no ${data}`);
+  run([join(REPO, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--outDir', BUILT, '--emptyOutDir']);
 }
 
 /** Serves BUILT under BASE on a free port of this computer. */
