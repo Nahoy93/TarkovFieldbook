@@ -7,6 +7,9 @@
 //! - nothing is written outside the app's own settings file;
 //! - of the screenshots only the names are read, never the pictures.
 //!
+//! One thing the player can turn on goes beyond reading: old screenshots with a position in their
+//! name are moved to the recycle bin. This crate only finds them ([`tidy`]); the shell moves them.
+//!
 //! Every name that comes from the site is checked in [`names`] before it meets the file system.
 
 pub mod find;
@@ -14,6 +17,7 @@ pub mod list;
 pub mod names;
 pub mod read;
 pub mod settings;
+pub mod tidy;
 pub mod watch;
 
 use std::fmt;

@@ -72,6 +72,8 @@ pub struct Shell {
     started: Instant,
     /// When the last notifications were shown.
     notices: Mutex<Vec<Instant>>,
+    /// Held while old screenshots are moved to the recycle bin: one run at a time.
+    pub tidying: Mutex<()>,
 }
 
 /// At most this many notifications a minute: a page gone wrong cannot flood the screen.
@@ -89,6 +91,7 @@ impl Shell {
             keys: Mutex::new(keys::Held::default()),
             started: Instant::now(),
             notices: Mutex::new(Vec::new()),
+            tidying: Mutex::new(()),
         }
     }
 

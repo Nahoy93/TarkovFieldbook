@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "bridge_watch",
     "bridge_keys",
     "bridge_notify",
+    "bridge_tidy",
 ];
 
 fn main() {

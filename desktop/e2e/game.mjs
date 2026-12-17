@@ -3,7 +3,7 @@
  * Screenshots folder. The lines follow the game's own format (date, time, zone | version | level |
  * log | message), so the tests read what the app will read from the real game.
  */
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -112,10 +112,14 @@ export class Game {
     else throw new Error(`no such step of a raid: ${step}`);
   }
 
-  /** Takes a screenshot (an empty file: only its name is ever read). Returns its name. */
+  /**
+   * Takes a screenshot (an empty file: only its name is ever read), written at the time in its
+   * name, as the game's are. Returns its name.
+   */
   shot(at, position, n = 0) {
     const name = shotName(at, position, n);
     writeFileSync(join(this.shots, name), '');
+    utimesSync(join(this.shots, name), at, at);
     return name;
   }
 

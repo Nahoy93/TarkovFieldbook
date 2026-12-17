@@ -10,6 +10,7 @@ mod bridge;
 mod keys;
 mod shell;
 mod site;
+mod tidy;
 
 use serde::Serialize;
 use shell::{Shell, WINDOW};
@@ -145,6 +146,7 @@ pub fn run() {
             bridge::bridge_watch,
             bridge::bridge_keys,
             bridge::bridge_notify,
+            bridge::bridge_tidy,
         ])
         .setup(|app| {
             let data = data_folder(app)?;

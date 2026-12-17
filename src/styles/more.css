@@ -3140,3 +3140,23 @@ a.livechip.raid:hover {
   align-items: center;
   gap: 10px;
 }
+/* Old screenshots: the days to keep them, and the question before the first ones go. */
+.tidyrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.tidyrow > span {
+  flex: 1 1 220px;
+}
+.tidyrow .sel {
+  flex: none;
+}
+.tidyask {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r2);
+  background: var(--warn-soft);
+}

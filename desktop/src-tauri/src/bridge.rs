@@ -9,8 +9,10 @@
 
 use crate::keys;
 use crate::shell::{tell, Event, Folder, Kind, Shell};
+use crate::tidy::{self, Tidied};
 use fieldbook_core::list::{self, LogFile};
 use fieldbook_core::read::{self, Piece};
+use fieldbook_core::tidy::Days;
 use fieldbook_core::watch::{Change, Watch};
 use fieldbook_core::{find, Error};
 use serde::{Deserialize, Serialize};
@@ -270,6 +272,18 @@ pub fn bridge_notify(app: AppHandle, shell: State<'_, Shell>, title: String, bod
         notification = notification.body(body);
     }
     notification.show().map_err(|_| "io")
+}
+
+/// Moves the screenshots with a position in their name that are older than `days` days to the
+/// recycle bin, or (`dry`) only counts them. The site says how old and nothing else: which files
+/// those are is the shell's own finding, in the Screenshots folder alone (see tidy.rs).
+#[tauri::command(async)]
+pub fn bridge_tidy(shell: State<'_, Shell>, days: u32, dry: bool) -> Result<Tidied, Fail> {
+    let days = Days::new(days).ok_or("bad-days")?;
+    let folder = shell.folder(Kind::Shots).ok_or(NO_FOLDER)?;
+    // One run at a time: a second one waits, and then finds what the first left.
+    let _one = shell.tidying.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    tidy::tidy(&folder, days, dry).map_err(fail)
 }
 
 /// A build for the end-to-end tests also writes each notification down, since a test cannot read

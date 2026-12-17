@@ -24,7 +24,8 @@ export const inShell = (): boolean => handle() !== null;
 /**
  * The shell could not do what it was asked. Its `code` is the shell's short word for why:
  * 'no-folder' (no folder of that kind is known), 'not-found', 'io' (the folder or file could not be
- * read), 'bad-name', 'too-many' (notifications), or 'failed' for anything else.
+ * read), 'bad-name', 'bad-days' (a number of days it does not take), 'too-many' (notifications), or
+ * 'failed' for anything else.
  */
 export class ShellError extends Error {
   code: string;

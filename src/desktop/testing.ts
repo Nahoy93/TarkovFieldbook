@@ -14,6 +14,10 @@ export interface FakeGame {
   busy: KeyName[];
   /** What the folder picker answers, by kind (none: the picker is closed). */
   picks: { logs?: Record<string, Record<string, string>>; shots?: string[] };
+  /** Today, for what counts as an old screenshot (the real shell asks the computer's clock). */
+  today: Date;
+  /** The screenshots moved to the recycle bin. */
+  bin: string[];
 }
 
 /** A key of the player's own that types nothing: the only kind the real shell takes from other programs. */
@@ -24,7 +28,7 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 
 /** Puts a shell on the page. `remove` takes it away again. */
 export function fakeShell(start: Partial<FakeGame> = {}) {
-  const game: FakeGame = { logs: {}, shots: [], busy: [], picks: {}, ...start };
+  const game: FakeGame = { logs: {}, shots: [], busy: [], picks: {}, today: new Date(), bin: [], ...start };
   const asked: { command: string; args: Record<string, unknown> }[] = [];
   const notices: { title: string; body?: string }[] = [];
   let chosen = { logs: false, shots: false };
@@ -104,6 +108,21 @@ export function fakeShell(start: Partial<FakeGame> = {}) {
         }
         keys = report;
         return report;
+      }
+      case 'tidy': {
+        const days = Number(args.days);
+        if (!Number.isInteger(days) || days < 1 || days > 365) throw 'bad-days';
+        if (!game.shots) throw 'no-folder';
+        // By the day in the name, as the real shell does (it also asks the file's own age).
+        const day = (d: Date) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+        const old = game.shots.filter((name) => {
+          const m = /^(\d{4})-(\d{2})-(\d{2})\[/.exec(name);
+          return !!m && day(game.today) - day(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) > days;
+        });
+        if (args.dry === true) return { found: old.length, moved: 0 };
+        game.shots = game.shots.filter((name) => !old.includes(name));
+        game.bin.push(...old);
+        return { found: old.length, moved: old.length };
       }
       case 'notify': {
         const title = String(args.title ?? '').trim();

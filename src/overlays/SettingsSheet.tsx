@@ -20,10 +20,11 @@ import { Av, Chk, Confirm, Seg, Sheet, Step, Tabs, toast, useUI, type SheetTab }
 import { tabPanel } from '../app/tabs.ts';
 import { checkForUpdate, loadNewer } from '../app/updates.ts';
 import { STORY_CHECKED, STORY_PATCH } from '../data/story.ts';
-import { inShell, type ShellFolder } from '../desktop/bridge.ts';
+import { inShell, ShellError, type ShellFolder } from '../desktop/bridge.ts';
 import { GAME_EVENTS, useDesktopPrefs } from '../desktop/prefs.ts';
 import { changeFolder } from '../desktop/setup.ts';
 import { hello, shellFolder, useDesktop, type FolderKind } from '../desktop/state.ts';
+import { countOld, tidy, TIDY_DAYS } from '../desktop/tidy.ts';
 import type { GameMode } from '../data/types.ts';
 import { marksWithPrerequisites, type TaskMark } from '../domain/quests.ts';
 import { num, useFormat } from '../format.ts';
@@ -842,7 +843,93 @@ function DesktopApp() {
         </p>
       </div>
       <WhileFollowing />
+      <OldShots />
     </>
+  );
+}
+
+/**
+ * Old screenshots with a position in their name: kept (as long as the player chooses nothing), or
+ * moved to the recycle bin when they are older than the days chosen. Before the first ones go, the
+ * app says how many they are and asks.
+ */
+function OldShots() {
+  const { t } = useTranslation();
+  const days = useDesktopPrefs((p) => p.tidyDays);
+  const [ask, setAsk] = useState<{ days: number; count: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The list is made anew when the app itself puts it back to what it was: a web view may otherwise
+  // not tell of the same entry chosen a second time.
+  const [list, setList] = useState(0);
+  const back = () => {
+    setAsk(null);
+    setList((n) => n + 1);
+  };
+  const failed = () => {
+    back();
+    toast({ title: t('desktop.tidy.failed'), icon: 'alert' });
+  };
+  const choose = async (next: number) => {
+    setAsk(null);
+    if (next === 0) return useDesktopPrefs.setState({ tidyDays: 0 });
+    setBusy(true);
+    try {
+      const count = await countOld(next);
+      if (count > 0) return setAsk({ days: next, count });
+      useDesktopPrefs.setState({ tidyDays: next });
+      toast({ title: t('desktop.tidy.none'), icon: 'check' });
+    } catch (e) {
+      // No Screenshots folder yet (the game makes it with the first screenshot): nothing to count.
+      if (e instanceof ShellError && e.code === 'no-folder') useDesktopPrefs.setState({ tidyDays: next });
+      else failed();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const move = async () => {
+    if (!ask) return;
+    setAsk(null);
+    useDesktopPrefs.setState({ tidyDays: ask.days });
+    setBusy(true);
+    try {
+      const done = await tidy(ask.days);
+      if (done.moved < done.found) toast({ title: t('desktop.tidy.left', { count: done.found - done.moved }), icon: 'info' });
+    } catch {
+      failed();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const choices = [...new Set([...TIDY_DAYS, days])].filter((d) => d > 0).sort((a, b) => a - b);
+  return (
+    <div className="sec">
+      <span className="lbl">{t('desktop.tidy.title')}</span>
+      <label className="tidyrow">
+        <span>{t('desktop.tidy.label')}</span>
+        <select key={list} className="sel" value={ask?.days ?? days} disabled={busy} onChange={(e) => void choose(Number(e.target.value))}>
+          <option value={0}>{t('desktop.tidy.never')}</option>
+          {choices.map((d) => (
+            <option key={d} value={d}>
+              {t('desktop.tidy.days', { count: d })}
+            </option>
+          ))}
+        </select>
+      </label>
+      {ask && (
+        <div className="tidyask" role="status">
+          <span>{t('desktop.tidy.ask', { count: ask.count, days: t('desktop.tidy.days', { count: ask.days }) })}</span>
+          <div className="btns">
+            <button type="button" className="btn sm" onClick={() => void move()}>
+              {t('desktop.tidy.yes')}
+            </button>
+            <button type="button" className="btn ghost sm" onClick={back}>
+              {t('desktop.tidy.no')}
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="mut small">{t('desktop.tidy.help')}</p>
+    </div>
   );
 }
 
