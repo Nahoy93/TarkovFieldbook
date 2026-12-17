@@ -2,8 +2,8 @@
  * Starts the site's side of the Windows app (main.tsx runs it there, and nowhere else): says hello
  * to the shell, tells it which of the game's folders the app follows, so it can say when they change
  * while the game is in front, keeps the Morse keys in the game in step with the player's choices,
- * tidies old screenshots away if the player asked for that, and, the first time, offers to follow
- * the game the shell found.
+ * tidies old screenshots away if the player asked for that, lets the program update itself, and,
+ * the first time, offers to follow the game the shell found.
  */
 import { useLive } from '../app/liveFlag.ts';
 import { wasFollowing } from '../app/logsFolder.ts';
@@ -15,6 +15,7 @@ import { ask, type ShellFolder } from './bridge.ts';
 import { applyKeys } from './keys.ts';
 import { findShellFolder, hello, pickShellFolder, useDesktop, type FolderKind } from './state.ts';
 import { startTidy } from './tidy.ts';
+import { startUpdates } from './update.ts';
 
 /** The offer to follow the game is made once; after an answer it is not made again. */
 const ASKED = 'tarkovfieldbook.desktopAsked';
@@ -43,7 +44,14 @@ export function setupDesktop(): () => void {
   // A page that loaded again (a newer build of the site) starts from nothing: so does the shell.
   watched = 'unknown';
   watch();
-  const offs = [useLive.subscribe(watch), useShots.subscribe(watch), useChatPrefs.subscribe(() => void applyKeys()), useSync.subscribe(() => void applyKeys()), startTidy()];
+  const offs = [
+    useLive.subscribe(watch),
+    useShots.subscribe(watch),
+    useChatPrefs.subscribe(() => void applyKeys()),
+    useSync.subscribe(() => void applyKeys()),
+    startTidy(),
+    startUpdates(),
+  ];
   void applyKeys();
   return () => offs.forEach((off) => off());
 }

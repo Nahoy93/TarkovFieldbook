@@ -21,6 +21,7 @@ import { heldInGame, listenKeys } from './desktop/keys.ts';
 import { useDesktopPrefs } from './desktop/prefs.ts';
 import { answerOffer } from './desktop/setup.ts';
 import { useDesktop } from './desktop/state.ts';
+import { installUpdate } from './desktop/update.ts';
 import { useFormat } from './format.ts';
 import i18n from './i18n/index.ts';
 import Tour from './overlays/Tour.tsx';
@@ -344,6 +345,7 @@ function Shell() {
           {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
           <FollowOffer />
           <RaidMapAsk />
+          <AppUpdate />
           <Update />
           <Offline />
           <StaleData />
@@ -573,6 +575,39 @@ function RaidChip() {
     <span className={`livechip raid ${raid.phase}`} title={t('raid.title')}>
       {inside}
     </span>
+  );
+}
+
+/**
+ * The Windows app: a newer version of the program is out. Said when the app did not install it by
+ * itself (the game seemed to be running, the app had been open a while, or the player turned that
+ * off), and never in the middle of a raid or a queue.
+ */
+function AppUpdate() {
+  const { t } = useTranslation();
+  const newer = useDesktop((d) => d.newer);
+  const updating = useDesktop((d) => d.updating);
+  const later = useDesktop((d) => d.later);
+  const phase = useRaid((r) => r.phase);
+  if (!newer) return null;
+  if (updating === 'installing')
+    return (
+      <p className="banner appupd" role="status">
+        {t('desktop.update.installing', { version: newer })}
+      </p>
+    );
+  if (updating !== 'no' || later === newer || phase !== 'idle') return null;
+  return (
+    <div className="banner upd appupd" role="status">
+      <span>{t('desktop.update.ready', { version: newer })}</span>
+      <button type="button" className="btn sm" onClick={() => void installUpdate()}>
+        <Ico n="download" className="sm" />
+        {t('desktop.update.install')}
+      </button>
+      <button type="button" className="btn ghost ic sm" onClick={() => useDesktop.setState({ later: newer })} aria-label={t('app.updateLater')} title={t('app.updateLater')}>
+        <Ico n="close" className="sm" />
+      </button>
+    </div>
   );
 }
 

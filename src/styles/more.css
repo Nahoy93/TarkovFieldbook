@@ -3142,6 +3142,11 @@ a.livechip.raid:hover {
   align-items: center;
   gap: 10px;
 }
+/* The program's version: a newer one to install, and whether new ones install by themselves. */
+.appver {
+  display: grid;
+  gap: 8px;
+}
 /* Old screenshots: the days to keep them, and the question before the first ones go. */
 .tidyrow {
   display: flex;

@@ -1,10 +1,10 @@
 /**
- * What the site knows of the Windows app it runs in (see bridge.ts): its version, the game's two
- * folders as the shell found them or the player chose them, and which Morse keys work in the game.
- * Nothing here is set in a browser.
+ * What the site knows of the Windows app it runs in (see bridge.ts): its version and a newer one
+ * that is out, the game's two folders as the shell found them or the player chose them, and which
+ * Morse keys work in the game. Nothing here is set in a browser.
  */
 import { create } from 'zustand';
-import { ask, inShell, type Hello, type KeysReport, type ShellFolder } from './bridge.ts';
+import { ask, inShell, updateReport, type Hello, type KeysReport, type ShellFolder, type UpdateReport } from './bridge.ts';
 
 export type FolderKind = 'logs' | 'shots';
 
@@ -16,9 +16,24 @@ interface Desktop {
   keys: KeysReport | null;
   /** The first start found the game's folders: the app offers to follow the game. */
   offer: boolean;
+  /** The program can update itself (update.ts). */
+  updates: boolean;
+  /** A newer version of the program that is out. */
+  newer: string | null;
+  /** How many times the shell began to install that version. */
+  tried: number;
+  /** The app is working out whether to install the newer version by itself, or is installing it: it is not offered meanwhile. */
+  updating: 'no' | 'deciding' | 'installing';
+  /** The version the player said "later" to: it is not offered again until the app starts anew. */
+  later: string | null;
 }
 
-export const useDesktop = create<Desktop>(() => ({ version: null, logs: null, shots: null, keys: null, offer: false }));
+const NOTHING: Desktop = { version: null, logs: null, shots: null, keys: null, offer: false, updates: false, newer: null, tried: 0, updating: 'no', later: null };
+
+export const useDesktop = create<Desktop>(() => ({ ...NOTHING }));
+
+/** Takes what the shell said of updates. */
+export const tookUpdate = (report: UpdateReport) => useDesktop.setState({ updates: report.on, newer: report.version, tried: report.tried });
 
 let greeting: Promise<Hello> | null = null;
 
@@ -27,6 +42,7 @@ export function hello(): Promise<Hello> {
   if (!greeting) {
     const pending = ask<Hello>('hello').then((h) => {
       useDesktop.setState({ version: h.version, logs: h.logs, shots: h.shots, keys: h.keys });
+      tookUpdate(updateReport(h.update));
       return h;
     });
     pending.catch(() => {
@@ -65,5 +81,5 @@ export async function findShellFolder(kind: FolderKind, forget = false): Promise
 /** For tests: nothing known of the shell again. */
 export function resetDesktop() {
   greeting = null;
-  useDesktop.setState({ version: null, logs: null, shots: null, keys: null, offer: false });
+  useDesktop.setState({ ...NOTHING });
 }

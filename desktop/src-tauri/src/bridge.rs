@@ -1,7 +1,7 @@
 //! The bridge: everything the site may ask the shell for, and nothing else is given to any page
 //! (capabilities/site.json). The site does the thinking; the shell finds two folders, lists them,
-//! reads a log from where the site stopped, says when something changed, hears the Morse keys and
-//! shows a notification.
+//! reads a log from where the site stopped, says when something changed, hears the Morse keys,
+//! shows a notification, moves old screenshots to the recycle bin and updates the program.
 //!
 //! No command takes a path. A log is named by its session folder and its file, and both names are
 //! checked (fieldbook_core::names) before they are looked for inside the Logs folder; the folders
@@ -10,6 +10,7 @@
 use crate::keys;
 use crate::shell::{tell, Event, Folder, Kind, Shell};
 use crate::tidy::{self, Tidied};
+use crate::update;
 use fieldbook_core::list::{self, LogFile};
 use fieldbook_core::read::{self, Piece};
 use fieldbook_core::tidy::Days;
@@ -44,6 +45,7 @@ pub struct Hello {
     logs: Folder,
     shots: Folder,
     keys: keys::Report,
+    update: update::Report,
 }
 
 /// The site says hello when it starts: what the shell is, and the folders as they are now. From
@@ -60,6 +62,7 @@ pub fn bridge_hello(app: AppHandle, shell: State<'_, Shell>) -> Hello {
         logs: shell.info(Kind::Logs),
         shots: shell.info(Kind::Shots),
         keys: keys::report(&app),
+        update: update::report(&app),
     }
 }
 
@@ -284,6 +287,20 @@ pub fn bridge_tidy(shell: State<'_, Shell>, days: u32, dry: bool) -> Result<Tidi
     // One run at a time: a second one waits, and then finds what the first left.
     let _one = shell.tidying.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     tidy::tidy(&folder, days, dry).map_err(fail)
+}
+
+/// What the shell knows of a newer version of the program (`look`), after asking GitHub again
+/// (`check`), or: install it (`install`). The site says when; what is installed, and from where,
+/// is the shell's own business (see update.rs). After an install that works there is no answer:
+/// the program has ended, and the installer starts the new one.
+#[tauri::command]
+pub async fn bridge_update(app: AppHandle, act: update::Act) -> Result<update::Report, Fail> {
+    match act {
+        update::Act::Look => {}
+        update::Act::Check => update::check(&app, false).await?,
+        update::Act::Install => update::install(&app).await?,
+    }
+    Ok(update::report(&app))
 }
 
 /// A build for the end-to-end tests also writes each notification down, since a test cannot read

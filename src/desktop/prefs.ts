@@ -1,8 +1,9 @@
 /**
  * The Windows app's own choices, kept on this computer only (they are about this computer's game,
  * so they are not part of the progress that syncs): whether the map and the game mode follow the
- * raid that loads, which of the game's events get a Windows notification, and how old a screenshot
- * with a position may get before it is moved to the recycle bin.
+ * raid that loads, which of the game's events get a Windows notification, how old a screenshot
+ * with a position may get before it is moved to the recycle bin, and whether a new version of the
+ * program is installed without a question.
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -21,6 +22,8 @@ export interface DesktopPrefs {
   notify: Record<GameEvent, boolean>;
   /** Screenshots with a position older than this many days go to the recycle bin; 0: none ever does. */
   tidyDays: number;
+  /** A new version of the program found as the app starts is installed by itself, when the game does not seem to be running. */
+  autoUpdate: boolean;
   /**
    * Maps the player named for a place the app did not know: the game's name for it, in small
    * letters, with the app's map ('': none of the app's maps, do not ask again).
@@ -34,6 +37,7 @@ const defaults = (): DesktopPrefs => ({
   followRaid: true,
   notify: { match: true, raid: true, quest: true, flea: true, insurance: true },
   tidyDays: 0,
+  autoUpdate: true,
   maps: {},
 });
 
@@ -48,6 +52,7 @@ export function sanitizeDesktopPrefs(value: unknown): DesktopPrefs {
     followRaid: v.followRaid !== false,
     notify: Object.fromEntries(GAME_EVENTS.map((e) => [e, notify[e] !== false])) as Record<GameEvent, boolean>,
     tidyDays: typeof v.tidyDays === 'number' && Number.isInteger(v.tidyDays) && v.tidyDays >= 1 && v.tidyDays <= TIDY_LONGEST ? v.tidyDays : 0,
+    autoUpdate: v.autoUpdate !== false,
     maps: Object.fromEntries(
       maps.filter((e): e is [string, string] => /^[\w ./-]{1,64}$/.test(e[0]) && typeof e[1] === 'string' && /^[a-z0-9-]{0,64}$/.test(e[1])).slice(-50),
     ),

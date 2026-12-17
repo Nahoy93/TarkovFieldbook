@@ -45,7 +45,7 @@ struct Found {
 }
 
 /// Something the site is told as it happens.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "t", rename_all = "lowercase")]
 pub enum Event {
     /// A session came, or a log of the newest session grew.
@@ -59,6 +59,8 @@ pub enum Event {
         /// Milliseconds since the shell started: what the lengths of dots, dashes and pauses are measured by.
         at: f64,
     },
+    /// A newer version of the program is out, and the shell had not heard of it before.
+    Update { version: String },
 }
 
 pub struct Shell {
@@ -97,6 +99,12 @@ impl Shell {
 
     pub fn settings(&self) -> Settings {
         self.settings.lock().unwrap().clone()
+    }
+
+    /// The app's own data folder, where the settings are.
+    #[cfg(feature = "e2e")]
+    pub fn data(&self) -> &Path {
+        self.file.parent().unwrap_or(Path::new("."))
     }
 
     /// Changes the settings and saves them. A save that fails (a full disk) costs only the memory
@@ -222,6 +230,10 @@ mod tests {
                 at: 1234.5
             }),
             r#"{"t":"key","id":"morse","down":true,"at":1234.5}"#
+        );
+        assert_eq!(
+            json(Event::Update { version: "0.2.0".into() }),
+            r#"{"t":"update","version":"0.2.0"}"#
         );
     }
 

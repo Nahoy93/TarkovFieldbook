@@ -3,7 +3,7 @@
  * src/bridge.rs): the game's two folders as plain text and names, what the site asked for, and a way
  * to say what the shell would say (a folder changed, a key was pressed).
  */
-import type { Hello, KeyName, KeysReport, Listing, Piece, ShellEvent, ShellFolder } from './bridge.ts';
+import type { Hello, KeyName, KeysReport, Listing, Piece, ShellEvent, ShellFolder, UpdateReport } from './bridge.ts';
 
 export interface FakeGame {
   /** The Logs folder: each session's files with their text. Null: the shell found no such folder. */
@@ -18,6 +18,14 @@ export interface FakeGame {
   today: Date;
   /** The screenshots moved to the recycle bin. */
   bin: string[];
+  /** What the shell knows of a newer version of the program (a program built without a key: `on` false). */
+  update: UpdateReport;
+  /** The newer version GitHub would name if it were asked now (undefined: it does not answer). */
+  out: string | null | undefined;
+  /** An install does not take: the shell says it failed. */
+  installFails: boolean;
+  /** The versions installed. */
+  installed: string[];
 }
 
 /** A key of the player's own that types nothing: the only kind the real shell takes from other programs. */
@@ -28,7 +36,19 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 
 /** Puts a shell on the page. `remove` takes it away again. */
 export function fakeShell(start: Partial<FakeGame> = {}) {
-  const game: FakeGame = { logs: {}, shots: [], busy: [], picks: {}, today: new Date(), bin: [], ...start };
+  const game: FakeGame = {
+    logs: {},
+    shots: [],
+    busy: [],
+    picks: {},
+    today: new Date(),
+    bin: [],
+    update: { on: false, version: null, quiet: null, tried: 0 },
+    out: null,
+    installFails: false,
+    installed: [],
+    ...start,
+  };
   const asked: { command: string; args: Record<string, unknown> }[] = [];
   const notices: { title: string; body?: string }[] = [];
   let chosen = { logs: false, shots: false };
@@ -50,7 +70,7 @@ export function fakeShell(start: Partial<FakeGame> = {}) {
   const answer = (command: string, args: Record<string, unknown>): unknown => {
     switch (command) {
       case 'hello':
-        return { api: 1, version: '0.1.0', os: 'windows', logs: folder('logs'), shots: folder('shots'), keys } satisfies Hello;
+        return { api: 1, version: '0.1.0', os: 'windows', logs: folder('logs'), shots: folder('shots'), keys, update: { ...game.update } } satisfies Hello;
       case 'find': {
         const kind = args.kind as 'logs' | 'shots';
         if (args.forget) chosen = { ...chosen, [kind]: false };
@@ -123,6 +143,27 @@ export function fakeShell(start: Partial<FakeGame> = {}) {
         game.shots = game.shots.filter((name) => !old.includes(name));
         game.bin.push(...old);
         return { found: old.length, moved: old.length };
+      }
+      case 'update': {
+        if (!game.update.on) throw 'off';
+        // As the real shell: it remembers what GitHub said, and counts the installs it began of a version.
+        const asked = () => {
+          if (game.out === undefined) throw 'failed';
+          if (game.out !== game.update.version) game.update = { ...game.update, version: game.out, tried: 0 };
+        };
+        if (args.act === 'check') asked();
+        else if (args.act === 'install') {
+          asked();
+          const version = game.update.version;
+          if (!version) throw 'no-update';
+          game.update = { ...game.update, tried: game.update.tried + 1 };
+          if (game.installFails) throw 'failed';
+          // The real program ends here, and the new one starts: it has nothing newer to tell of.
+          game.installed.push(version);
+          game.out = null;
+          game.update = { ...game.update, version: null, tried: 0 };
+        } else if (args.act !== 'look') throw 'failed';
+        return { ...game.update };
       }
       case 'notify': {
         const title = String(args.title ?? '').trim();

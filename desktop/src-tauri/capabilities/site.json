@@ -16,6 +16,7 @@
     "allow-bridge-watch",
     "allow-bridge-keys",
     "allow-bridge-notify",
-    "allow-bridge-tidy"
+    "allow-bridge-tidy",
+    "allow-bridge-update"
   ]
 }

@@ -17,6 +17,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 fieldbook-core = { path = "../core" }
 open = "5"
+# Tells whether a version that is out is newer than the running one (Tauri names its version with it).
+semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Tauri's defaults but "dynamic-acl": what the pages may ask for is fixed when the program is built.
@@ -36,11 +38,16 @@ tempfile = "3"
 [target.'cfg(windows)'.dependencies]
 # The folder picker, and whether one key is still held down (for the Morse key's release).
 rfd = { version = "0.18", default-features = false }
+# The program updates itself (src/update.rs): Tauri's updater, which checks an installer's signature
+# before it runs. It talks to GitHub with Windows' own TLS, and unpacks nothing: an update is the
+# installer itself.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
 windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
 
 [features]
 # For the end-to-end tests only: the site's address, the folders and the picker's answer come from
 # the environment (TFB_SITE, TFB_DATA, TFB_LOGS, TFB_SHOTS, TFB_PICK), the test site is let in when
-# the program starts, and two of it may run side by side (TFB_BESIDE). A release is never built
-# with it (the workflow checks).
+# the program starts, two of it may run side by side (TFB_BESIDE), and an update is pretended
+# (TFB_UPDATE, and TFB_UPDATE_FAILS for one that does not take) or asked for on this computer
+# (TFB_UPDATE_URL). A release is never built with it (the workflow checks).
 e2e = ["tauri/dynamic-acl"]

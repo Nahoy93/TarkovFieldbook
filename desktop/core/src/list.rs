@@ -6,6 +6,7 @@ use crate::{names, Error};
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
+use std::time::SystemTime;
 
 /// A log file and how long it is now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -55,6 +56,26 @@ pub fn log_files(root: &Path, session: &str) -> Result<Vec<LogFile>, Error> {
     }
     out.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(out)
+}
+
+/// When the game last wrote to its logs: the newest change among the log files of the newest
+/// session. It tells whether the game seems to be running, without a question about any process.
+/// Only the listing and the files' times are looked at; no file is opened. None: no session.
+pub fn last_written(root: &Path) -> Option<SystemTime> {
+    let sessions = sessions(root).ok()?;
+    let dir = root.join(sessions.last()?);
+    let mut newest: Option<SystemTime> = None;
+    for entry in fs::read_dir(&dir).ok()?.flatten() {
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if !names::log_file_ok(&name) || !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
+        // Asked of the file itself, as its size is: the listing's time lags for a file held open.
+        if let Ok(written) = fs::metadata(entry.path()).and_then(|meta| meta.modified()) {
+            newest = Some(newest.map_or(written, |before| before.max(written)));
+        }
+    }
+    newest
 }
 
 /// The names of the screenshots that carry a position, by name: the only names of this folder the
@@ -175,6 +196,38 @@ mod tests {
         create_dir(&dir).unwrap();
         std::os::unix::fs::symlink(outside.path().join("secret.log"), dir.join("linked.log")).unwrap();
         assert_eq!(log_files(root.path(), MORNING).unwrap(), []);
+    }
+
+    #[test]
+    fn tells_when_the_game_last_wrote_to_its_logs() {
+        use std::time::{Duration, SystemTime};
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(last_written(&root.path().join("gone")), None);
+        assert_eq!(last_written(root.path()), None, "no session yet");
+
+        let at = |file: &std::path::Path, ago: u64| {
+            let time = SystemTime::now() - Duration::from_secs(ago);
+            fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
+            time
+        };
+        // An older session written to a moment ago does not count: the newest session is the game's.
+        let morning = root.path().join(MORNING);
+        create_dir(&morning).unwrap();
+        write(morning.join("x application.log"), "late").unwrap();
+        let evening = root.path().join(EVENING);
+        create_dir(&evening).unwrap();
+        assert_eq!(last_written(root.path()), None, "a session without a log yet");
+        write(evening.join("x application.log"), "one").unwrap();
+        write(evening.join("x backend.log"), "two").unwrap();
+        write(evening.join("notes.txt"), "not a log").unwrap();
+        at(&evening.join("x application.log"), 3600);
+        let newest = at(&evening.join("x backend.log"), 900);
+        let found = last_written(root.path()).unwrap();
+        let apart = found.duration_since(newest).or_else(|_| newest.duration_since(found)).unwrap();
+        assert!(
+            apart < Duration::from_secs(2),
+            "the newest log of the newest session, not {apart:?} from it"
+        );
     }
 
     #[test]

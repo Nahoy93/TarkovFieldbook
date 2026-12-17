@@ -2,8 +2,9 @@
  * The Windows app's shell (desktop/): the small program around the site when it runs as an app on a
  * computer. The shell puts a handle on the page before any of the site's code runs
  * (desktop/src-tauri/src/page.js); a browser has none. Through it the site asks for the game's two
- * folders, reads the logs and the screenshots' names, takes the Morse keys and shows Windows
- * notifications. The shell answers nothing else, and only to this site.
+ * folders, reads the logs and the screenshots' names, takes the Morse keys, shows Windows
+ * notifications, and says when the program should update itself. The shell answers nothing else,
+ * and only to this site.
  *
  * Everything the game's files say is still worked out here in the site, the same code a browser
  * runs: the shell only reads, lists and listens.
@@ -24,8 +25,9 @@ export const inShell = (): boolean => handle() !== null;
 /**
  * The shell could not do what it was asked. Its `code` is the shell's short word for why:
  * 'no-folder' (no folder of that kind is known), 'not-found', 'io' (the folder or file could not be
- * read), 'bad-name', 'bad-days' (a number of days it does not take), 'too-many' (notifications), or
- * 'failed' for anything else.
+ * read), 'bad-name', 'bad-days' (a number of days it does not take), 'too-many' (notifications),
+ * 'off' (this program does not update itself), 'no-update' (nothing newer is out), 'busy' (an
+ * install is going on), or 'failed' for anything else.
  */
 export class ShellError extends Error {
   code: string;
@@ -73,6 +75,32 @@ export interface KeysReport {
   refused: KeyName[];
 }
 
+/** What the shell knows of a newer version of the program (desktop/src-tauri/src/update.rs). */
+export interface UpdateReport {
+  /** The program can update itself: it was built with the key its updates are signed with. */
+  on: boolean;
+  /** A newer version that is out, as far as the shell knows. */
+  version: string | null;
+  /** How many seconds ago the game last wrote to its logs. Null: no Logs folder is known, or it holds no session. */
+  quiet: number | null;
+  /** How many times an install of that version was begun. */
+  tried: number;
+}
+
+/** A version as the shell names one ("0.2.0", "1.0.0-beta.1"). */
+const VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}(-[0-9A-Za-z.-]{1,40})?$/;
+
+/** What the shell said of updates, with only what the site can use. */
+export function updateReport(value: unknown): UpdateReport {
+  const v = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+  return {
+    on: v.on === true,
+    version: typeof v.version === 'string' && VERSION.test(v.version) ? v.version : null,
+    quiet: typeof v.quiet === 'number' && Number.isFinite(v.quiet) && v.quiet >= 0 ? v.quiet : null,
+    tried: typeof v.tried === 'number' && Number.isInteger(v.tried) && v.tried > 0 ? v.tried : 0,
+  };
+}
+
 export interface Hello {
   /** The bridge's version: the site uses only what that version has. */
   api: number;
@@ -82,6 +110,7 @@ export interface Hello {
   logs: ShellFolder;
   shots: ShellFolder;
   keys: KeysReport;
+  update: UpdateReport;
 }
 
 /** A listing of the shell's: sessions or screenshots by name, or a session's log files. */
@@ -108,7 +137,9 @@ export type ShellEvent =
   | { t: 'logs' }
   | { t: 'shots' }
   /** A Morse key, heard whatever program has the focus; `at` is in the shell's milliseconds. */
-  | { t: 'key'; id: 'dot' | 'dash' | 'send' | 'morse'; down: boolean; at: number };
+  | { t: 'key'; id: 'dot' | 'dash' | 'send' | 'morse'; down: boolean; at: number }
+  /** A newer version of the program is out, and the shell had not heard of it before. */
+  | { t: 'update'; version: string };
 
 const KEY_IDS = ['dot', 'dash', 'send', 'morse'];
 
@@ -118,10 +149,11 @@ function shellEvent(detail: unknown): ShellEvent | null {
   if (d.t === 'logs' || d.t === 'shots') return { t: d.t };
   if (d.t === 'key' && typeof d.id === 'string' && KEY_IDS.includes(d.id) && typeof d.down === 'boolean' && typeof d.at === 'number' && Number.isFinite(d.at))
     return { t: 'key', id: d.id as 'dot', down: d.down, at: d.at };
+  if (d.t === 'update' && typeof d.version === 'string' && VERSION.test(d.version)) return { t: 'update', version: d.version };
   return null;
 }
 
-/** Listens to the shell: a folder changed, or a Morse key was pressed. Returns how to stop. */
+/** Listens to the shell: a folder changed, a Morse key was pressed, or a newer version is out. Returns how to stop. */
 export function onShell(listener: (event: ShellEvent) => void): () => void {
   const on = (e: Event) => {
     const event = shellEvent((e as CustomEvent).detail);

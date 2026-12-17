@@ -17,8 +17,8 @@ let port = 4700;
 
 /**
  * Starts the app. `game` gives the folders; `site` the test site; `env` anything else the shell
- * should be told (TFB_PICK, or TFB_BESIDE for a program that runs beside another). Returns the
- * WebDriver session and `stop`.
+ * should be told (TFB_PICK, TFB_BESIDE for a program that runs beside another, or TFB_UPDATE for
+ * a newer version of the program to pretend is out). Returns the WebDriver session and `stop`.
  */
 export async function startApp({ site, game, env = {} }) {
   const mine = (port += 2);
@@ -46,6 +46,16 @@ export async function startApp({ site, game, env = {} }) {
         // before that, the driver would leave the program running.
         await ended(pid);
         driver.kill();
+      },
+      /**
+       * For a program that is to end by itself (it installs a new version of itself): waits for
+       * that, and says whether it did. Either way nothing of it is left running.
+       */
+      gone: async (patience = 15000) => {
+        const byItself = await ended(running(game), patience);
+        await session.end();
+        driver.kill();
+        return byItself;
       },
     };
   } catch (error) {

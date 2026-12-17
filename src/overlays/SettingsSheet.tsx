@@ -25,6 +25,7 @@ import { GAME_EVENTS, useDesktopPrefs } from '../desktop/prefs.ts';
 import { changeFolder } from '../desktop/setup.ts';
 import { hello, shellFolder, useDesktop, type FolderKind } from '../desktop/state.ts';
 import { countOld, tidy, TIDY_DAYS } from '../desktop/tidy.ts';
+import { installUpdate, lookForUpdate, TRIES } from '../desktop/update.ts';
 import type { GameMode } from '../data/types.ts';
 import { marksWithPrerequisites, type TaskMark } from '../domain/quests.ts';
 import { num, useFormat } from '../format.ts';
@@ -792,10 +793,77 @@ function GetDesktopApp() {
   );
 }
 
+/**
+ * The program's version and a newer one when it is out, to install now; and whether new versions
+ * install by themselves. A program built without the key its updates are signed with says where
+ * new versions are instead.
+ */
+function AppVersion() {
+  const { t } = useTranslation();
+  const version = useDesktop((d) => d.version);
+  const updates = useDesktop((d) => d.updates);
+  const newer = useDesktop((d) => d.newer);
+  const tried = useDesktop((d) => d.tried);
+  const updating = useDesktop((d) => d.updating);
+  const auto = useDesktopPrefs((p) => p.autoUpdate);
+  const [busy, setBusy] = useState(false);
+  if (!version) return <p className="note">{t('app.loading')}</p>;
+  const look = async () => {
+    setBusy(true);
+    const found = await lookForUpdate();
+    setBusy(false);
+    if (found === 'newest') toast({ title: t('desktop.update.newest'), icon: 'check' });
+    else if (found === 'failed') toast({ title: t('desktop.update.lookFailed'), icon: 'info' });
+  };
+  // It did not take by itself: the player can start it here, or get the installer by hand.
+  const stuck = updates && !!newer && tried >= TRIES;
+  return (
+    <div className="appver">
+      <p className="note">{t('desktop.version', { version })}</p>
+      {!updates && <p className="mut small">{t('desktop.update.off')}</p>}
+      {updates && newer && (
+        <p className="note" role="status">
+          <Ico n="download" className="sm" />
+          {t(updating === 'installing' ? 'desktop.update.installing' : 'desktop.update.ready', { version: newer })}
+        </p>
+      )}
+      {stuck && <p className="mut small">{t('desktop.update.stuck')}</p>}
+      <div className="btns">
+        {updates && newer && (
+          <button type="button" className="btn sm" onClick={() => void installUpdate()} disabled={updating !== 'no'}>
+            <Ico n="download" className="sm" />
+            {t('desktop.update.install')}
+          </button>
+        )}
+        {updates && !newer && (
+          <button type="button" className="btn ghost sm" onClick={() => void look()} disabled={busy}>
+            <Ico n="refresh" className="sm" />
+            {busy ? t('desktop.update.looking') : t('desktop.update.look')}
+          </button>
+        )}
+        {(!updates || stuck) && (
+          <a className="btn ghost sm" href={DESKTOP_APP} target="_blank" rel="noreferrer">
+            <Ico n="download" className="sm" />
+            {t('desktop.download')}
+          </a>
+        )}
+      </div>
+      {updates && (
+        <>
+          <button type="button" className="tgl" role="switch" aria-checked={auto} onClick={() => useDesktopPrefs.setState({ autoUpdate: !auto })}>
+            <i />
+            {t('desktop.update.auto')}
+          </button>
+          <p className="mut small">{t('desktop.update.autoHelp')}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** The Windows app: its version, and the game's two folders as its shell found them or the player chose them. */
 function DesktopApp() {
   const { t } = useTranslation();
-  const version = useDesktop((d) => d.version);
   const logs = useDesktop((d) => d.logs);
   const shots = useDesktop((d) => d.shots);
   useEffect(() => {
@@ -834,7 +902,7 @@ function DesktopApp() {
     <>
       <div className="sec">
         <span className="lbl">{t('desktop.title')}</span>
-        <p className="note">{version ? t('desktop.version', { version }) : t('app.loading')}</p>
+        <AppVersion />
         {row('logs', logs)}
         {row('shots', shots)}
         <p className="note">
