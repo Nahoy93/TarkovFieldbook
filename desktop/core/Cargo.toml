@@ -1,0 +1,19 @@
+[package]
+name = "fieldbook-core"
+description = "Finds the game's Logs and Screenshots folders, lists and reads them, and sees when they change. No window code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+[dev-dependencies]
+tempfile = "3"
