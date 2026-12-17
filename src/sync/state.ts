@@ -45,6 +45,8 @@ export interface SyncState {
   position: SharedPosition | null;
   /** Whether friends see the position (on unless the player turns it off). */
   sharePosition: boolean;
+  /** Whether the player's own devices show the position to each other (sync/spot.ts; on unless turned off). */
+  ownDevices: boolean;
   /** The player's chat room (the same on all their devices), made when they first share with a friend. */
   room: OwnRoom | null;
   status: SyncStatus;
@@ -62,6 +64,7 @@ export const emptySync = (): SyncState => ({
   sent: {},
   position: null,
   sharePosition: true,
+  ownDevices: true,
   room: null,
   status: 'off',
 });
@@ -109,6 +112,7 @@ export function sanitizeSync(value: unknown): Omit<SyncState, 'status'> {
     sent: isObject(value.sent) ? Object.fromEntries(Object.entries(value.sent).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {},
     position: readPosition(value.position),
     sharePosition: value.sharePosition !== false,
+    ownDevices: value.ownDevices !== false,
     room: readOwnRoom(value.room),
   };
 }

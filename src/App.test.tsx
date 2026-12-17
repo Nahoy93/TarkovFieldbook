@@ -20,7 +20,9 @@ import { emptyProfile, MODES } from './state/profile.ts';
 import { useStore } from './state/store.ts';
 import { setSyncServer } from './sync/api.ts';
 import { useChat, useChatPrefs } from './sync/chatState.ts';
-import { forFriends, type FriendPayload } from './sync/merge.ts';
+import { newKey, randomText, seal } from './sync/crypto.ts';
+import { forFriends, type FriendPayload, type SharedPosition } from './sync/merge.ts';
+import { spotOf } from './sync/spot.ts';
 import { emptySync, useSync } from './sync/state.ts';
 import { fakeServer } from './sync/testing.ts';
 
@@ -1552,6 +1554,60 @@ describe('sharing with friends', () => {
         useSync.setState(emptySync(), true);
         useUI.setState({ link: null });
       });
+    }
+  });
+
+  it('shows where you are by the screenshots of your other device, on its map or one tap away', async () => {
+    const SYNC = 'https://sync.test';
+    const server = fakeServer(SYNC);
+    const data = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).startsWith(SYNC) ? server.fetch(url, init) : data(url, init))));
+    setSyncServer(SYNC);
+    // The sample plan of Customs, with a way to place a position on it (pixels are metres).
+    const plan = (await loadBundle('pvp')).plans.get('customs')!;
+    plan.position = { flip: false, a: 1, b: 0, tx: 0, ty: 0, error: 0 };
+    try {
+      // This device (a phone, say) syncs; the computer that plays writes where its screenshot puts the player.
+      const me = { id: randomText(), token: randomText(24), key: newKey(), version: 0 };
+      const spot = await spotOf(me.key);
+      const write = async (pos: Partial<SharedPosition> | null) => {
+        const full = pos && { mode: 'pvp', x: 100, z: 50, q: [0, 0.70711, 0, 0.70711], at: new Date().toISOString(), ...pos };
+        server.records.set(spot.id, { token: spot.token, version: 1, updatedAt: new Date().toISOString(), data: await seal(spot.key, { v: 1, at: new Date().toISOString(), ...(full && { pos: full }) }) });
+      };
+      /** The page shows again: the position is read at once. */
+      const look = () => act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await write({ mapId: 'customs' });
+      act(() => useSync.setState({ me, status: 'ok' }));
+      await open('#/map/customs');
+      expect(await screen.findByText(/^Du, enligt skärmdumpen från .* på din andra enhet$/, undefined, { timeout: 4000 })).toBeTruthy();
+      await waitFor(() => expect(document.querySelector('.leaflet-marker-icon.me')).toBeTruthy());
+
+      // The next raid is on Woods: this map no longer shows the player, and Woods is one tap away.
+      await write({ mapId: 'woods' });
+      look();
+      const chip = (await screen.findByText('Du är på Woods, enligt din andra enhet')).closest('.mechip') as HTMLElement;
+      expect(within(chip).getByRole('link', { name: 'Öppna kartan' }).getAttribute('href')).toBe('#/map/woods');
+      expect(document.querySelector('.leaflet-marker-icon.me')).toBeNull();
+
+      // The raid is over: nothing more is shown.
+      await write(null);
+      look();
+      await waitFor(() => expect(document.querySelector('.mechip')).toBeNull());
+
+      // Turned off under Share and sync: the position is not even read.
+      await write({ mapId: 'customs' });
+      act(() => useSync.setState({ ownDevices: false }));
+      const reads = () => server.fetch.mock.calls.filter(([url]) => String(url).endsWith(spot.id)).length;
+      const before = reads();
+      look();
+      await new Promise((done) => setTimeout(done, 50));
+      expect(reads()).toBe(before);
+      expect(document.querySelector('.mechip')).toBeNull();
+    } finally {
+      delete plan.position;
+      setSyncServer('');
+      vi.stubGlobal('fetch', data);
+      act(() => useSync.setState(emptySync(), true));
     }
   });
 
