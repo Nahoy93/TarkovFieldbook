@@ -63,6 +63,33 @@ export class Game {
     this.write(session, 'notifications', `${head(at, 'push-notifications')}Got notification | ${kind}\r\n${JSON.stringify(json, null, 2).replace(/\n/g, '\r\n')}\r\n`);
   }
 
+  /**
+   * A trader's message that a quest was started, failed or finished, as the game logs it: the
+   * message's type says which, and its template starts with the quest's own id.
+   */
+  quest(session, at, id, status) {
+    const type = { started: 10, failed: 11, finished: 12 }[status];
+    const text = { started: 'description', failed: 'failMessageText', finished: 'successMessageText' }[status];
+    const hex = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    this.notify(session, at, 'ChatMessageReceived', {
+      type: 'new_message',
+      eventId: hex(24),
+      dialogId: '54cb50c76803fa8b248b4571',
+      message: {
+        _id: hex(24),
+        uid: '54cb50c76803fa8b248b4571',
+        type,
+        dt: Math.floor(at.getTime() / 1000),
+        text: 'quest started',
+        templateId: `${id} ${text}`,
+        hasRewards: status === 'finished',
+        rewardCollected: false,
+        items: {},
+        maxStorageTime: 172800,
+      },
+    });
+  }
+
   /** Takes a screenshot (an empty file: only its name is ever read). Returns its name. */
   shot(at, position, n = 0) {
     const name = shotName(at, position, n);

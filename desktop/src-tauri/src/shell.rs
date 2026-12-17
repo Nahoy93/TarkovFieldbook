@@ -120,27 +120,32 @@ impl Shell {
         self.found.lock().unwrap().get_or_insert_with(search).clone()
     }
 
-    /// The folder in use: the one the player chose, else the one found.
-    pub fn folder(&self, kind: Kind) -> Option<PathBuf> {
+    /// The folder the player chose, if any.
+    fn chosen(&self, kind: Kind) -> Option<PathBuf> {
         let settings = self.settings.lock().unwrap();
-        let chosen = match kind {
+        match kind {
             Kind::Logs => settings.logs.clone(),
             Kind::Shots => settings.shots.clone(),
-        };
-        drop(settings);
-        chosen.or_else(|| match kind {
+        }
+    }
+
+    /// The folder in use: the one the player chose, else the one found. A chosen folder that is
+    /// gone (the game was moved) gives way to a found one that is there.
+    pub fn folder(&self, kind: Kind) -> Option<PathBuf> {
+        let found = || match kind {
             Kind::Logs => self.found().logs,
             Kind::Shots => self.found().shots,
-        })
+        };
+        match self.chosen(kind) {
+            Some(chosen) if chosen.is_dir() => Some(chosen),
+            Some(chosen) => found().filter(|f| f.is_dir()).or(Some(chosen)),
+            None => found(),
+        }
     }
 
     pub fn info(&self, kind: Kind) -> Folder {
-        let settings = self.settings();
-        let chosen = match kind {
-            Kind::Logs => settings.logs.is_some(),
-            Kind::Shots => settings.shots.is_some(),
-        };
         let folder = self.folder(kind);
+        let chosen = folder.is_some() && self.chosen(kind) == folder;
         Folder {
             path: folder.as_ref().map(|f| f.display().to_string()),
             name: folder
@@ -238,6 +243,37 @@ mod tests {
         );
         // The next start remembers it.
         assert_eq!(Shell::open(data.path()).settings().logs, Some(logs));
+    }
+
+    #[test]
+    fn a_chosen_folder_that_is_gone_gives_way_to_a_found_one_that_is_there() {
+        let data = tempfile::tempdir().unwrap();
+        let old = tempfile::tempdir().unwrap();
+        let now = tempfile::tempdir().unwrap();
+        let moved = old.path().join("Logs");
+        let found = now.path().join("Logs");
+        std::fs::create_dir_all(&found).unwrap();
+        let shell = Shell::open(data.path());
+        shell.change(|s| s.logs = Some(moved.clone()));
+
+        // Nothing found either: the chosen folder is still named, as not there.
+        *shell.found.lock().unwrap() = Some(Found::default());
+        let info = shell.info(Kind::Logs);
+        assert_eq!((info.path.as_deref(), info.chosen, info.there), (moved.to_str(), true, false));
+
+        // The game is found somewhere else: that folder is used, and it is not the player's choice.
+        *shell.found.lock().unwrap() = Some(Found {
+            logs: Some(found.clone()),
+            shots: None,
+        });
+        assert_eq!(shell.folder(Kind::Logs), Some(found.clone()));
+        let info = shell.info(Kind::Logs);
+        assert_eq!((info.path.as_deref(), info.chosen, info.there), (found.to_str(), false, true));
+
+        // The chosen folder is back (a drive plugged in again): the player's choice wins as before.
+        std::fs::create_dir_all(&moved).unwrap();
+        assert_eq!(shell.folder(Kind::Logs), Some(moved));
+        assert!(shell.info(Kind::Logs).chosen);
     }
 
     #[test]

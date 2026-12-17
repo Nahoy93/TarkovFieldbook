@@ -148,6 +148,9 @@ pub fn run() {
         ])
         .setup(|app| {
             let data = data_folder(app)?;
+            // The end-to-end tests wait for the program they started to end, so they must know which it is.
+            #[cfg(feature = "e2e")]
+            let _ = std::fs::write(data.join("pid.txt"), std::process::id().to_string());
             app.manage(Shell::open(&data));
             let site = site::site();
             #[cfg(feature = "e2e")]

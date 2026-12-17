@@ -36,8 +36,14 @@ export async function startApp({ site, game, env = {} }) {
     const session = await Session.start(base, { 'tauri:options': { application: BINARY }, browserName: 'wry' });
     return {
       session,
+      /** The program's process id (a test build writes it down as it starts). */
+      pid: () => running(game),
       stop: async () => {
+        const pid = running(game);
         await session.end();
+        // The driver closes the program when its session ends, a moment after it says so: stopped
+        // before that, the driver would leave the program running.
+        await ended(pid);
         driver.kill();
       },
     };
@@ -45,6 +51,37 @@ export async function startApp({ site, game, env = {} }) {
     driver.kill();
     throw new Error(`${error.message}\n${output.join('')}`);
   }
+}
+
+/** The process id of the program started with this game's data folder, if it wrote one down. */
+function running(game) {
+  const file = join(game.data, 'pid.txt');
+  return existsSync(file) ? Number(readFileSync(file, 'utf8')) : null;
+}
+
+/** Whether a process is still there. */
+export function alive(pid) {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // No such process; one that may not be signalled is still there.
+    return error.code === 'EPERM';
+  }
+}
+
+/** Waits until a process has ended, and ends it if it has not after `patience` ms. */
+export async function ended(pid, patience = 8000) {
+  const end = Date.now() + patience;
+  while (alive(pid) && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+  if (!alive(pid)) return true;
+  try {
+    process.kill(pid);
+  } catch {
+    // It ended just now.
+  }
+  return false;
 }
 
 /** Asks the shell for one of the bridge's commands from the page, as the site does. A refusal comes back as `{ threw }`. */

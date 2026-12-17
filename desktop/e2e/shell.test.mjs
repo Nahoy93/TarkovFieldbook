@@ -3,11 +3,11 @@
  * site here is the real app, but these tests talk to the bridge directly from its page.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { ask, atSite, listen, opened, picture, startApp, told } from './app.mjs';
+import { alive, ask, atSite, listen, opened, picture, startApp, told } from './app.mjs';
 import { Game, head } from './game.mjs';
 import { serveSite } from './site.mjs';
 import { until } from './webdriver.mjs';
@@ -253,9 +253,17 @@ describe('without a network', () => {
       site.online(true);
       await atSite(s, site);
       await ask(s, 'hello');
-      // Give the site's service worker time to save its copy.
-      await until('the site to save its copy', async () => (await s.wait('return !!(await navigator.serviceWorker?.getRegistration())?.active;')) === true, 30000);
-      await sleep(1500);
+      // One visit is enough: the site's service worker saves the app, and the game data it was shown with.
+      await until(
+        'the site to save its copy',
+        async () =>
+          (await s.wait(
+            `if (!(await navigator.serviceWorker?.getRegistration())?.active) return false;
+            const data = await (await caches.open('tfb-data')).keys();
+            return ['pvp.json', 'maps.json'].every((file) => data.some((r) => new URL(r.url).pathname.endsWith('/data/' + file)));`,
+          )) === true,
+        30000,
+      );
       await app.stop();
 
       // The next start, with no network: straight to the site, from its saved copy.
@@ -263,11 +271,48 @@ describe('without a network', () => {
       app = await startApp({ site, game });
       s = app.session;
       await atSite(s, site);
-      await until('the app to show from its saved copy', async () => (await s.run(`return document.getElementById('root')?.childElementCount > 0`)) === true, 30000);
+      await until('the app to show from its saved copy', () => s.run(`return !!document.querySelector('.rail .nv')`), 30000);
+      assert.equal(await s.run(`return !!document.querySelector('.boot-wrap')`), false, 'the app shows, not a message that the data could not be loaded');
       assert.equal((await ask(s, 'hello')).api, 1);
       await picture(s, 'shell-later-start-offline');
     } finally {
       site.online(true);
+      await app.stop();
+      game.remove();
+    }
+  });
+});
+
+/** Whether the test display has a window manager, which is what closes a window when the player asks. */
+const windowManager = () => process.platform !== 'linux' || spawnSync('xdotool', ['get_num_desktops'], { stdio: 'ignore' }).status === 0;
+
+/** Closes the program's window as a player does: Alt+F4, or the window's own close message on Windows. */
+function closeWindow(pid) {
+  if (process.platform === 'win32') {
+    execFileSync('powershell', ['-NoProfile', '-Command', `[void](Get-Process -Id ${pid}).CloseMainWindow()`], { stdio: 'ignore' });
+    return;
+  }
+  const windows = execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^TarkovFieldbook$']).toString().trim().split('\n');
+  execFileSync('xdotool', ['windowactivate', '--sync', windows.at(-1)], { stdio: 'ignore' });
+  execFileSync('xdotool', ['key', 'alt+F4'], { stdio: 'ignore' });
+}
+
+describe('closing the window', { skip: !windowManager() && 'the test display has no window manager to close a window with (openbox)' }, () => {
+  test('the program ends with its window, also while it watches the folders and holds the keys', async () => {
+    const game = new Game();
+    game.session(EVENING);
+    const app = await startApp({ site, game });
+    try {
+      const s = app.session;
+      await atSite(s, site);
+      assert.equal(await ask(s, 'watch', { logs: true, shots: true }), null);
+      assert.deepEqual((await ask(s, 'keys', { want: { on: true, morse: 'F8' } })).got, ['dot', 'dash', 'send', 'morse']);
+      const pid = app.pid();
+      assert.ok(alive(pid), 'the program runs');
+      closeWindow(pid);
+      // Nothing is left behind: no program in the background that holds the keys or looks in the folders.
+      await until('the program to end', () => !alive(pid), 8000);
+    } finally {
       await app.stop();
       game.remove();
     }

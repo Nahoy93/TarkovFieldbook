@@ -56,7 +56,10 @@ export async function serveSite() {
       response.writeHead(404).end('Not found');
       return;
     }
-    response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    const headers = { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' };
+    // The tests stay off the network: the page may show only its own pictures, not the wiki's.
+    if (extname(file) === '.html') headers['content-security-policy'] = "img-src 'self' data: blob:";
+    response.writeHead(200, headers);
     createReadStream(file).pipe(response);
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
