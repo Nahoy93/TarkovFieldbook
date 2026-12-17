@@ -7,6 +7,7 @@ import { permission, savedFolder, setFollowing, wasFollowing, type LogsFolder } 
 import { closeTour, useNews } from './app/news.ts';
 import { installed, themeColor, usePwa } from './app/pwa.ts';
 import { useBundle, useModel, type Model } from './app/model.ts';
+import { raidMap, useRaid } from './app/raid.ts';
 import { go, href, replace, useRoute, type Page } from './app/route.ts';
 import { resumeShots } from './app/shots.ts';
 import { useTimerAlerts } from './app/timers.ts';
@@ -15,7 +16,9 @@ import { clearDraft, isChoosing, keyDown, keyUp, listenAddon, sendDraft } from '
 import { loadNewer, useUpdates } from './app/updates.ts';
 import { staleDays } from './data/freshness.ts';
 import { inShell } from './desktop/bridge.ts';
+import { nameRaidMap } from './desktop/game.ts';
 import { heldInGame, listenKeys } from './desktop/keys.ts';
+import { useDesktopPrefs } from './desktop/prefs.ts';
 import { answerOffer } from './desktop/setup.ts';
 import { useDesktop } from './desktop/state.ts';
 import { useFormat } from './format.ts';
@@ -336,11 +339,15 @@ function Shell() {
       <TopBar page={route.page} />
 
       <main className={`main${fill ? ' fill' : ''}`} id="main" tabIndex={-1}>
-        {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
-        <FollowOffer />
-        <Update />
-        <Offline />
-        <StaleData />
+        {/* One stack, so that two notes at once lie under each other on the map and not on each other. */}
+        <div className="banners">
+          {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
+          <FollowOffer />
+          <RaidMapAsk />
+          <Update />
+          <Offline />
+          <StaleData />
+        </div>
         <ErrorBoundary resetKey={`${route.page}/${route.arg ?? ''}`}>
           <Suspense fallback={<p className="pload">{t('app.loading')}</p>}>{page}</Suspense>
         </ErrorBoundary>
@@ -493,6 +500,82 @@ function FollowOffer() {
   );
 }
 
+/**
+ * The game loads a map under a name the app does not know (the Windows app, which shows the raid's
+ * map by itself): the player says once which map it is, and the app remembers.
+ */
+function RaidMapAsk() {
+  const { t } = useTranslation();
+  const m = useM();
+  const raid = useRaid();
+  const follow = useDesktopPrefs((p) => p.followRaid);
+  const taught = useDesktopPrefs((p) => p.maps);
+  const { ask } = raidMap(raid, (id) => m.map.has(id), taught);
+  if (!ask || !follow) return null;
+  return (
+    <div className="banner upd raidask" role="status">
+      <span>{t('raid.ask', { name: ask })}</span>
+      <select className="sel" value="" onChange={(e) => e.target.value && nameRaidMap(ask, e.target.value === '-' ? '' : e.target.value)} aria-label={t('raid.askChoose')}>
+        <option value="">{t('raid.askChoose')}</option>
+        {m.maps.map((x) => (
+          <option key={x.map.id} value={x.map.id}>
+            {x.map.name}
+          </option>
+        ))}
+        <option value="-">{t('raid.askNone')}</option>
+      </select>
+    </div>
+  );
+}
+
+/** How long something has gone on, counted in the window: minutes and seconds, and hours should it come to that. */
+function Clock({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  const two = (n: number) => String(n).padStart(2, '0');
+  return <span className="clock">{s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`}</span>;
+}
+
+/**
+ * What the game is doing, by its log (the Windows app, while it follows the game): a map loads, the
+ * queue, a match, the countdown, the raid with its clock. It opens the raid's map.
+ */
+function RaidChip() {
+  const { t } = useTranslation();
+  const m = useM();
+  const raid = useRaid();
+  const taught = useDesktopPrefs((p) => p.maps);
+  if (raid.phase === 'idle') return null;
+  const { mapId } = raidMap(raid, (id) => m.map.has(id), taught);
+  const map = (mapId && m.map.get(mapId)?.name) || raid.location;
+  const inside = (
+    <>
+      <span className="dot" aria-hidden="true" />
+      {t(`raid.${raid.phase}`)}
+      {map && <span className="where">{map}</span>}
+      {/* The queue and the raid are worth timing; the clock is not read out every second. */}
+      {(raid.phase === 'matching' || raid.phase === 'raid') && (
+        <span aria-hidden="true">
+          <Clock since={raid.since} />
+        </span>
+      )}
+    </>
+  );
+  return mapId ? (
+    <a className={`livechip raid ${raid.phase}`} href={href('map', mapId)} title={t('raid.title')}>
+      {inside}
+    </a>
+  ) : (
+    <span className={`livechip raid ${raid.phase}`} title={t('raid.title')}>
+      {inside}
+    </span>
+  );
+}
+
 /** Offers a newer build of the site, found while the app is in use: new data from the night, or a new version. */
 function Update() {
   const { t } = useTranslation();
@@ -570,6 +653,7 @@ function TopBar({ page }: { page: Page }) {
   const set = useUI((s) => s.set);
   const live = useLive((s) => s.on);
   const resume = useLive((s) => s.resume);
+  const inRaid = useRaid((r) => r.phase !== 'idle');
   const side = p.faction ? p.faction.toUpperCase() : 'PMC';
   const unseen = useNews((s) => s.unseen);
   const tour = useUI((s) => s.tour);
@@ -589,12 +673,13 @@ function TopBar({ page }: { page: Page }) {
       <h1>{t(`nav.${page}`)}</h1>
       <span className="crumb">{crumb[page]}</span>
       <span className="grow" />
-      {live && (
+      {live && !inRaid && (
         <button type="button" className="livechip" onClick={() => set({ sheet: 'import' })} title={t('top.liveTitle')}>
           <span className="dot" aria-hidden="true" />
           {t('top.live')}
         </button>
       )}
+      {live && inRaid && <RaidChip />}
       {!live && resume && (
         <button type="button" className="livechip off" onClick={() => void resumeFollowing(resume, true)} title={t('top.resumeTitle')}>
           <Ico n="live" className="sm" />

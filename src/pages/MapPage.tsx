@@ -19,6 +19,8 @@ import { tabPanel } from '../app/tabs.ts';
 import { wikiThumb } from '../data/pictures.ts';
 import type { GameMap } from '../data/types.ts';
 import { isCurrency, type ItemNeed } from '../domain/items.ts';
+import { useRaidMapId } from '../desktop/game.ts';
+import { useDesktopPrefs } from '../desktop/prefs.ts';
 import { useFormat } from '../format.ts';
 import { boxType, defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
 import { lootAt, lootByPlace, markerPlaces, placeKey } from '../map/loot.ts';
@@ -45,7 +47,14 @@ type Tab = 'quests' | 'bring' | 'items' | 'about';
 export default function MapPage({ mapId }: { mapId?: string }) {
   const m = useM();
   const info = m.maps.find((x) => x.map.id === mapId);
-  const best = m.maps.find((x) => x.quests.length && x.plan) ?? m.maps.find((x) => x.plan) ?? m.maps[0];
+  // The Windows app knows the map of the raid the game is in: the map page opens there (if the player wants).
+  const raidMapId = useRaidMapId((id) => m.map.has(id));
+  const followRaid = useDesktopPrefs((p) => p.followRaid);
+  const best =
+    (followRaid && raidMapId ? m.maps.find((x) => x.map.id === raidMapId) : undefined) ??
+    m.maps.find((x) => x.quests.length && x.plan) ??
+    m.maps.find((x) => x.plan) ??
+    m.maps[0];
   useEffect(() => {
     if (!info && best) replace('map', best.map.id);
   }, [info, best]);
@@ -137,10 +146,13 @@ function MapView({ info }: { info: MapInfo }) {
 
   // Where the player is, from their newest screenshot in the game (a computer with Chrome or Edge).
   const shots = useShots();
+  // A raid whose map the app knows (the Windows app): the player is on that map and no other.
+  const raidMapId = useRaidMapId((id) => m.map.has(id));
+  const elsewhere = !!raidMapId && raidMapId !== mapId;
   const me: Me | null = useMemo(() => {
-    const placed = plan && shots.shot ? placeShot(plan, shots.shot) : null;
+    const placed = plan && shots.shot && !elsewhere ? placeShot(plan, shots.shot) : null;
     return placed && shots.shot ? { ...placed, key: shots.shot.name, label: t('map.you') } : null;
-  }, [plan, shots.shot, t]);
+  }, [plan, shots.shot, elsewhere, t]);
   const canShow = !!plan?.position && canFollow();
   // The map shown places the player's new screenshots for friends, also after the page is left.
   useEffect(() => mapShown(mapId, plan), [mapId, plan]);

@@ -6,6 +6,7 @@
  * raises it. It keeps going when the panel closes.
  */
 import { inShell, onShell } from '../desktop/bridge.ts';
+import { gameNotice, gameSettled, gameStopped, onGameLine } from '../desktop/game.ts';
 import { shellFolder } from '../desktop/state.ts';
 import type { TaskMark } from '../domain/quests.ts';
 import i18n from '../i18n/index.ts';
@@ -87,6 +88,8 @@ export function applyLiveEvent(e: LogEvent) {
       if (changes.length) useStore.getState().replaceProfile(next, mode);
       if (!changed && !changes.length) return;
       toast({ title: changed ? markTitle(quest) : i18n.t('live.profile'), sub: changes.map((c) => c.text).join(' · ') || undefined, icon: 'live' });
+      // The Windows app also says so over the game, when a quest is done or failed.
+      if (marked && inShell()) gameNotice('quest', markTitle(quest), undefined, true);
     },
     () => {
       if (changed) toast({ title: markTitle(id), icon: 'live' });
@@ -94,9 +97,13 @@ export function applyLiveEvent(e: LogEvent) {
   );
 }
 
-/** What the followed logs say: a quest of the session's mode is marked as it comes. */
+/**
+ * What the followed logs say: a quest of the session's mode is marked as it comes. The Windows app
+ * also follows the raid and tells of sales and the insurance (desktop/game.ts).
+ */
 function onLine(line: Followed, context: LogContext) {
   if (line.type === 'quest' && context.live) applyLiveEvent({ ...line, mode: context.mode, profile: context.profile });
+  else if (inShell()) onGameLine(line, context);
 }
 
 /**
@@ -132,6 +139,7 @@ async function begin(folder?: LogsFolder): Promise<void> {
     off?.();
   };
   if (handle) void saveFolder(handle);
+  else gameSettled();
   setFollowing(true);
   useLive.setState({ on: true, resume: null });
 }
@@ -139,6 +147,7 @@ async function begin(folder?: LogsFolder): Promise<void> {
 export function stopLive() {
   stop?.();
   stop = null;
+  if (inShell()) gameStopped();
   setFollowing(false);
   useLive.setState({ on: false, resume: null });
 }

@@ -21,6 +21,7 @@ import { tabPanel } from '../app/tabs.ts';
 import { checkForUpdate, loadNewer } from '../app/updates.ts';
 import { STORY_CHECKED, STORY_PATCH } from '../data/story.ts';
 import { inShell, type ShellFolder } from '../desktop/bridge.ts';
+import { GAME_EVENTS, useDesktopPrefs } from '../desktop/prefs.ts';
 import { changeFolder } from '../desktop/setup.ts';
 import { hello, shellFolder, useDesktop, type FolderKind } from '../desktop/state.ts';
 import type { GameMode } from '../data/types.ts';
@@ -829,15 +830,76 @@ function DesktopApp() {
     </div>
   );
   return (
+    <>
+      <div className="sec">
+        <span className="lbl">{t('desktop.title')}</span>
+        <p className="note">{version ? t('desktop.version', { version }) : t('app.loading')}</p>
+        {row('logs', logs)}
+        {row('shots', shots)}
+        <p className="note">
+          <Ico n="info" className="sm" />
+          {t('desktop.safe')}
+        </p>
+      </div>
+      <WhileFollowing />
+    </>
+  );
+}
+
+/**
+ * What the Windows app does while it follows the game: shows the raid's map and game mode by
+ * themselves, and tells of the game's events with Windows notifications, each kind on or off.
+ */
+function WhileFollowing() {
+  const { t } = useTranslation();
+  const m = useM();
+  const prefs = useDesktopPrefs();
+  const live = useLive((s) => s.on);
+  const named = Object.entries(prefs.maps);
+  const forget = (location: string) => useDesktopPrefs.setState({ maps: Object.fromEntries(named.filter(([name]) => name !== location)) });
+  return (
     <div className="sec">
-      <span className="lbl">{t('desktop.title')}</span>
-      <p className="note">{version ? t('desktop.version', { version }) : t('app.loading')}</p>
-      {row('logs', logs)}
-      {row('shots', shots)}
-      <p className="note">
-        <Ico n="info" className="sm" />
-        {t('desktop.safe')}
-      </p>
+      <span className="lbl">{t('desktop.whileTitle')}</span>
+      {!live && (
+        <p className="note">
+          <Ico n="info" className="sm" />
+          {t('desktop.whileOff')}
+        </p>
+      )}
+      <button type="button" className="tgl" role="switch" aria-checked={prefs.followRaid} onClick={() => useDesktopPrefs.setState({ followRaid: !prefs.followRaid })}>
+        <i />
+        {t('desktop.followRaid')}
+      </button>
+      <p className="mut small">{t('desktop.followRaidHelp')}</p>
+      {named.length > 0 && (
+        <ul className="named" aria-label={t('desktop.named')}>
+          {named.map(([location, mapId]) => (
+            <li key={location}>
+              <span className="grow">
+                <code>{location}</code> {mapId ? (m.map.get(mapId)?.name ?? mapId) : t('raid.askNone')}
+              </span>
+              <button type="button" className="btn ghost sm" onClick={() => forget(location)}>
+                {t('desktop.forget')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <span className="lbl">{t('desktop.notifyTitle')}</span>
+      {GAME_EVENTS.map((event) => (
+        <button
+          key={event}
+          type="button"
+          className="tgl"
+          role="switch"
+          aria-checked={prefs.notify[event]}
+          onClick={() => useDesktopPrefs.setState({ notify: { ...prefs.notify, [event]: !prefs.notify[event] } })}
+        >
+          <i />
+          {t(`desktop.notify.${event}`)}
+        </button>
+      ))}
+      <p className="mut small">{t('desktop.notifyHelp')}</p>
     </div>
   );
 }
