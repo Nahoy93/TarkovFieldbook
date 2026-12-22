@@ -6,7 +6,7 @@
 
 **Success:** after installing and one click on "Följ spelet", a quest the game logs is marked, a screenshot taken in a raid puts the player on the map and in the friends' shares, and a friend's chat message is heard, all with the app behind the game and with no permission question after a restart.
 
-**Improvements** (the owner ticks them on the page "TarkovFieldbook som Windows-app", artifact `3724dec2-bbc2-4b93-ac1c-ac7630aa25f1`, collection `picks`; nothing of this is built before a tick):
+**Improvements** (the owner ticked them on the page "TarkovFieldbook som Windows-app", artifact `3724dec2-bbc2-4b93-ac1c-ac7630aa25f1`, collection `picks`, on 17 Dec 2026: **W1, W2, W3, W6, W7, W8 and W12**. Those are built, as the page worded them; the others are not, and nothing new is added without asking):
 
 | Id | What | Recommended |
 | --- | --- | --- |
@@ -27,3 +27,5 @@
 | W15 | A key that brings the app forward | |
 
 **Told no, with the reason, on the same page:** a window on top of the game, screenshots taken by the app, reading the game's memory or network.
+
+**How the chosen ones were settled where the page left room** (each can be changed in a word): W1 is on from the start, and the map page changes map only when it is open on another one; all five of W3's notifications are on, and show when the app is not in front; W6 stays off until a number of days is chosen, and asks before the first files go; W8 is on when sync is on, with a switch; W12 installs by itself only at a start with the game silent for ten minutes, at most twice per version, with a switch, and otherwise offers the version in a banner.

@@ -1,13 +1,16 @@
 # Windows app: plan
 
-In this order; each step is checked before the next.
+In this order; each step was checked before the next.
 
-1. `desktop/core`: folders, listing, reading, watching, with tests.
-2. `desktop/src-tauri` and `desktop/start`: window, navigation lock, capability, the eight commands; runs on Linux against a local copy of the site.
-3. `src/desktop` and the seam in `logsFolder.ts`: the native folder, events, keys, notifications; the settings and chat texts; Vitest.
-4. `desktop/e2e`: the built shell against made-up game folders, on Linux.
-5. `desktop.yml`: the same on `windows-latest`, the installer, pictures to a draft release.
-6. Documents: `desktop/README.md`, the README, the state files; the pull request.
-7. The improvements the owner ticked, each as its own step on top.
+| | Step | Status |
+| --- | --- | --- |
+| 1 | `desktop/core`: folders, listing, reading, watching, with tests | Done |
+| 2 | `desktop/src-tauri` and `desktop/start`: window, navigation lock, capabilities, the bridge; runs on Linux against a local copy of the site | Done |
+| 3 | `src/desktop` and the seam in `logsFolder.ts`: the native folder, events, keys, notifications; the settings and chat texts; Vitest | Done |
+| 4 | `desktop/e2e`: the built shell with a pretend game, on Linux | Done |
+| 5 | The improvements the owner ticked: W1, W2, W3 (the raid), W6 (old screenshots), W8 (own devices), W7 (own Morse key), W12 (updates), each on top of the last, each with unit and end-to-end tests | Done |
+| 6 | `desktop.yml` and `desktop-key.yml`: checks and tests on Linux and Windows, a real update with installers, the installer as an artifact, the release | Done; the first runs on Windows are being read |
+| 7 | Documents: `desktop/README.md`, the README, the spec, ADR-002 and ADR-003, the state files; the pull request | In progress |
+| 8 | The owner: try the installer with the real game; make the update key (`desktop/README.md`); merge | Waits for the owner |
 
-Risks: the Windows build can only be tried in CI (slow turns), and the game cannot be run at all; the owner's first run closes that.
+Risks, as they turned out: the Windows build can only be tried in CI and its log cannot be read from the sandbox, so every script says what failed as an annotation on the run; the game cannot be run at all, which the owner's first run closes.
