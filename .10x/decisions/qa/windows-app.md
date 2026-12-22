@@ -22,6 +22,7 @@ The results are in `.10x/reviews/2026-12-22-qa-report.md`. What was decided:
 - **On Windows the tests name the web view's profile folder**, close the window as a player does and wait for the web view's processes to end. Without that the Edge driver gives every start an empty profile, and nothing that should survive a restart does.
 - **Every wait has a limit and says what it waited for**, and each test writes its name as it begins. A run's log cannot be read from where this was built; failures are read as annotations on the run.
 - **A test does not assume that the window has the keyboard.** It looks.
+- **A test does not assume the computer's language.** The app speaks Swedish on a Swedish computer; where a test reads the app's words it accepts both languages. The tests were run in both.
 - **After a failure only what failed is run again** (`node e2e/run.mjs --keep update` runs the files with "update" in the name, with the last builds).
 
 ## Not covered, and why
