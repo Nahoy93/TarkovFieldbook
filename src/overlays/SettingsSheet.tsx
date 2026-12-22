@@ -749,7 +749,7 @@ function SettingsTab() {
           )
         )}
       </div>
-      {desktop ? <DesktopApp /> : <GetDesktopApp />}
+      {desktop && <DesktopApp />}
       <div className="sec">
         <span className="lbl">{t('settings.data')}</span>
         <p className="note">
@@ -772,26 +772,11 @@ function SettingsTab() {
   );
 }
 
-/** Where the Windows app can be had: the newest release on GitHub. */
-const DESKTOP_APP = 'https://github.com/Nahoy93/TarkovFieldbook/releases/latest';
-
-/** In a browser on Windows: there is an app that follows the game also when it is behind it. */
-function GetDesktopApp() {
-  const { t } = useTranslation();
-  if (!/Windows/.test(navigator.userAgent)) return null;
-  return (
-    <div className="sec">
-      <span className="lbl">{t('desktop.title')}</span>
-      <p className="note">{t('desktop.get')}</p>
-      <div className="btns">
-        <a className="btn" href={DESKTOP_APP} target="_blank" rel="noreferrer">
-          <Ico n="download" />
-          {t('desktop.download')}
-        </a>
-      </div>
-    </div>
-  );
-}
+/**
+ * Where the Windows app can be had: its releases on GitHub, the newest first. Not ".../latest",
+ * which is a page that does not exist for as long as nothing has been released.
+ */
+const DESKTOP_APP = 'https://github.com/Nahoy93/TarkovFieldbook/releases';
 
 /**
  * The program's version and a newer one when it is out, to install now; and whether new versions

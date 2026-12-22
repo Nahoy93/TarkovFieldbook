@@ -1217,7 +1217,6 @@ const en = {
     following: 'Following the game',
     followingBoth: 'Quests are ticked off as the game logs them, and your screenshots show where you are. The app goes on by itself the next time it starts.',
     followingLogs: 'Quests are ticked off as the game logs them. The app goes on by itself the next time it starts.',
-    get: 'On Windows there is an app of its own: it follows the game also while it is behind it, finds the game’s folders by itself, and its Morse keys work in the game without an add-on.',
     download: 'Get the Windows app',
     whileTitle: 'While the app follows the game',
     whileOff: 'The app is not following the game now. Start it under “Get from the game”.',

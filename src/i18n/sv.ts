@@ -1214,7 +1214,6 @@ const sv: Messages = {
     following: 'Följer spelet',
     followingBoth: 'Quests bockas av när spelet loggar dem, och dina skärmdumpar visar var du är. Appen fortsätter av sig själv nästa gång den startar.',
     followingLogs: 'Quests bockas av när spelet loggar dem. Appen fortsätter av sig själv nästa gång den startar.',
-    get: 'För Windows finns en egen app: den följer spelet även när den ligger bakom det, hittar spelets mappar själv, och morsetangenterna fungerar i spelet utan tillägg.',
     download: 'Hämta Windows-appen',
     whileTitle: 'Medan appen följer spelet',
     whileOff: 'Appen följer inte spelet just nu. Starta det under ”Hämta från spelet”.',

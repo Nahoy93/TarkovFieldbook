@@ -196,7 +196,7 @@ describe('an install that does not take', () => {
 
   test('the settings then say where to get it by hand, and the player can still try', async () => {
     await openSettings(s);
-    assert.equal(await s.run(`return document.querySelector('.appver a.btn')?.href`), 'https://github.com/Nahoy93/TarkovFieldbook/releases/latest');
+    assert.equal(await s.run(`return document.querySelector('.appver a.btn')?.href`), 'https://github.com/Nahoy93/TarkovFieldbook/releases');
     await picture(s, 'app-update-stuck');
     await s.click(await s.find('.appver .btns .btn:not(.ghost)'));
     await until('the third install, begun by the player', () => times() === 3, 15000);
@@ -234,7 +234,7 @@ describe('a program built without the key its updates are signed with', () => {
   test('the settings say so, and where new versions are', async () => {
     await openSettings(s);
     assert.equal(await shows(s, '.appver .tgl'), false);
-    assert.equal(await s.run(`return document.querySelector('.appver a.btn')?.href`), 'https://github.com/Nahoy93/TarkovFieldbook/releases/latest');
+    assert.equal(await s.run(`return document.querySelector('.appver a.btn')?.href`), 'https://github.com/Nahoy93/TarkovFieldbook/releases');
     assert.equal(await shows(s, '.banner.appupd'), false);
   });
 });
