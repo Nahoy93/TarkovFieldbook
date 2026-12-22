@@ -38,6 +38,11 @@ export const version = () => /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(join(
 export const tagOf = (v) => `desktop-v${v}`;
 /** The public half of the update key that the program is built with; '' while there is no key. */
 export const builtKey = () => String(JSON.parse(readFileSync(CONFIG, 'utf8')).plugins?.updater?.pubkey ?? '').trim();
+/**
+ * Whether a built program holds a public key. A program is built with its key in it as the text
+ * that tauri.conf.json has the key as, so that text is looked for in the program's file.
+ */
+export const holdsKey = (program, pubkey) => pubkey !== '' && readFileSync(program).includes(Buffer.from(pubkey));
 /** Whether the update key is set up: both halves are there. One half alone is a mistake. */
 export function keySetUp() {
   const [open, locked] = [builtKey() !== '', existsSync(KEY)];
@@ -98,6 +103,17 @@ function build(folder, withoutUpdates) {
     args.push('--config', config);
   }
   tauri(args);
+
+  // The program that was built is asked, not the configuration it was built from: it holds the
+  // update key's public half exactly when it is to update itself. A build to try out that held the
+  // key would install the next release over itself, and a release without it would never update.
+  if (builtKey() && holdsKey(join(DESKTOP, 'target', 'release', 'tarkovfieldbook.exe'), builtKey()) !== updates) {
+    throw new Error(
+      updates
+        ? 'The program that was built does not hold the update key that tauri.conf.json names: it could never update itself.'
+        : 'The program that was built holds the update key, though it was to be built without it: it would install the next release over itself.',
+    );
+  }
 
   const bundles = join(DESKTOP, 'target', 'release', 'bundle', 'nsis');
   const made = readdirSync(bundles).filter((file) => file.endsWith('-setup.exe'));

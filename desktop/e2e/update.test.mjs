@@ -214,6 +214,7 @@ describe('an install that does not take', () => {
   });
 });
 
+// The tests' program is built so, whether the repository has its key or not (run.mjs).
 describe('a program built without the key its updates are signed with', () => {
   let game, app, s;
   before(async () => {

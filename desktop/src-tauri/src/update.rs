@@ -8,6 +8,9 @@
 //!   into this program, made for the very version the answer names;
 //! - a program built without a key asks nobody and installs nothing.
 //!
+//! A build for the end-to-end tests never asks GitHub, whatever key it was built with: it asks the
+//! address a test gives it, or nobody. No test can install a real release on the computer it runs on.
+//!
 //! The site decides when (not while the game seems to be running: src/desktop/update.ts). The
 //! shell decides what. It does not look for the game's process to know whether the game runs: it
 //! tells the site when the game last wrote to its logs, and the site knows of a raid from them.
@@ -72,7 +75,8 @@ pub enum Act {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Way {
     Off,
-    /// From GitHub, by the key built in.
+    /// From GitHub, by the key built in. (A build for the end-to-end tests asks the address a
+    /// test gives it instead, by the key built in all the same.)
     #[cfg(windows)]
     Signed,
     /// A build for the end-to-end tests is told a newer version (TFB_UPDATE) and only notes that
@@ -103,6 +107,10 @@ impl Updates {
         if let Some(version) = std::env::var("TFB_UPDATE").ok().filter(|v| !v.is_empty()) {
             return Self::with(Way::Pretend(version));
         }
+        // A build for the end-to-end tests that is given no address to ask (TFB_UPDATE_URL) asks
+        // nobody: it is as a program built without a key, whatever key it was built with.
+        #[cfg(feature = "e2e")]
+        let signed = signed && std::env::var_os("TFB_UPDATE_URL").is_some_and(|v| !v.is_empty());
         #[cfg(windows)]
         if signed {
             return Self::with(Way::Signed);
@@ -285,11 +293,12 @@ mod signed {
     /// The newer version that is out, if any.
     pub async fn newer(app: &AppHandle) -> Result<Option<Update>, String> {
         let builder = app.updater_builder().timeout(PATIENCE);
-        // The end-to-end tests serve an update from this computer (TFB_UPDATE_URL).
+        // The end-to-end tests serve an update from this computer (TFB_UPDATE_URL). A build for
+        // them asks that address and no other: without one that can be read it does not ask GitHub.
         #[cfg(feature = "e2e")]
         let builder = match std::env::var("TFB_UPDATE_URL").ok().and_then(|url| url.parse().ok()) {
             Some(url) => builder.endpoints(vec![url]).map_err(|why| why.to_string())?,
-            None => builder,
+            None => return Err("TFB_UPDATE_URL is not an address".into()),
         };
         let updater = builder.build().map_err(|why| why.to_string())?;
         updater.check().await.map_err(|why| why.to_string())
@@ -355,7 +364,9 @@ mod tests {
     fn a_program_built_without_a_key_does_not_update_itself() {
         // (A build for the end-to-end tests may be told a pretend version; the tests do not tell it one.)
         assert!(!Updates::new(false).on());
-        assert_eq!(Updates::new(true).on(), cfg!(windows));
+        // One built with a key does, on Windows. A build for the end-to-end tests does only when
+        // a test gives it an address to ask, and nothing gives it one here.
+        assert_eq!(Updates::new(true).on(), cfg!(all(windows, not(feature = "e2e"))));
     }
 
     #[test]

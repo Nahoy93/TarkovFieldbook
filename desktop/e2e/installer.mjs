@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check } from '../ci/minisign.mjs';
-import { sign, tauri, version } from '../ci/release.mjs';
+import { holdsKey, sign, tauri, version } from '../ci/release.mjs';
 import { error as sayError } from '../ci/say.mjs';
 import { buildSite, POLICY, REPO } from './site.mjs';
 
@@ -48,6 +48,9 @@ function run(command, args, options = {}) {
   if (done.error) throw done.error;
   if (done.status !== 0) throw new Error(`${command} ended with ${done.status}`);
 }
+
+/** The program as the two builds below leave it, before it is packed into an installer. */
+const BUILT = join(desktop, 'target', 'debug', 'tarkovfieldbook.exe');
 
 /** The installer built of a version. */
 function setup(version) {
@@ -89,6 +92,9 @@ try {
   const older = join(work, 'older.json');
   writeFileSync(older, JSON.stringify({ version: OLDER, app: { security: { csp: POLICY } }, plugins: { updater: { pubkey } } }));
   tauri(['build', '--debug', '--ci', '--features', 'e2e', '--config', older]);
+  // Each build holds this run's key, whatever key the repository has: a release's build is asked
+  // the same of its own key (ci/release.mjs), and here that question is seen to find a key.
+  if (!holdsKey(BUILT, pubkey)) throw new Error('The older version was built without the key made for this run.');
   run(setup(OLDER), ['/S']);
   if (installed('DisplayVersion') !== OLDER) throw new Error(`The older version did not install: Windows lists version ${installed('DisplayVersion')}.`);
 
@@ -96,6 +102,7 @@ try {
   const newer = join(work, 'newer.json');
   writeFileSync(newer, JSON.stringify({ plugins: { updater: { pubkey } } }));
   tauri(['build', '--debug', '--ci', '--config', newer]);
+  if (!holdsKey(BUILT, pubkey)) throw new Error('The newer version was built without the key made for this run.');
   const signed = setup(NEWER);
   const signature = sign({ file: signed, version: NEWER, key, password });
   if (check(readFileSync(signed), signature, pubkey).version !== NEWER || !existsSync(`${signed}.sig`)) throw new Error(`The newer installer was not signed for version ${NEWER}.`);

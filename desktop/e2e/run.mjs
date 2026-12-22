@@ -14,6 +14,8 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { builtKey, holdsKey } from '../ci/release.mjs';
+import { BINARY } from './app.mjs';
 import { buildSite, POLICY, REPO } from './site.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -35,10 +37,18 @@ function sh(command, args, options = {}) {
 
 if (!process.env.TFB_KEEP && !flags.includes('--keep')) {
   buildSite();
+  // The tests' program is built without the key that updates are signed with, whether the
+  // repository has its key or not: a test tells it of a newer version itself (TFB_UPDATE), and the
+  // program a test starts must never ask GitHub for one and install it.
+  const config = { app: { security: { csp: POLICY } }, plugins: { updater: { pubkey: '' } } };
   sh('cargo', ['build', '-p', 'tarkovfieldbook', '--features', 'e2e'], {
     cwd: join(REPO, 'desktop'),
-    env: { ...process.env, TAURI_CONFIG: JSON.stringify({ app: { security: { csp: POLICY } } }) },
+    env: { ...process.env, TAURI_CONFIG: JSON.stringify(config) },
   });
+  if (holdsKey(BINARY, builtKey())) {
+    console.error('The program for the tests was built with the update key in it: it is to be built without (see above).');
+    process.exit(1);
+  }
 }
 
 if (flags.includes('--build')) process.exit(0);
