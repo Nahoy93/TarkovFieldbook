@@ -35,6 +35,16 @@ The owner chose "Tauri som visar sidan" on a card, and ticked seven of fifteen i
 - **The key is made by a workflow, not by the owner on a computer:** the private half is kept in the repository locked by a password that only GitHub and the owner hold, so the owner pastes one password once and handles no key file.
 - **No hint on the site.** A section in the settings that told visitors in a browser on Windows that the app exists was written and taken out again before the pull request: the owner had not been asked, and before a first release its link led to an empty list. Inside the program, the link to new versions goes to the list of releases and not to `.../releases/latest`, which answers "not found" until something is released.
 
+## After the key was made (22 Dec 2026)
+
+The owner merged the pull request (#25) and made the update key. The run that was to release version 0.1.0 failed in its tests and released nothing: two sets of tests had only ever run in a repository without a key (`.10x/reviews/2026-12-22-qa-report.md`, findings 8 and 9). What changed:
+
+- `desktop/ci/ci.test.mjs` takes the key out of its copy of the configuration, so it tests the making of a key the same way before and after the repository has one.
+- `desktop/e2e/run.mjs` builds the program for the tests without the key and stops if the built program holds it.
+- `desktop/src-tauri/src/update.rs`, in the tests' flavour only (`e2e`): the program asks for a newer version only at the address a test gives it, and never GitHub. The program players get is the same code as before.
+- `desktop/ci/release.mjs` asks the built program whether it holds the key (`holdsKey`): a release must, a build to try out must not. `desktop/e2e/installer.mjs` asks its two installers' programs the same about the key of that run.
+- `desktop/e2e/installer/update.test.mjs` has a fifth test: the installed test build, given no address, asks nobody.
+
 ## Trade-offs, debts and risks
 
 - **The game itself was never run.** Everything about its logs comes from the site's existing parser, the owner's earlier log lines and what TarkovMonitor documents; the pretend game in the tests writes the same lines. The owner's first run is the real test.
@@ -53,5 +63,5 @@ The owner chose "Tauri som visar sidan" on a card, and ticked seven of fifteen i
 
 - Vitest: 537 (the site, with the shell in memory).
 - Rust: 46 in `core`, 20 in the shell, on Linux and Windows.
-- `desktop/ci/ci.test.mjs`: 15 (the key, the signature, the release, when a release is made).
-- End to end, in the built program: 51 in 13 suites on Linux here and on GitHub, the same on Windows on GitHub, and 4 more there with real installers.
+- `desktop/ci/ci.test.mjs`: 16 (the key, the signature, the release, when a release is made, whether a built program holds the key).
+- End to end, in the built program: 51 in 13 suites on Linux here and on GitHub, the same on Windows on GitHub, and 5 more there with real installers.

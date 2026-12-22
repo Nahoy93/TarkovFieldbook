@@ -86,10 +86,13 @@ after(async () => {
   site?.close();
 });
 
-/** Starts the installed program as a player does, with a data folder of its own and no game on the computer. */
-function start(game) {
+/**
+ * Starts the installed program as a player does, with a data folder of its own and no game on the
+ * computer. It is told to ask this computer for a newer version, unless `env` says otherwise.
+ */
+function start(game, env = {}) {
   const child = spawn(program(), [], {
-    env: { ...process.env, TFB_SITE: site.url, TFB_DATA: game.data, TFB_LOGS: '', TFB_SHOTS: '', TFB_UPDATE_URL: updates.url },
+    env: { ...process.env, TFB_SITE: site.url, TFB_DATA: game.data, TFB_LOGS: '', TFB_SHOTS: '', TFB_UPDATE_URL: updates.url, ...env },
     detached: true,
     stdio: 'ignore',
   });
@@ -107,6 +110,26 @@ describe('an installed program and a newer version that is out', () => {
     assert.ok(existsSync(program()), program());
     assert.ok(program().toLowerCase().startsWith(process.env.LOCALAPPDATA.toLowerCase()), `installed for this user only: ${program()}`);
     assert.ok(!program().toLowerCase().includes('\\temp\\'), 'not in a temporary folder');
+  });
+
+  test('told no address to ask, the tests’ build asks nobody: a test never reaches GitHub, or installs from it', async () => {
+    const game = new Game();
+    const askedBefore = updates.asked.length;
+    const pid = start(game, { TFB_UPDATE_URL: '' });
+    try {
+      await until('the program to have started', () => wrote(game, 'pid.txt') !== '', 60_000, 500);
+      // Well past the moment a program that updates itself asks, a few seconds after its start.
+      await sleep(15_000);
+      assert.equal(wrote(game, 'update-errors.txt'), '', 'it asked nobody, so no answer could fail');
+      assert.equal(remembered(game).newer ?? null, null, 'it heard of no newer version');
+      assert.equal(remembered(game).tried ?? null, null, 'and began no install');
+      assert.equal(updates.asked.length, askedBefore, 'this computer was not asked either');
+      assert.equal(listed('DisplayVersion'), OLDER);
+      assert.ok(alive(pid), 'the program runs on');
+    } finally {
+      stopAll();
+      game.remove();
+    }
   });
 
   test('an installer that was changed on the way is refused: its signature does not fit', async () => {

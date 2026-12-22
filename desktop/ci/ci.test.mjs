@@ -7,24 +7,31 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { makeKey, weak } from './key.mjs';
 import { check } from './minisign.mjs';
-import { DESKTOP, INSTALLER, REPOSITORY, notes, sign, signRelease } from './release.mjs';
+import { DESKTOP, INSTALLER, REPOSITORY, holdsKey, notes, sign, signRelease } from './release.mjs';
 import { decide } from './scope.mjs';
 
 const PASSWORD = 'Qm7!vT2#rK9@xL4$wN8%zP3^hB6&jD5*';
 const work = mkdtempSync(join(tmpdir(), 'tfb-ci-test-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 
+/**
+ * The program's configuration as it is before the update key is made: the repository's own, with
+ * no public key in it. The repository's has that key from the day it is made, and these tests make
+ * keys of their own, so they are the same tests before that day and after it.
+ */
+const withoutKey = () => readFileSync(join(DESKTOP, 'src-tauri', 'tauri.conf.json'), 'utf8').replace(/("pubkey"\s*:\s*)"[^"]*"/, '$1""');
+
 /** A folder with a copy of the program's configuration, without a key. */
 function fresh(name) {
   const folder = mkdtempSync(join(work, `${name}-`));
   const configFile = join(folder, 'tauri.conf.json');
-  copyFileSync(join(DESKTOP, 'src-tauri', 'tauri.conf.json'), configFile);
+  writeFileSync(configFile, withoutKey());
   return { folder, configFile, keyFile: join(folder, 'update.key') };
 }
 const pubkeyOf = (configFile) => JSON.parse(readFileSync(configFile, 'utf8')).plugins.updater.pubkey;
@@ -56,14 +63,24 @@ describe('the update key', () => {
     test('its public half is in the configuration, which is otherwise as it was', () => {
       assert.equal(pubkeyOf(at.configFile), pubkey);
       assert.match(Buffer.from(pubkey, 'base64').toString(), /^untrusted comment: minisign public key: [0-9A-F]+\n/);
-      const before = readFileSync(join(DESKTOP, 'src-tauri', 'tauri.conf.json'), 'utf8');
-      assert.equal(readFileSync(at.configFile, 'utf8').replace(JSON.stringify(pubkey), '""'), before);
+      assert.equal(readFileSync(at.configFile, 'utf8').replace(JSON.stringify(pubkey), '""'), withoutKey());
     });
 
     test('its private half is locked: it is not the key itself, and the password is not in it', () => {
       const locked = readFileSync(at.keyFile, 'utf8');
       assert.match(Buffer.from(locked, 'base64').toString(), /^untrusted comment: rsign encrypted secret key\n/);
       assert.ok(!locked.includes(PASSWORD) && !Buffer.from(locked, 'base64').toString('latin1').includes(PASSWORD));
+    });
+
+    test('a built program is known to hold it, or not, by the key’s own text in the program', () => {
+      const program = join(at.folder, 'program.exe');
+      const around = Buffer.alloc(64, 7);
+      writeFileSync(program, Buffer.concat([around, Buffer.from(pubkey), around]));
+      assert.equal(holdsKey(program, pubkey), true);
+      assert.equal(holdsKey(program, makeKey({ password: PASSWORD, ...fresh('unheld') })), false, 'another key is not this one');
+      writeFileSync(program, Buffer.concat([around, Buffer.from(pubkey.slice(1)), around]));
+      assert.equal(holdsKey(program, pubkey), false, 'most of the key is not the key');
+      assert.equal(holdsKey(program, ''), false, 'no key is held by no program');
     });
 
     test('a second key is never made', () => {

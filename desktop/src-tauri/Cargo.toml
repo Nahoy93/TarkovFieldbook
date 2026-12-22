@@ -49,5 +49,6 @@ windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"]
 # the environment (TFB_SITE, TFB_DATA, TFB_LOGS, TFB_SHOTS, TFB_PICK), the test site is let in when
 # the program starts, two of it may run side by side (TFB_BESIDE), and an update is pretended
 # (TFB_UPDATE, and TFB_UPDATE_FAILS for one that does not take) or asked for on this computer
-# (TFB_UPDATE_URL). A release is never built with it (the workflow checks).
+# (TFB_UPDATE_URL): such a build never asks GitHub for one. A release is never built with it (the
+# workflow checks).
 e2e = ["tauri/dynamic-acl"]
