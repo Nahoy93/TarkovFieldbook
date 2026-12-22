@@ -23,11 +23,13 @@ The results are in `.10x/reviews/2026-12-22-qa-report.md`. What was decided:
 - **Every wait has a limit and says what it waited for**, and each test writes its name as it begins. A run's log cannot be read from where this was built; failures are read as annotations on the run.
 - **A test does not assume that the window has the keyboard.** It looks.
 - **A test does not assume the computer's language.** The app speaks Swedish on a Swedish computer; where a test reads the app's words it accepts both languages. The tests were run in both.
+- **No test depends on whether the repository has its update key.** The tests of the key make keys of their own in a copy of the configuration with the key taken out; the program for the end-to-end tests is built without the key (and the build is checked for it); the installers of the update test get a key made for that run. The first release run failed because this was not so (the QA report, finding 8).
+- **A build for the tests never asks GitHub for a newer version.** A test tells it of one (`TFB_UPDATE`) or gives it an address on the same computer to ask (`TFB_UPDATE_URL`); with neither it asks nobody, whatever key it was built with. So no test can install a real release on the computer it runs on.
 - **After a failure only what failed is run again** (`node e2e/run.mjs --keep update` runs the files with "update" in the name, with the last builds).
 
 ## Not covered, and why
 
-The real game's log lines, the anti-cheat, Windows' own notifications, the Morse keys in front of the real game, the save dialog of a backup, two computers over the real sync server, and the first release from `main`. Each is on the owner's list in `.10x/handoff.md`.
+The real game's log lines, the anti-cheat, Windows' own notifications, the Morse keys in front of the real game, the save dialog of a backup, two computers over the real sync server, and the job that signs and publishes the first release from `main` (the key was made on 22 Dec 2026). Each is on the owner's list in `.10x/handoff.md`.
 
 ## Debts
 

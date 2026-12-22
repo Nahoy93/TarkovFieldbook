@@ -4,11 +4,11 @@
 
 **Feature:** the Windows app (`windows-app`). What was built: `.10x/decisions/sde/windows-app.md`. How to use, build and release it: `desktop/README.md`. Reviews: `.10x/reviews/2026-12-22-qa-report.md`, `.10x/reviews/2026-12-17-security-review.md`.
 
-**State:** everything the owner chose is built and in a pull request from `claude/project-thread-mbn60r`: the program, the improvements W1, W2, W3, W6, W7, W8 and W12, and the workflows. Every automated test passes on Linux and on Windows (the QA report). Merging releases nothing by itself.
+**State (22 Dec 2026, evening):** everything the owner chose is on `main` (#25, merged by the owner) and the site is deployed with it. The owner made the update key the same evening (the commit `9aa0260`). The run that was to release version 0.1.0 failed in its tests and released nothing: the tests had only ever run without a key in the repository (the QA report, findings 8 and 9). The fix is in a second pull request from `claude/project-thread-mbn60r`; it changes tests, the tests' flavour of the program and the release's own checks, and nothing in the program players get. **Merging it is what releases `desktop-v0.1.0`**: the run on `main` then tests, builds, signs and publishes by itself, in about 20 minutes.
 
 **What only the owner can do, in this order**
 
-1. **Merge the pull request.** The program shows the published site, so the site needs the new code before the program can follow anything. Merging releases nothing. A visitor in a browser sees one new thing: the switch for the own position on other devices (W8).
+1. **Merge the pull request.** Done (#25). The program shows the published site, so the site needed the new code before the program could follow anything. A visitor in a browser sees one new thing: the switch for the own position on other devices (W8).
 2. **Try it with the real game** (it could not be run where this was built). Install the trial build: the artifact `TarkovFieldbook-setup.exe` of the newest run of "Windows app" (Windows warns once: "Mer info", "Kör ändå"). A trial build never updates itself. Then, in this order:
    - The first start: the intro, then "Appen hittade spelet. Ska den följa det?" Answer "Följ spelet". Inställningar, Windows-appen shows the two folders it found.
    - Start the game. In the menu nothing shows yet. Start a raid (a practice raid should be enough; it gives no "match found" notification): the chip at the top should say that a map loads, that a match is found, the countdown, and then the raid with a clock; the map page should open the raid's map, and the app should be in the game mode played.
@@ -18,13 +18,15 @@
    - Share with a friend (or a second device through "Lägg till en enhet"): progress, the position in a raid, and the chat. With the app behind the game, Ctrl+Shift+1, 2 and 3 key a dot, a dash and send.
    - Close the app and start it again: it should follow by itself, with nothing to click.
    - Anything the game logs differently than expected shows as a chip that stays idle or a map that does not open: the log lines of that moment are what is needed to fix it (the session folder's `application` log).
-3. **Make the update key, once** (`desktop/README.md`, "The update key, made once"): the environment `release` limited to `main`, the secret `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from a password manager (32 characters or more, kept), then run the workflow "Windows app: make the update key". It commits the key and starts the first release. Without it: a run of "Windows app" by hand on `main` with "a release that does not update itself".
+3. **Make the update key, once** (`desktop/README.md`, "The update key, made once"). Done on 22 Dec 2026: the key is in the repository, locked with the owner's password. The password must be kept: without it no update can be signed again.
+4. **Merge the fix** (the second pull request), which releases `desktop-v0.1.0`. From then on a release is made by raising `version` in `desktop/Cargo.toml` on `main`.
 
 **For whoever works on it next**
 
 - The rules that must hold are in `desktop/README.md` ("What the program does, and what it never does") and are checked by `desktop/ci/promises.mjs`.
 - The bridge is only added to; the site's content policy must never name `ipc:` or `http://ipc.localhost` (ADR-002).
 - A new version of the program is released by raising `version` in `desktop/Cargo.toml` on `main`. The site inside it needs no release.
+- The tests must pass whether the repository has its update key or not, and a build for the tests never asks GitHub for a newer version (`.10x/decisions/qa/windows-app.md`).
 - A run's log cannot be read from the sandbox this was built in: failures are annotations on the run (`gh api repos/Nahoy93/TarkovFieldbook/check-runs/<job id>/annotations`).
 - Not built, because the owner did not choose them: W4, W5, W9, W10, W11, W13, W14, W15. Nothing new is added without asking.
 - Taken out before the pull request, because the owner had not been asked: a section in the settings that told visitors in a browser on Windows that the app exists. Offered at the handover. If it is wanted, it should show only once a release exists, since its link leads to the list of releases.
