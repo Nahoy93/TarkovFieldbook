@@ -30,6 +30,7 @@ import {
   type Share,
 } from './merge.ts';
 import { watchPosition } from './position.ts';
+import { deleteSpot, resetSpot, retrySpot, shareWithDevices } from './spot.ts';
 import { useSync, type Friend, type SyncStatus } from './state.ts';
 
 /** How long after a change it is sent, and how often the other devices and the friends are read. */
@@ -193,6 +194,8 @@ async function round() {
   await pushShares();
   setStatus(useSync.getState().me || useSync.getState().shares.length ? 'ok' : 'off');
   void ensureRoom();
+  // The server answers: a position for the player's own devices that could not be written is tried again.
+  void retrySpot();
 }
 
 /** Syncs now, one round at a time; a call during a round runs one more after it. */
@@ -273,12 +276,13 @@ export function watchProgress() {
 /**
  * The player's position from their screenshots, for the shares (null: none): written a moment
  * later, when friends may see it; once gone, at once, so friends stop seeing it even if the app
- * closes right after.
+ * closes right after. The player's own devices get it at once (sync/spot.ts).
  */
 export function setPosition(position: SharedPosition | null) {
   const s = useSync.getState();
   if (JSON.stringify(s.position) === JSON.stringify(position)) return;
   useSync.setState({ position });
+  void shareWithDevices(position);
   if (!s.sharePosition || !s.shares.length) return;
   if (positionTimer) clearTimeout(positionTimer);
   positionTimer = null;
@@ -321,6 +325,8 @@ export function turnOn() {
 
 /** This device stops syncing; the others go on, and go on writing the shares and the chat (this device no longer does). */
 export function leave() {
+  // A position this device wrote for the player's other devices goes with it.
+  void shareWithDevices(null);
   useSync.setState({ me: null, shares: [], sent: {}, room: null, status: 'off', dirty: false });
 }
 
@@ -328,6 +334,7 @@ export function leave() {
 export async function deleteAll(): Promise<void> {
   const s = useSync.getState();
   if (s.me) await deleteRecord(s.me.id, s.me.token);
+  if (s.me) await deleteSpot(s.me.key).catch(() => undefined);
   for (const share of s.shares) await deleteRecord(share.id, share.token);
   if (s.room) await deleteRoom(s.room.id, s.room.token);
   const at = new Date().toISOString();
@@ -507,6 +514,7 @@ export function toggleFriend(id: string) {
 
 /** For the tests: the engine as if the app had just started. */
 export function resetEngine() {
+  resetSpot();
   edits = 0;
   applying = false;
   if (pushTimer) clearTimeout(pushTimer);

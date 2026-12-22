@@ -1020,14 +1020,27 @@ a.chip:hover {
   color: color-mix(in oklab, var(--warn) 70%, var(--tx));
   font-size: 13.5px;
 }
-.main.fill .banner {
+.banners {
+  display: contents;
+}
+/* Over the map the notes lie in one stack at the top, so that two at once do not cover each other. */
+.main.fill .banners {
   position: absolute;
   z-index: 600;
   left: 50%;
   top: 8px;
-  margin: 0;
   transform: translateX(-50%);
-  max-width: min(640px, 90%);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  width: min(640px, 90%);
+  /* The stack is as wide as its widest note may be: the map beside a narrower note stays in reach. */
+  pointer-events: none;
+}
+.main.fill .banner {
+  margin: 0;
+  max-width: 100%;
+  pointer-events: auto;
   /* Over the map the soft colour lies on a solid one, so the map does not show through. */
   background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--s1);
 }
@@ -1044,27 +1057,25 @@ a.chip:hover {
   flex: 1 1 240px;
 }
 .main.fill .banner.upd {
-  width: max-content;
   background: linear-gradient(var(--ac-soft), var(--ac-soft)), var(--s1);
 }
 /* On the map, below its own bars at the top (raid mode, the position), so their buttons stay in reach. */
-.main.fill:has(.raidbar, .mechip) > .banner {
+.main.fill:has(.raidbar, .mechip) > .banners {
   top: 66px;
 }
-.main.fill:has(.raidbar):has(.mechip) > .banner {
+.main.fill:has(.raidbar):has(.mechip) > .banners {
   top: 118px;
 }
 /* On a phone, across the page, and beside the map's buttons rather than over them. */
 @media (max-width: 900px) {
-  .main.fill .banner,
-  .main.fill .banner.upd {
+  .main.fill .banners {
     left: 8px;
     right: 8px;
     width: auto;
-    max-width: none;
     transform: none;
+    justify-items: stretch;
   }
-  .main.fill:has(.mtools) .banner {
+  .main.fill:has(.mtools) .banners {
     right: 72px;
   }
 }
@@ -2978,6 +2989,8 @@ details.newdata[open] > summary {
   gap: 8px;
   width: 100%;
   min-height: 36px;
+  /* Room for the line that says what became of the key in the game. */
+  padding: 3px 0;
 }
 .chatset .keyrow .grow {
   flex: 1;
@@ -3037,4 +3050,120 @@ details.newdata[open] > summary {
   color: var(--ac);
   font: 600 13px/1.4 ui-monospace, monospace;
   letter-spacing: 0.08em;
+}
+
+/* The Windows app: the game's folders in the settings (where each is, how it was found, how to change it). */
+.deskrow {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ln);
+}
+.deskrow code {
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+/* … and the Morse keys in the game: the three fixed ones, and what became of each key. */
+.chatset .keylist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 6px;
+}
+.chatset .keylist li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chatset .keylist .grow {
+  flex: 1;
+  margin-left: 4px;
+}
+.keystate {
+  color: var(--tx2);
+  white-space: nowrap;
+}
+.keyrow .keystate {
+  display: block;
+}
+.keystate.got {
+  color: var(--ok);
+}
+.keystate.busy,
+.keystate.refused {
+  color: var(--warn);
+}
+
+/* The Windows app: what the game is doing, in place of the live chip (a map loads, the queue, the raid and its clock). */
+.livechip.raid {
+  border-color: color-mix(in oklab, var(--ac) 50%, transparent);
+  background: color-mix(in oklab, var(--ac) 14%, transparent);
+  color: var(--ac);
+  text-decoration: none;
+  white-space: nowrap;
+  min-width: 0;
+}
+.livechip.raid .dot {
+  background: var(--ac);
+}
+.livechip.raid .where {
+  color: var(--tx);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.livechip.raid .clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--tx);
+}
+a.livechip.raid:hover {
+  background: color-mix(in oklab, var(--ac) 22%, transparent);
+}
+.banner.raidask .sel {
+  flex: none;
+  max-width: 240px;
+}
+/* The settings' switches of the Windows app, one under the other, and the maps the player named. */
+.sec > .tgl {
+  justify-self: start;
+  text-align: left;
+}
+.named {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.named li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The program's version: a newer one to install, and whether new ones install by themselves. */
+.appver {
+  display: grid;
+  gap: 8px;
+}
+/* Old screenshots: the days to keep them, and the question before the first ones go. */
+.tidyrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.tidyrow > span {
+  flex: 1 1 220px;
+}
+.tidyrow .sel {
+  flex: none;
+}
+.tidyask {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r2);
+  background: var(--warn-soft);
 }

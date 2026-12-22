@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetDesktop, useDesktop } from '../desktop/state.ts';
+import { fakeShell } from '../desktop/testing.ts';
 import { savedFolder, setFollowing, wasFollowing, type LogsFolder } from './logsFolder.ts';
 import { clearShot, followShots, resumeShots, stopShots, useShots } from './shots.ts';
 
@@ -35,6 +37,8 @@ afterEach(() => {
   stopShots();
   localStorage.clear();
   vi.useRealTimers();
+  delete (window as { __tfbShell?: unknown }).__tfbShell;
+  resetDesktop();
 });
 
 describe('following the Screenshots folder', () => {
@@ -157,5 +161,85 @@ describe('following the Screenshots folder', () => {
     vi.mocked(savedFolder).mockResolvedValue(folder([shot('20-21')], { now: 'granted', asked: 'granted' }));
     await resumeShots();
     expect(useShots.getState()).toMatchObject({ on: false, resume: null });
+  });
+});
+
+describe('following the Screenshots folder in the Windows app', () => {
+  it('follows the folder its shell knows, asks nothing, and shows a screenshot the moment the shell says one came', async () => {
+    const shell = fakeShell({ shots: [shot('18-02'), shot('20-21')] });
+    await followShots();
+    expect(picker).not.toHaveBeenCalled();
+    expect(shell.calls('pick')).toEqual([]);
+    expect(useShots.getState()).toMatchObject({ on: true, folder: 'Screenshots', found: 2, shot: { name: shot('20-21') }, resume: null });
+    expect(wasFollowing('shots')).toBe(true);
+
+    // The game is in front and the page's own timers are slow: the shell says when a screenshot came.
+    shell.game.shots!.push(shot('20-31'));
+    shell.tell({ t: 'shots' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useShots.getState()).toMatchObject({ found: 3, shot: { name: shot('20-31') } });
+
+    // While nothing changed the shell is asked with the last listing's stamp, and answers "the same".
+    const before = shell.calls('list').length;
+    shell.tell({ t: 'shots' });
+    shell.tell({ t: 'logs' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shell.calls('list')).toHaveLength(before + 1);
+    expect(shell.calls('list').at(-1)).toMatchObject({ what: 'shots', stamp: expect.any(String) });
+    expect(useShots.getState()).toMatchObject({ found: 3, shot: { name: shot('20-31') } });
+
+    // Stopped: the shell is no longer listened to.
+    stopShots();
+    shell.game.shots!.push(shot('20-33'));
+    shell.tell({ t: 'shots' });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(useShots.getState().on).toBe(false);
+  });
+
+  it('follows the folder again at the next start, with no click', async () => {
+    fakeShell({ shots: [shot('20-21')] });
+    setFollowing(true, 'shots');
+    await resumeShots();
+    expect(useShots.getState()).toMatchObject({ on: true, resume: null, shot: { name: shot('20-21') } });
+    expect(picker).not.toHaveBeenCalled();
+  });
+
+  it('follows a folder the game has not made yet', async () => {
+    const shell = fakeShell({ shots: [] });
+    await followShots();
+    expect(useShots.getState()).toMatchObject({ on: true, found: 0, shot: null });
+    shell.game.shots!.push(shot('20-31'));
+    shell.tell({ t: 'shots' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useShots.getState().shot?.name).toBe(shot('20-31'));
+  });
+
+  it('lets the player pick another folder in Windows’ own picker, and starts nothing when it is closed', async () => {
+    const shell = fakeShell({ shots: [shot('20-21')], picks: { shots: [shot('20-25')] } });
+    await followShots(true);
+    expect(shell.calls('pick')).toEqual([{ kind: 'shots' }]);
+    expect(useShots.getState().shot?.name).toBe(shot('20-25'));
+    expect(useDesktop.getState().shots).toMatchObject({ chosen: true });
+
+    stopShots();
+    shell.game.picks = {};
+    await expect(followShots(true)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(useShots.getState().on).toBe(false);
+  });
+
+  it('asks for a folder when the shell knows none, and stops offering when that fails', async () => {
+    const shell = fakeShell({ shots: null, picks: { shots: [shot('20-21')] } });
+    await followShots();
+    expect(shell.calls('pick')).toEqual([{ kind: 'shots' }]);
+    expect(useShots.getState().on).toBe(true);
+
+    stopShots();
+    resetDesktop();
+    shell.game.shots = null;
+    shell.game.picks = {};
+    setFollowing(true, 'shots');
+    await resumeShots();
+    expect(useShots.getState().on).toBe(false);
+    expect(wasFollowing('shots')).toBe(false);
   });
 });

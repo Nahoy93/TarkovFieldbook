@@ -1,12 +1,13 @@
 /**
  * Countdowns in the hideout: a level being built, or something being made. When one is done the app
- * says so, with a notification from the system where the browser allows it. Only while the app is
- * open: a web page cannot wake itself, so a countdown that ends while it is closed is told at the
- * next start.
+ * says so, with a notification from the system where the browser allows it (the Windows app shows
+ * Windows' own, and asks nothing). Only while the app is open: a web page cannot wake itself, so a
+ * countdown that ends while it is closed is told at the next start.
  */
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import type { GameMode } from '../data/types.ts';
+import { ask, inShell } from '../desktop/bridge.ts';
 import i18n from '../i18n/index.ts';
 import { MODES, parseTimerKey, type Profile, type Timer } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
@@ -37,6 +38,7 @@ const LONGEST = 2 ** 31 - 1;
 export type NotifyState = 'on' | 'ask' | 'off' | 'apple' | 'none';
 
 function notifyState(): NotifyState {
+  if (inShell()) return 'on';
   if (typeof Notification === 'undefined') return typeof navigator !== 'undefined' && appleDevice() && !installed() ? 'apple' : 'none';
   return Notification.permission === 'granted' ? 'on' : Notification.permission === 'denied' ? 'off' : 'ask';
 }
@@ -45,7 +47,7 @@ export const useNotify = create<{ state: NotifyState }>(() => ({ state: notifySt
 
 /** Asks the browser for notifications. It needs a click, so it is asked when a countdown starts. */
 export function askToNotify() {
-  if (typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+  if (inShell() || typeof Notification === 'undefined' || Notification.permission !== 'default') return;
   void Notification.requestPermission().then(
     () => useNotify.setState({ state: notifyState() }),
     () => undefined,
@@ -91,9 +93,15 @@ export function untold(profiles: Record<GameMode, Profile>): Untold[] {
 
 /**
  * A notification from the system, through the service worker where there is one (Android needs that),
- * when the player allowed them (the hideout's countdowns ask; the chat uses them once allowed).
+ * when the player allowed them (the hideout's countdowns ask; the chat uses them once allowed). The
+ * Windows app's shell shows it as a Windows notification.
  */
 export async function notify(title: string, tag: string, body?: string) {
+  if (inShell()) {
+    // Too many in a minute, or Windows has them turned off: the message in the app is enough.
+    await ask('notify', { title, ...(body && { body }) }).catch(() => undefined);
+    return;
+  }
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const options: NotificationOptions = { tag, icon: `${import.meta.env.BASE_URL}icons/icon-192.png`, lang: i18n.language, ...(body && { body }) };
   try {

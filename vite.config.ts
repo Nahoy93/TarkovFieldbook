@@ -19,6 +19,12 @@ export function syncOrigin(url: string | undefined): string {
  * has one, with its WebSockets for the chat (named both ways: older browsers check the wss: address).
  * A new picture source must be added here. Inline style attributes stay allowed: Leaflet's markers
  * and the map legend set colours in their markup.
+ *
+ * The policy must not name the Windows app's own addresses (ipc: and http://ipc.localhost). The
+ * app's shell (desktop/) lets only this site's pages call it, and it knows the page's whole address
+ * only when the call comes as a message; a call sent to those addresses tells it the origin alone,
+ * which is not enough to tell this site from another on the same host, so the shell refuses it.
+ * Blocked here, the call is sent as a message instead (scripts/policy.test.ts).
  */
 export const contentPolicy = (sync = '') =>
   [

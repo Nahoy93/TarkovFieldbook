@@ -19,6 +19,8 @@ import { tabPanel } from '../app/tabs.ts';
 import { wikiThumb } from '../data/pictures.ts';
 import type { GameMap } from '../data/types.ts';
 import { isCurrency, type ItemNeed } from '../domain/items.ts';
+import { useRaidMapId } from '../desktop/game.ts';
+import { useDesktopPrefs } from '../desktop/prefs.ts';
 import { useFormat } from '../format.ts';
 import { boxType, defaultLayers, glyphSvg, LAYERS, type LayerId } from '../map/layers.ts';
 import { lootAt, lootByPlace, markerPlaces, placeKey } from '../map/loot.ts';
@@ -28,6 +30,7 @@ import { useStore } from '../state/store.ts';
 import { syncServer } from '../sync/api.ts';
 import { anyFriendPlaced, friendColor, friendsDone, friendsHere, friendsOnMap, nameList, POSITIONS_EVERY, useFriendQuests, type TheirQuest } from '../sync/friends.ts';
 import { mapShown } from '../sync/position.ts';
+import { useSpot, useSpotReading } from '../sync/spot.ts';
 import { useSync } from '../sync/state.ts';
 import { FriendDots } from '../app/FriendDots.tsx';
 import type { MapControls, Mate, Me, Placed, Sel } from './LMap.tsx';
@@ -45,7 +48,14 @@ type Tab = 'quests' | 'bring' | 'items' | 'about';
 export default function MapPage({ mapId }: { mapId?: string }) {
   const m = useM();
   const info = m.maps.find((x) => x.map.id === mapId);
-  const best = m.maps.find((x) => x.quests.length && x.plan) ?? m.maps.find((x) => x.plan) ?? m.maps[0];
+  // The Windows app knows the map of the raid the game is in: the map page opens there (if the player wants).
+  const raidMapId = useRaidMapId((id) => m.map.has(id));
+  const followRaid = useDesktopPrefs((p) => p.followRaid);
+  const best =
+    (followRaid && raidMapId ? m.maps.find((x) => x.map.id === raidMapId) : undefined) ??
+    m.maps.find((x) => x.quests.length && x.plan) ??
+    m.maps.find((x) => x.plan) ??
+    m.maps[0];
   useEffect(() => {
     if (!info && best) replace('map', best.map.id);
   }, [info, best]);
@@ -137,10 +147,21 @@ function MapView({ info }: { info: MapInfo }) {
 
   // Where the player is, from their newest screenshot in the game (a computer with Chrome or Edge).
   const shots = useShots();
+  // A raid whose map the app knows (the Windows app): the player is on that map and no other.
+  const raidMapId = useRaidMapId((id) => m.map.has(id));
+  const elsewhere = !!raidMapId && raidMapId !== mapId;
+  // Where another of the player's devices places them (the computer that plays), while this one
+  // does not: so a phone shows the map beside the screen.
+  const devices = useSync((s) => !!s.me && s.ownDevices && s.status !== 'gone') && !!syncServer();
+  useSpotReading(devices && !shots.on);
+  const spot = useSpot((s) => s.pos);
+  const far = devices && !shots.on ? spot : null;
   const me: Me | null = useMemo(() => {
-    const placed = plan && shots.shot ? placeShot(plan, shots.shot) : null;
-    return placed && shots.shot ? { ...placed, key: shots.shot.name, label: t('map.you') } : null;
-  }, [plan, shots.shot, t]);
+    const placed = plan && shots.shot && !elsewhere ? placeShot(plan, shots.shot) : null;
+    if (placed && shots.shot) return { ...placed, key: shots.shot.name, label: t('map.you') };
+    const there = plan && far?.mapId === mapId ? placeShot(plan, far) : null;
+    return there && far ? { ...there, key: `far:${far.at}:${far.x}:${far.z}`, label: t('map.you') } : null;
+  }, [plan, shots.shot, elsewhere, far, mapId, t]);
   const canShow = !!plan?.position && canFollow();
   // The map shown places the player's new screenshots for friends, also after the page is left.
   useEffect(() => mapShown(mapId, plan), [mapId, plan]);
@@ -425,6 +446,20 @@ function MapView({ info }: { info: MapInfo }) {
           <button type="button" className="btn ghost ic sm" onClick={stopShots} aria-label={t('map.meStop')} title={t('map.meStop')}>
             <Ico n="close" className="sm" />
           </button>
+        </div>
+      )}
+      {/* The player's other device places them: here, or on another map that is one tap away. */}
+      {far && !(shots.resume && canShow) && (far.mapId === mapId ? !!me : m.map.has(far.mapId)) && (
+        <div className="ovl float mechip" role="status" style={chipAt}>
+          <span className={`medot${me ? '' : ' off'}`} />
+          <span className="grow">
+            {far.mapId === mapId ? t('map.meFar', { time: format.when(far.at) }) : t('map.meFarElsewhere', { map: m.map.get(far.mapId)?.name ?? far.mapId })}
+          </span>
+          {far.mapId !== mapId && (
+            <a className="btn sm" href={href('map', far.mapId)}>
+              {t('map.meFarOpen')}
+            </a>
+          )}
         </div>
       )}
       {/* Followed before the page reloaded, and the browser wants a click to read the folder again. */}

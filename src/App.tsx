@@ -7,6 +7,7 @@ import { permission, savedFolder, setFollowing, wasFollowing, type LogsFolder } 
 import { closeTour, useNews } from './app/news.ts';
 import { installed, themeColor, usePwa } from './app/pwa.ts';
 import { useBundle, useModel, type Model } from './app/model.ts';
+import { raidMap, useRaid } from './app/raid.ts';
 import { go, href, replace, useRoute, type Page } from './app/route.ts';
 import { resumeShots } from './app/shots.ts';
 import { useTimerAlerts } from './app/timers.ts';
@@ -14,6 +15,13 @@ import { Lightbox, toast, Toasts, typing, useUI } from './app/ui.tsx';
 import { clearDraft, isChoosing, keyDown, keyUp, listenAddon, sendDraft } from './app/morseKey.ts';
 import { loadNewer, useUpdates } from './app/updates.ts';
 import { staleDays } from './data/freshness.ts';
+import { inShell } from './desktop/bridge.ts';
+import { nameRaidMap } from './desktop/game.ts';
+import { heldInGame, listenKeys } from './desktop/keys.ts';
+import { useDesktopPrefs } from './desktop/prefs.ts';
+import { answerOffer } from './desktop/setup.ts';
+import { useDesktop } from './desktop/state.ts';
+import { installUpdate } from './desktop/update.ts';
 import { useFormat } from './format.ts';
 import i18n from './i18n/index.ts';
 import Tour from './overlays/Tour.tsx';
@@ -40,9 +48,12 @@ const ChatSheet = lazy(() => import('./overlays/ChatSheet.tsx'));
 const Story = lazy(() => import('./pages/Story.tsx'));
 const Goals = lazy(() => import('./pages/Goals.tsx'));
 
-/** Follows the game again in the remembered folder; `ask` lets the browser ask for its permission (a click). */
-async function resumeFollowing(folder: LogsFolder, ask: boolean) {
-  if ((await permission(folder, ask)) !== 'granted') {
+/**
+ * Follows the game again in the remembered folder; `ask` lets the browser ask for its permission (a
+ * click). The Windows app has no folder to give and nothing to ask: its shell knows the game's.
+ */
+async function resumeFollowing(folder: LogsFolder | null, ask: boolean) {
+  if (folder && (await permission(folder, ask)) !== 'granted') {
     if (ask) {
       setFollowing(false);
       useLive.setState({ resume: null });
@@ -51,7 +62,7 @@ async function resumeFollowing(folder: LogsFolder, ask: boolean) {
   }
   try {
     const { startLive } = await import('./app/live.ts');
-    await startLive(folder);
+    await startLive(folder ?? undefined);
   } catch {
     setFollowing(false);
     useLive.setState({ resume: null });
@@ -149,7 +160,8 @@ function Shell() {
   // Following the game when the page closed: go on (one click if the browser asks again).
   useEffect(() => {
     if (!wasFollowing()) return;
-    void savedFolder().then((folder) => folder && resumeFollowing(folder, false));
+    if (inShell()) void resumeFollowing(null, false);
+    else void savedFolder().then((folder) => folder && resumeFollowing(folder, false));
   }, []);
 
   // Following the screenshots when the page closed: the same (the click is on the map).
@@ -218,17 +230,23 @@ function Shell() {
     const up = (e: KeyboardEvent) => {
       if (e.code === useChatPrefs.getState().morseKey?.code) keyUp(performance.now());
     };
-    // A key held down as the app loses focus would never come up here.
-    const blur = () => keyUp(performance.now());
+    // A key held down as the app loses focus would never come up here (one held in the game, in the
+    // Windows app, comes up when its shell says so).
+    const blur = () => {
+      if (!heldInGame()) keyUp(performance.now());
+    };
     addEventListener('keydown', down, true);
     addEventListener('keyup', up, true);
     addEventListener('blur', blur);
     const stopAddon = listenAddon(said);
+    // The Windows app's shell hears the keys in the game, as the browser add-on does.
+    const stopShell = inShell() ? listenKeys(said) : null;
     return () => {
       removeEventListener('keydown', down, true);
       removeEventListener('keyup', up, true);
       removeEventListener('blur', blur);
       stopAddon();
+      stopShell?.();
     };
   }, [t]);
 
@@ -303,7 +321,7 @@ function Shell() {
         </div>
         <div className="sp" />
         {/* While the browser offers it (Chrome and Edge): the app gets its own window and works without a network. */}
-        {install && !installed() && (
+        {install && !installed() && !inShell() && (
           <button type="button" className="nv" onClick={() => void install()} title={t('nav.installTitle')}>
             <Ico n="download" />
             {t('nav.install')}
@@ -322,10 +340,16 @@ function Shell() {
       <TopBar page={route.page} />
 
       <main className={`main${fill ? ' fill' : ''}`} id="main" tabIndex={-1}>
-        {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
-        <Update />
-        <Offline />
-        <StaleData />
+        {/* One stack, so that two notes at once lie under each other on the map and not on each other. */}
+        <div className="banners">
+          {m.b.data.meta.source === 'fixtures' && <p className="banner">{t('app.sampleData')}</p>}
+          <FollowOffer />
+          <RaidMapAsk />
+          <AppUpdate />
+          <Update />
+          <Offline />
+          <StaleData />
+        </div>
         <ErrorBoundary resetKey={`${route.page}/${route.arg ?? ''}`}>
           <Suspense fallback={<p className="pload">{t('app.loading')}</p>}>{page}</Suspense>
         </ErrorBoundary>
@@ -451,6 +475,142 @@ function KeyerBar() {
   );
 }
 
+/** The Windows app's first start, when its shell found the game: offers to follow it from now on. */
+function FollowOffer() {
+  const { t } = useTranslation();
+  const offer = useDesktop((d) => d.offer);
+  const onboarded = useStore((s) => s.settings.onboarded);
+  const [busy, setBusy] = useState(false);
+  if (!offer || !onboarded) return null;
+  const yes = async () => {
+    setBusy(true);
+    const done = await answerOffer(true);
+    if (done.logs) toast({ title: t('desktop.following'), sub: t(done.shots ? 'desktop.followingBoth' : 'desktop.followingLogs'), icon: 'live' });
+    else toast({ title: t('top.resumeFailed'), icon: 'alert' });
+  };
+  return (
+    <div className="banner upd offer" role="status">
+      <span>{t('desktop.offer')}</span>
+      <button type="button" className="btn sm" onClick={() => void yes()} disabled={busy}>
+        <Ico n="live" className="sm" />
+        {t('desktop.offerYes')}
+      </button>
+      <button type="button" className="btn ghost sm" onClick={() => void answerOffer(false)} disabled={busy}>
+        {t('desktop.offerNo')}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The game loads a map under a name the app does not know (the Windows app, which shows the raid's
+ * map by itself): the player says once which map it is, and the app remembers.
+ */
+function RaidMapAsk() {
+  const { t } = useTranslation();
+  const m = useM();
+  const raid = useRaid();
+  const follow = useDesktopPrefs((p) => p.followRaid);
+  const taught = useDesktopPrefs((p) => p.maps);
+  const { ask } = raidMap(raid, (id) => m.map.has(id), taught);
+  if (!ask || !follow) return null;
+  return (
+    <div className="banner upd raidask" role="status">
+      <span>{t('raid.ask', { name: ask })}</span>
+      <select className="sel" value="" onChange={(e) => e.target.value && nameRaidMap(ask, e.target.value === '-' ? '' : e.target.value)} aria-label={t('raid.askChoose')}>
+        <option value="">{t('raid.askChoose')}</option>
+        {m.maps.map((x) => (
+          <option key={x.map.id} value={x.map.id}>
+            {x.map.name}
+          </option>
+        ))}
+        <option value="-">{t('raid.askNone')}</option>
+      </select>
+    </div>
+  );
+}
+
+/** How long something has gone on, counted in the window: minutes and seconds, and hours should it come to that. */
+function Clock({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  const two = (n: number) => String(n).padStart(2, '0');
+  return <span className="clock">{s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`}</span>;
+}
+
+/**
+ * What the game is doing, by its log (the Windows app, while it follows the game): a map loads, the
+ * queue, a match, the countdown, the raid with its clock. It opens the raid's map.
+ */
+function RaidChip() {
+  const { t } = useTranslation();
+  const m = useM();
+  const raid = useRaid();
+  const taught = useDesktopPrefs((p) => p.maps);
+  if (raid.phase === 'idle') return null;
+  const { mapId } = raidMap(raid, (id) => m.map.has(id), taught);
+  const map = (mapId && m.map.get(mapId)?.name) || raid.location;
+  const inside = (
+    <>
+      <span className="dot" aria-hidden="true" />
+      {t(`raid.${raid.phase}`)}
+      {map && <span className="where">{map}</span>}
+      {/* The queue and the raid are worth timing; the clock is not read out every second. */}
+      {(raid.phase === 'matching' || raid.phase === 'raid') && (
+        <span aria-hidden="true">
+          <Clock since={raid.since} />
+        </span>
+      )}
+    </>
+  );
+  return mapId ? (
+    <a className={`livechip raid ${raid.phase}`} href={href('map', mapId)} title={t('raid.title')}>
+      {inside}
+    </a>
+  ) : (
+    <span className={`livechip raid ${raid.phase}`} title={t('raid.title')}>
+      {inside}
+    </span>
+  );
+}
+
+/**
+ * The Windows app: a newer version of the program is out. Said when the app did not install it by
+ * itself (the game seemed to be running, the app had been open a while, or the player turned that
+ * off), and never in the middle of a raid or a queue.
+ */
+function AppUpdate() {
+  const { t } = useTranslation();
+  const newer = useDesktop((d) => d.newer);
+  const updating = useDesktop((d) => d.updating);
+  const later = useDesktop((d) => d.later);
+  const phase = useRaid((r) => r.phase);
+  if (!newer) return null;
+  if (updating === 'installing')
+    return (
+      <p className="banner appupd" role="status">
+        {t('desktop.update.installing', { version: newer })}
+      </p>
+    );
+  if (updating !== 'no' || later === newer || phase !== 'idle') return null;
+  return (
+    <div className="banner upd appupd" role="status">
+      <span>{t('desktop.update.ready', { version: newer })}</span>
+      <button type="button" className="btn sm" onClick={() => void installUpdate()}>
+        <Ico n="download" className="sm" />
+        {t('desktop.update.install')}
+      </button>
+      <button type="button" className="btn ghost ic sm" onClick={() => useDesktop.setState({ later: newer })} aria-label={t('app.updateLater')} title={t('app.updateLater')}>
+        <Ico n="close" className="sm" />
+      </button>
+    </div>
+  );
+}
+
 /** Offers a newer build of the site, found while the app is in use: new data from the night, or a new version. */
 function Update() {
   const { t } = useTranslation();
@@ -528,6 +688,7 @@ function TopBar({ page }: { page: Page }) {
   const set = useUI((s) => s.set);
   const live = useLive((s) => s.on);
   const resume = useLive((s) => s.resume);
+  const inRaid = useRaid((r) => r.phase !== 'idle');
   const side = p.faction ? p.faction.toUpperCase() : 'PMC';
   const unseen = useNews((s) => s.unseen);
   const tour = useUI((s) => s.tour);
@@ -547,12 +708,13 @@ function TopBar({ page }: { page: Page }) {
       <h1>{t(`nav.${page}`)}</h1>
       <span className="crumb">{crumb[page]}</span>
       <span className="grow" />
-      {live && (
+      {live && !inRaid && (
         <button type="button" className="livechip" onClick={() => set({ sheet: 'import' })} title={t('top.liveTitle')}>
           <span className="dot" aria-hidden="true" />
           {t('top.live')}
         </button>
       )}
+      {live && inRaid && <RaidChip />}
       {!live && resume && (
         <button type="button" className="livechip off" onClick={() => void resumeFollowing(resume, true)} title={t('top.resumeTitle')}>
           <Ico n="live" className="sm" />

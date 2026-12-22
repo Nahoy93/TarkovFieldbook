@@ -1,0 +1,16 @@
+[workspace]
+members = ["core", "src-tauri"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/Nahoy93/TarkovFieldbook"
+
+[profile.release]
+# A small program that starts fast: the web view does the heavy work.
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

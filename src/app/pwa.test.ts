@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadGameIds } from '../data/load.ts';
 import { openLaunches, setupPwa, themeColor, usePwa } from './pwa.ts';
 
 afterEach(() => {
@@ -10,11 +11,38 @@ afterEach(() => {
 describe('the installed app', () => {
   it('registers the service worker only in the built site', () => {
     const register = vi.fn(async () => ({}));
-    Object.defineProperty(navigator, 'serviceWorker', { value: { register }, configurable: true });
+    Object.defineProperty(navigator, 'serviceWorker', { value: { register, addEventListener: vi.fn(), controller: null }, configurable: true });
     setupPwa({ base: '/TarkovFieldbook/', worker: false });
     expect(register).not.toHaveBeenCalled();
     setupPwa({ base: '/TarkovFieldbook/', worker: true });
     expect(register).toHaveBeenCalledWith('/TarkovFieldbook/sw.js');
+  });
+
+  it('has the worker save the game data read on a first visit, so that one visit is enough to start without a network', async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      fetched.push(url);
+      return new Response('{"tasks":{}}');
+    });
+    const worker = Object.assign(new EventTarget(), { register: vi.fn(async () => ({})), controller: null as object | null });
+    Object.defineProperty(navigator, 'serviceWorker', { value: worker, configurable: true });
+    setupPwa({ base: '/TarkovFieldbook/', worker: true });
+    // The data is read before the worker has the page: nothing saves it.
+    await loadGameIds();
+    expect(fetched).toHaveLength(1);
+    // The worker takes the page over: the data read so far is asked for again, through it this time.
+    worker.dispatchEvent(new Event('controllerchange'));
+    expect(fetched).toEqual([fetched[0], fetched[0]]);
+    // Only that once: a later takeover (a newer build) changes nothing here.
+    worker.dispatchEvent(new Event('controllerchange'));
+    expect(fetched).toHaveLength(2);
+
+    // A page the worker has from the start reads everything through it: nothing is asked for twice.
+    const later = Object.assign(new EventTarget(), { register: vi.fn(async () => ({})), controller: {} });
+    Object.defineProperty(navigator, 'serviceWorker', { value: later, configurable: true });
+    setupPwa({ base: '/TarkovFieldbook/', worker: true });
+    later.dispatchEvent(new Event('controllerchange'));
+    expect(fetched).toHaveLength(2);
   });
 
   it('knows when there is no network', () => {

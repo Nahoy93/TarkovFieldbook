@@ -2,8 +2,10 @@
  * The game's Logs folder (and its Screenshots folder), remembered between visits: Chrome and Edge can
  * keep a folder handle in IndexedDB. Together with a flag for whether the player was following it,
  * the app can pick up again after a reload, with one click when the browser wants its permission
- * again.
+ * again. The Windows app keeps no handle: its shell knows the folders (desktop/state.ts), so only the
+ * flags are used there, and nothing is asked again.
  */
+import { inShell } from '../desktop/bridge.ts';
 import { local } from './safe.ts';
 
 const DB = 'tarkovfieldbook';
@@ -62,8 +64,8 @@ export async function savedFolder(key: FolderKey = 'logs'): Promise<LogsFolder |
   }
 }
 
-/** Whether the browser can read a folder on the computer: Chrome and Edge on a computer can. */
-export const canFollow = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+/** Whether the app can read a folder on the computer: the Windows app, and Chrome and Edge on a computer. */
+export const canFollow = () => inShell() || (typeof window !== 'undefined' && 'showDirectoryPicker' in window);
 
 /** Asks the player for a folder (the browser's own folder picker); `id` makes it start where it was last. */
 export const pickFolder = (o: { id: string; startIn?: 'documents' }): Promise<LogsFolder> =>

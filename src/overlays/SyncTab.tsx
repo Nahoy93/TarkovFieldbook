@@ -27,6 +27,7 @@ import {
 } from '../sync/engine.ts';
 import { friendColor } from '../sync/friends.ts';
 import { MAX_NAME, type Share } from '../sync/merge.ts';
+import { setOwnDevices } from '../sync/spot.ts';
 import { useSync, type Friend } from '../sync/state.ts';
 import { useStore } from '../state/store.ts';
 import LinkTools from './LinkTools.tsx';
@@ -69,6 +70,7 @@ function Devices() {
   const format = useFormat();
   const me = useSync((s) => s.me);
   const status = useSync((s) => s.status);
+  const ownDevices = useSync((s) => s.ownDevices);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -156,6 +158,11 @@ function Devices() {
               </button>
             </div>
           )}
+          <button type="button" className="tgl" role="switch" aria-checked={ownDevices} onClick={() => void setOwnDevices(!ownDevices)}>
+            <i />
+            {t('sync.ownDevices')}
+          </button>
+          <p className="mut small">{t('sync.ownDevicesHelp')}</p>
           <div className="btns">
             <Confirm
               className="ghost sm"

@@ -10,7 +10,8 @@ import ChangeList from '../app/ChangeList.tsx';
 import { Ico } from '../app/icons.tsx';
 import { useLive } from '../app/liveFlag.ts';
 import { raiseProfile, startLive, stopLive } from '../app/live.ts';
-import { canFollow, logHints, scanLogs, type LogHints, type LogScan } from '../app/logs.ts';
+import { shellSource } from '../app/logSource.ts';
+import { canFollow, logHints, scanLogs, scanSource, type LogHints, type LogScan } from '../app/logs.ts';
 import { appleDevice, installed, usePwa } from '../app/pwa.ts';
 import { demoProfile, useBundle } from '../app/model.ts';
 import { href } from '../app/route.ts';
@@ -19,6 +20,12 @@ import { Av, Chk, Confirm, Seg, Sheet, Step, Tabs, toast, useUI, type SheetTab }
 import { tabPanel } from '../app/tabs.ts';
 import { checkForUpdate, loadNewer } from '../app/updates.ts';
 import { STORY_CHECKED, STORY_PATCH } from '../data/story.ts';
+import { inShell, ShellError, type ShellFolder } from '../desktop/bridge.ts';
+import { GAME_EVENTS, useDesktopPrefs } from '../desktop/prefs.ts';
+import { changeFolder } from '../desktop/setup.ts';
+import { hello, shellFolder, useDesktop, type FolderKind } from '../desktop/state.ts';
+import { countOld, tidy, TIDY_DAYS } from '../desktop/tidy.ts';
+import { installUpdate, lookForUpdate, TRIES } from '../desktop/update.ts';
 import type { GameMode } from '../data/types.ts';
 import { marksWithPrerequisites, type TaskMark } from '../domain/quests.ts';
 import { num, useFormat } from '../format.ts';
@@ -382,6 +389,13 @@ function ImportTab() {
   const [chain, setChain] = useState(true);
   const [target, setTarget] = useState<GameMode>(mode);
   const [liveNote, setLiveNote] = useState('');
+  // The Windows app reads the Logs folder its shell knows: nothing to choose, unless it found none.
+  const desktop = inShell();
+  const logs = useDesktop((d) => d.logs);
+  const [progress, setProgress] = useState('');
+  useEffect(() => {
+    if (desktop) void hello().catch(() => undefined);
+  }, [desktop]);
   // The chosen mode's data: its quests' levels and factions differ between modes.
   const targetData = useBundle(target).bundle;
   const targetTasks = useMemo(
@@ -398,20 +412,49 @@ function ImportTab() {
     input.current?.setAttribute('directory', '');
   }, []);
 
+  const took = (res: LogScan) => {
+    setScan(res);
+    const best = [...MODES].sort((a, b) => res.byMode[b].done.length - res.byMode[a].done.length)[0];
+    if (res.byMode[best].done.length) setTarget(best);
+    if (!res.events.length) setError(t('import.noEvents'));
+  };
+
   const read = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
     setError('');
     try {
-      const res = await scanLogs(files);
-      setScan(res);
-      const best = [...MODES].sort((a, b) => res.byMode[b].done.length - res.byMode[a].done.length)[0];
-      if (res.byMode[best].done.length) setTarget(best);
-      if (!res.events.length) setError(t('import.noEvents'));
+      took(await scanLogs(files));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  // The Windows app: every session of the game's Logs folder, read through the shell.
+  const readShell = async () => {
+    setBusy(true);
+    setError('');
+    setProgress('');
+    try {
+      const known = await shellFolder('logs');
+      if (!known?.there) setError(t('desktop.noLogs'));
+      else took(await scanSource(shellSource(known.name ?? 'Logs'), (done, total) => setProgress(t('desktop.progress', { done, total }))));
+    } catch {
+      setError(t('desktop.readFailed'));
+    } finally {
+      setBusy(false);
+      setProgress('');
+    }
+  };
+
+  const chooseLogs = async () => {
+    setError('');
+    try {
+      await changeFolder('logs');
+    } catch {
+      setError(t('desktop.pickFailed'));
     }
   };
 
@@ -466,7 +509,8 @@ function ImportTab() {
       await startLive();
       setLiveNote(t('import.following'));
     } catch (e) {
-      setLiveNote(e instanceof Error && e.name === 'AbortError' ? t('import.noFolder') : t('import.followFailed'));
+      const name = e instanceof Error ? e.name : '';
+      setLiveNote(name === 'AbortError' ? t('import.noFolder') : name === 'NotFoundError' ? t('desktop.noLogs') : t('import.followFailed'));
     }
   };
 
@@ -481,16 +525,35 @@ function ImportTab() {
           </span>
           <div className="grow">
             <b>{t('import.logsTitle')}</b>
-            <p>
-              {t('import.logsText')} <code>C:\Battlestate Games\Escape from Tarkov\Logs</code>
-            </p>
-            <div className="btns">
-              <button type="button" className="btn pri" onClick={() => input.current?.click()} disabled={busy}>
-                <Ico n="folder" />
-                {busy ? t('import.reading') : t('import.chooseFolder')}
-              </button>
-            </div>
-            <input ref={input} type="file" multiple hidden onChange={(e) => void read(e.target.files)} />
+            {desktop ? (
+              <>
+                <p>
+                  {t('import.logsText')} {logs?.path ? <code>{logs.path}</code> : t('desktop.notFound')}
+                </p>
+                <div className="btns">
+                  <button type="button" className="btn pri" onClick={() => void readShell()} disabled={busy || !logs?.there}>
+                    <Ico n="folder" />
+                    {busy ? progress || t('import.reading') : t('desktop.readLogs')}
+                  </button>
+                  <button type="button" className={logs?.there ? 'btn ghost' : 'btn'} onClick={() => void chooseLogs()} disabled={busy}>
+                    {t(logs?.path ? 'desktop.change' : 'import.chooseFolder')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>
+                  {t('import.logsText')} <code>C:\Battlestate Games\Escape from Tarkov\Logs</code>
+                </p>
+                <div className="btns">
+                  <button type="button" className="btn pri" onClick={() => input.current?.click()} disabled={busy}>
+                    <Ico n="folder" />
+                    {busy ? t('import.reading') : t('import.chooseFolder')}
+                  </button>
+                </div>
+                <input ref={input} type="file" multiple hidden onChange={(e) => void read(e.target.files)} />
+              </>
+            )}
           </div>
         </div>
 
@@ -576,7 +639,7 @@ function ImportTab() {
                   {t('import.stop')}
                 </button>
               ) : (
-                <button type="button" className="btn" onClick={() => void follow()} disabled={!canFollow()}>
+                <button type="button" className="btn" onClick={() => void follow()} disabled={!canFollow() || (desktop && !logs?.there)}>
                   <Ico n="play" />
                   {canFollow() ? t('import.start') : t('import.needsChrome')}
                 </button>
@@ -602,6 +665,7 @@ function SettingsTab() {
   const { setLang, setTheme, setQuality, setOnboarded } = useStore.getState();
   const set = useUI((x) => x.set);
   const install = usePwa((x) => x.install);
+  const desktop = inShell();
   const meta = m.b.data.meta;
   const failed = Object.entries(meta.parts)
     .filter(([, status]) => !status.startsWith('ok'))
@@ -667,14 +731,14 @@ function SettingsTab() {
             <Ico n="keyboard" />
             {t('nav.keysTitle')}
           </button>
-          {install && (
+          {install && !desktop && (
             <button type="button" className="btn ghost" onClick={() => void install()}>
               <Ico n="download" />
               {t('settings.install')}
             </button>
           )}
         </div>
-        {installed() ? (
+        {desktop ? null : installed() ? (
           <p className="note">{t('settings.installed')}</p>
         ) : (
           !install && (
@@ -685,6 +749,7 @@ function SettingsTab() {
           )
         )}
       </div>
+      {desktop && <DesktopApp />}
       <div className="sec">
         <span className="lbl">{t('settings.data')}</span>
         <p className="note">
@@ -704,6 +769,278 @@ function SettingsTab() {
         <Credit />
       </div>
     </>
+  );
+}
+
+/**
+ * Where the Windows app can be had: its releases on GitHub, the newest first. Not ".../latest",
+ * which is a page that does not exist for as long as nothing has been released.
+ */
+const DESKTOP_APP = 'https://github.com/Nahoy93/TarkovFieldbook/releases';
+
+/**
+ * The program's version and a newer one when it is out, to install now; and whether new versions
+ * install by themselves. A program built without the key its updates are signed with says where
+ * new versions are instead.
+ */
+function AppVersion() {
+  const { t } = useTranslation();
+  const version = useDesktop((d) => d.version);
+  const updates = useDesktop((d) => d.updates);
+  const newer = useDesktop((d) => d.newer);
+  const tried = useDesktop((d) => d.tried);
+  const updating = useDesktop((d) => d.updating);
+  const auto = useDesktopPrefs((p) => p.autoUpdate);
+  const [busy, setBusy] = useState(false);
+  if (!version) return <p className="note">{t('app.loading')}</p>;
+  const look = async () => {
+    setBusy(true);
+    const found = await lookForUpdate();
+    setBusy(false);
+    if (found === 'newest') toast({ title: t('desktop.update.newest'), icon: 'check' });
+    else if (found === 'failed') toast({ title: t('desktop.update.lookFailed'), icon: 'info' });
+  };
+  // It did not take by itself: the player can start it here, or get the installer by hand.
+  const stuck = updates && !!newer && tried >= TRIES;
+  return (
+    <div className="appver">
+      <p className="note">{t('desktop.version', { version })}</p>
+      {!updates && <p className="mut small">{t('desktop.update.off')}</p>}
+      {updates && newer && (
+        <p className="note" role="status">
+          <Ico n="download" className="sm" />
+          {t(updating === 'installing' ? 'desktop.update.installing' : 'desktop.update.ready', { version: newer })}
+        </p>
+      )}
+      {stuck && <p className="mut small">{t('desktop.update.stuck')}</p>}
+      <div className="btns">
+        {updates && newer && (
+          <button type="button" className="btn sm" onClick={() => void installUpdate()} disabled={updating !== 'no'}>
+            <Ico n="download" className="sm" />
+            {t('desktop.update.install')}
+          </button>
+        )}
+        {updates && !newer && (
+          <button type="button" className="btn ghost sm" onClick={() => void look()} disabled={busy}>
+            <Ico n="refresh" className="sm" />
+            {busy ? t('desktop.update.looking') : t('desktop.update.look')}
+          </button>
+        )}
+        {(!updates || stuck) && (
+          <a className="btn ghost sm" href={DESKTOP_APP} target="_blank" rel="noreferrer">
+            <Ico n="download" className="sm" />
+            {t('desktop.download')}
+          </a>
+        )}
+      </div>
+      {updates && (
+        <>
+          <button type="button" className="tgl" role="switch" aria-checked={auto} onClick={() => useDesktopPrefs.setState({ autoUpdate: !auto })}>
+            <i />
+            {t('desktop.update.auto')}
+          </button>
+          <p className="mut small">{t('desktop.update.autoHelp')}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The Windows app: its version, and the game's two folders as its shell found them or the player chose them. */
+function DesktopApp() {
+  const { t } = useTranslation();
+  const logs = useDesktop((d) => d.logs);
+  const shots = useDesktop((d) => d.shots);
+  useEffect(() => {
+    void hello().catch(() => undefined);
+  }, []);
+  const change = (kind: FolderKind, forget: boolean) => void changeFolder(kind, forget).catch(() => toast({ title: t('desktop.pickFailed'), icon: 'alert' }));
+  const row = (kind: FolderKind, folder: ShellFolder | null) => (
+    <div className="deskrow">
+      <b>{t(`desktop.${kind}`)}</b>
+      {folder?.path ? <code>{folder.path}</code> : <span className="mut">{t('desktop.notFound')}</span>}
+      <span className="mut small">
+        {!folder?.path
+          ? t(kind === 'logs' ? 'desktop.noLogs' : 'desktop.noShots')
+          : [
+              t(folder.chosen ? 'desktop.chosen' : 'desktop.found'),
+              !folder.there && t(kind === 'logs' ? 'desktop.gone' : 'desktop.notYet'),
+              folder.there && folder.sessions !== null && t('desktop.sessions', { count: folder.sessions }),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+      </span>
+      <div className="btns">
+        <button type="button" className="btn ghost sm" onClick={() => change(kind, false)}>
+          <Ico n="folder" className="sm" />
+          {t(folder?.path ? 'desktop.change' : 'import.chooseFolder')}
+        </button>
+        {folder?.chosen && (
+          <button type="button" className="btn ghost sm" onClick={() => change(kind, true)}>
+            {t('desktop.findAgain')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <div className="sec">
+        <span className="lbl">{t('desktop.title')}</span>
+        <AppVersion />
+        {row('logs', logs)}
+        {row('shots', shots)}
+        <p className="note">
+          <Ico n="info" className="sm" />
+          {t('desktop.safe')}
+        </p>
+      </div>
+      <WhileFollowing />
+      <OldShots />
+    </>
+  );
+}
+
+/**
+ * Old screenshots with a position in their name: kept (as long as the player chooses nothing), or
+ * moved to the recycle bin when they are older than the days chosen. Before the first ones go, the
+ * app says how many they are and asks.
+ */
+function OldShots() {
+  const { t } = useTranslation();
+  const days = useDesktopPrefs((p) => p.tidyDays);
+  const [ask, setAsk] = useState<{ days: number; count: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The list is made anew when the app itself puts it back to what it was: a web view may otherwise
+  // not tell of the same entry chosen a second time.
+  const [list, setList] = useState(0);
+  const back = () => {
+    setAsk(null);
+    setList((n) => n + 1);
+  };
+  const failed = () => {
+    back();
+    toast({ title: t('desktop.tidy.failed'), icon: 'alert' });
+  };
+  const choose = async (next: number) => {
+    setAsk(null);
+    if (next === 0) return useDesktopPrefs.setState({ tidyDays: 0 });
+    setBusy(true);
+    try {
+      const count = await countOld(next);
+      if (count > 0) return setAsk({ days: next, count });
+      useDesktopPrefs.setState({ tidyDays: next });
+      toast({ title: t('desktop.tidy.none'), icon: 'check' });
+    } catch (e) {
+      // No Screenshots folder yet (the game makes it with the first screenshot): nothing to count.
+      if (e instanceof ShellError && e.code === 'no-folder') useDesktopPrefs.setState({ tidyDays: next });
+      else failed();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const move = async () => {
+    if (!ask) return;
+    setAsk(null);
+    useDesktopPrefs.setState({ tidyDays: ask.days });
+    setBusy(true);
+    try {
+      const done = await tidy(ask.days);
+      if (done.moved < done.found) toast({ title: t('desktop.tidy.left', { count: done.found - done.moved }), icon: 'info' });
+    } catch {
+      failed();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const choices = [...new Set([...TIDY_DAYS, days])].filter((d) => d > 0).sort((a, b) => a - b);
+  return (
+    <div className="sec">
+      <span className="lbl">{t('desktop.tidy.title')}</span>
+      <label className="tidyrow">
+        <span>{t('desktop.tidy.label')}</span>
+        <select key={list} className="sel" value={ask?.days ?? days} disabled={busy} onChange={(e) => void choose(Number(e.target.value))}>
+          <option value={0}>{t('desktop.tidy.never')}</option>
+          {choices.map((d) => (
+            <option key={d} value={d}>
+              {t('desktop.tidy.days', { count: d })}
+            </option>
+          ))}
+        </select>
+      </label>
+      {ask && (
+        <div className="tidyask" role="status">
+          <span>{t('desktop.tidy.ask', { count: ask.count, days: t('desktop.tidy.days', { count: ask.days }) })}</span>
+          <div className="btns">
+            <button type="button" className="btn sm" onClick={() => void move()}>
+              {t('desktop.tidy.yes')}
+            </button>
+            <button type="button" className="btn ghost sm" onClick={back}>
+              {t('desktop.tidy.no')}
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="mut small">{t('desktop.tidy.help')}</p>
+    </div>
+  );
+}
+
+/**
+ * What the Windows app does while it follows the game: shows the raid's map and game mode by
+ * themselves, and tells of the game's events with Windows notifications, each kind on or off.
+ */
+function WhileFollowing() {
+  const { t } = useTranslation();
+  const m = useM();
+  const prefs = useDesktopPrefs();
+  const live = useLive((s) => s.on);
+  const named = Object.entries(prefs.maps);
+  const forget = (location: string) => useDesktopPrefs.setState({ maps: Object.fromEntries(named.filter(([name]) => name !== location)) });
+  return (
+    <div className="sec">
+      <span className="lbl">{t('desktop.whileTitle')}</span>
+      {!live && (
+        <p className="note">
+          <Ico n="info" className="sm" />
+          {t('desktop.whileOff')}
+        </p>
+      )}
+      <button type="button" className="tgl" role="switch" aria-checked={prefs.followRaid} onClick={() => useDesktopPrefs.setState({ followRaid: !prefs.followRaid })}>
+        <i />
+        {t('desktop.followRaid')}
+      </button>
+      <p className="mut small">{t('desktop.followRaidHelp')}</p>
+      {named.length > 0 && (
+        <ul className="named" aria-label={t('desktop.named')}>
+          {named.map(([location, mapId]) => (
+            <li key={location}>
+              <span className="grow">
+                <code>{location}</code> {mapId ? (m.map.get(mapId)?.name ?? mapId) : t('raid.askNone')}
+              </span>
+              <button type="button" className="btn ghost sm" onClick={() => forget(location)}>
+                {t('desktop.forget')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <span className="lbl">{t('desktop.notifyTitle')}</span>
+      {GAME_EVENTS.map((event) => (
+        <button
+          key={event}
+          type="button"
+          className="tgl"
+          role="switch"
+          aria-checked={prefs.notify[event]}
+          onClick={() => useDesktopPrefs.setState({ notify: { ...prefs.notify, [event]: !prefs.notify[event] } })}
+        >
+          <i />
+          {t(`desktop.notify.${event}`)}
+        </button>
+      ))}
+      <p className="mut small">{t('desktop.notifyHelp')}</p>
+    </div>
   );
 }
 

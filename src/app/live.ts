@@ -1,21 +1,31 @@
 /**
- * Following the game while the player plays (Chrome and Edge on a computer): a quest is marked the
- * moment the game logs it, in the game mode of that session. The game logs neither the level nor the
- * faction, so the quest itself tells what it can: a quest only one faction gets sets the faction, and
- * one that needs a higher level or loyalty level than the profile has raises it. It keeps going when
- * the panel closes.
+ * Following the game while the player plays (the Windows app, and Chrome and Edge on a computer): a
+ * quest is marked the moment the game logs it, in the game mode of that session. The game logs
+ * neither the level nor the faction, so the quest itself tells what it can: a quest only one faction
+ * gets sets the faction, and one that needs a higher level or loyalty level than the profile has
+ * raises it. It keeps going when the panel closes.
  */
+import { inShell, onShell } from '../desktop/bridge.ts';
+import { gameNotice, gameSettled, gameStopped, onGameLine } from '../desktop/game.ts';
+import { shellFolder } from '../desktop/state.ts';
 import type { TaskMark } from '../domain/quests.ts';
 import i18n from '../i18n/index.ts';
 import { MAX_LEVEL, type Profile } from '../state/profile.ts';
 import { useStore } from '../state/store.ts';
 import { useLive } from './liveFlag.ts';
-import { saveFolder, setFollowing, type LogsFolder } from './logsFolder.ts';
-import { followLogs, logHints, type LogEvent, type LogHints } from './logs.ts';
+import { folderSource, shellSource, type LogSource } from './logSource.ts';
+import { pickFolder, saveFolder, setFollowing, type LogsFolder } from './logsFolder.ts';
+import { followLogs, logHints, type Followed, type LogContext, type LogEvent, type LogHints } from './logs.ts';
 import { loadBundle } from './model.ts';
 import { toast } from './ui.tsx';
 
 let stop: (() => void) | null = null;
+let starting: Promise<void> | null = null;
+
+/** How often a browser looks at the Logs folder, in milliseconds. */
+const EVERY = 4000;
+/** … and the Windows app, whose shell says when a log grew: only in case that was missed. */
+const EVERY_SHELL = 20_000;
 
 /** One thing the log raised: a short label ("nivå 23", "USEC", "Prapor LL3") and the reason. */
 export interface ProfileChange {
@@ -78,6 +88,8 @@ export function applyLiveEvent(e: LogEvent) {
       if (changes.length) useStore.getState().replaceProfile(next, mode);
       if (!changed && !changes.length) return;
       toast({ title: changed ? markTitle(quest) : i18n.t('live.profile'), sub: changes.map((c) => c.text).join(' · ') || undefined, icon: 'live' });
+      // The Windows app also says so over the game, when a quest is done or failed.
+      if (marked && inShell()) gameNotice('quest', markTitle(quest), undefined, true);
     },
     () => {
       if (changed) toast({ title: markTitle(id), icon: 'live' });
@@ -86,15 +98,48 @@ export function applyLiveEvent(e: LogEvent) {
 }
 
 /**
- * Starts following the game: in the folder remembered from before, or in one the player picks. Throws
- * when no folder is given or it cannot be read. The folder and the following are remembered, so a
- * reload picks up again.
+ * What the followed logs say: a quest of the session's mode is marked as it comes. The Windows app
+ * also follows the raid and tells of sales and the insurance (desktop/game.ts).
  */
-export async function startLive(folder?: LogsFolder): Promise<void> {
-  if (stop) return;
-  const follow = await followLogs(applyLiveEvent, folder);
-  stop = follow.stop;
-  void saveFolder(follow.root);
+function onLine(line: Followed, context: LogContext) {
+  if (line.type === 'quest' && context.live) applyLiveEvent({ ...line, mode: context.mode, profile: context.profile });
+  else if (inShell()) onGameLine(line, context);
+}
+
+/**
+ * Starts following the game: in the folder remembered from before, or in one the player picks; the
+ * Windows app follows the Logs folder its shell found (or the player chose there), and asks nothing.
+ * Throws when no folder is given ("AbortError"), the Windows app knows none ("NotFoundError"), or it
+ * cannot be read. The folder and the following are remembered, so a reload picks up again.
+ */
+export function startLive(folder?: LogsFolder): Promise<void> {
+  if (stop) return Promise.resolve();
+  starting ??= begin(folder).finally(() => {
+    starting = null;
+  });
+  return starting;
+}
+
+async function begin(folder?: LogsFolder): Promise<void> {
+  let source: LogSource;
+  let handle: LogsFolder | null = null;
+  if (inShell()) {
+    const known = await shellFolder('logs');
+    if (!known?.there) throw new DOMException("The game's Logs folder was not found", 'NotFoundError');
+    source = shellSource(known.name ?? 'Logs');
+  } else {
+    handle = folder ?? (await pickFolder({ id: 'tarkov-logs' }));
+    source = folderSource(handle);
+  }
+  const following = await followLogs(source, onLine, handle ? EVERY : EVERY_SHELL);
+  // The Windows app's shell says when a log grew, also while the game is in front.
+  const off = handle ? null : onShell((e) => e.t === 'logs' && following.look());
+  stop = () => {
+    following.stop();
+    off?.();
+  };
+  if (handle) void saveFolder(handle);
+  else gameSettled();
   setFollowing(true);
   useLive.setState({ on: true, resume: null });
 }
@@ -102,6 +147,7 @@ export async function startLive(folder?: LogsFolder): Promise<void> {
 export function stopLive() {
   stop?.();
   stop = null;
+  if (inShell()) gameStopped();
   setFollowing(false);
   useLive.setState({ on: false, resume: null });
 }

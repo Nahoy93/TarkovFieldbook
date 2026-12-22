@@ -1,0 +1,332 @@
+name: Windows app
+
+# TarkovFieldbook for Windows (desktop/): the program that shows the site and follows the game.
+#
+# The program always shows the newest site, so a change to the site is a change to the program:
+# every push that changes either is tested in the real program on Linux. When the program itself
+# changed, it is also built and tested on Windows: every test again, and an installed older
+# version that updates itself to a newer one. The installer of that build can be downloaded from
+# the run (under "Artifacts").
+#
+# A release is made from main alone, by the last job, and only of a version that has none yet:
+# see desktop/README.md. The key that signs updates is made once, by the workflow
+# "Windows app: make the update key".
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/**'
+      - 'sync/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - '.nvmrc'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+    inputs:
+      unsigned:
+        description: Make a release that does not update itself (only while the update key is not made)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A newer push to a branch replaces the run of the push before it. On main every run finishes.
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: desktop
+
+env:
+  # Smaller and quicker builds: nothing here is debugged or built twice.
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_TERM_COLOR: never
+  TAURI_DRIVER: 2.2.0
+
+jobs:
+  scope:
+    name: What this run is to do
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      windows: ${{ steps.scope.outputs.windows }}
+      publish: ${{ steps.scope.outputs.publish }}
+      version: ${{ steps.scope.outputs.version }}
+      tag: ${{ steps.scope.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - id: scope
+        run: node ci/scope.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          MAIN: ${{ github.event.repository.default_branch }}
+          UNSIGNED: ${{ inputs.unsigned }}
+
+  linux:
+    name: Checks, and the tests in the program (Linux)
+    needs: scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - name: What the program is built with and shown in
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev webkit2gtk-driver xvfb xdotool
+          sudo apt-get install -y --no-install-recommends openbox
+          # The web view starts its helpers shut in, which this system denies a program that is not installed.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: node ci/rust.mjs
+      - id: cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/target
+          key: desktop-linux-${{ hashFiles('desktop/rust-toolchain.toml') }}-${{ hashFiles('desktop/Cargo.lock') }}
+          restore-keys: desktop-linux-${{ hashFiles('desktop/rust-toolchain.toml') }}-
+      - run: npm ci
+        working-directory: .
+      - run: npm ci
+      - name: The code's form, and what Clippy says of it
+        run: |
+          node ci/step.mjs "The form of the Rust code" -- cargo fmt --all -- --check
+          node ci/step.mjs "Clippy" -- cargo clippy --workspace --all-targets -- -D warnings
+          node ci/step.mjs "Clippy, the tests' build" -- cargo clippy -p tarkovfieldbook --features e2e --all-targets -- -D warnings
+      - name: Unit tests
+        run: |
+          node ci/step.mjs "The program's unit tests" -- cargo test --workspace
+          node ci/step.mjs "The tests of what makes a release" -- node --test ci/ci.test.mjs
+      - name: The promises to the player hold in the code
+        run: node ci/promises.mjs
+      - id: driver
+        uses: actions/cache@v5
+        with:
+          path: ~/.cargo/bin/tauri-driver
+          key: tauri-driver-linux-${{ env.TAURI_DRIVER }}
+      - name: The driver the tests steer the program with
+        if: steps.driver.outputs.cache-hit != 'true'
+        run: node ci/step.mjs "Installing tauri-driver" -- cargo install tauri-driver --locked --version "$TAURI_DRIVER"
+      - id: build
+        name: Build the site and the program for the tests
+        run: node ci/step.mjs "Building for the tests" -- node e2e/run.mjs --build
+      # Saved before the tests run, so a failing test does not cost the next run its build.
+      - if: always() && steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: The tests, in the real program
+        run: |
+          Xvfb :99 -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 &
+          sleep 2
+          export DISPLAY=:99
+          openbox >/dev/null 2>&1 &
+          sleep 1
+          node ci/step.mjs --within 30 "The tests in the program" -- node e2e/run.mjs --keep
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-linux
+          path: desktop/target/e2e-pictures
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows:
+    name: The tests in the program, and a real update (Windows)
+    needs: scope
+    if: needs.scope.outputs.windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: node ci/rust.mjs
+      - id: cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/target
+          key: desktop-windows-${{ hashFiles('desktop/rust-toolchain.toml') }}-${{ hashFiles('desktop/Cargo.lock') }}
+          restore-keys: desktop-windows-${{ hashFiles('desktop/rust-toolchain.toml') }}-
+      - run: npm ci
+        working-directory: .
+      - run: npm ci
+      - name: What Clippy says of the code as Windows gets it
+        run: |
+          node ci/step.mjs "Clippy on Windows" -- cargo clippy --workspace --all-targets -- -D warnings
+          node ci/step.mjs "Clippy on Windows, the tests' build" -- cargo clippy -p tarkovfieldbook --features e2e --all-targets -- -D warnings
+      - name: Unit tests
+        run: node ci/step.mjs "The program's unit tests on Windows" -- cargo test --workspace
+      - id: driver
+        uses: actions/cache@v5
+        with:
+          path: ~/.cargo/bin/tauri-driver.exe
+          key: tauri-driver-windows-${{ env.TAURI_DRIVER }}
+      - name: The driver the tests steer the program with
+        if: steps.driver.outputs.cache-hit != 'true'
+        run: node ci/step.mjs "Installing tauri-driver" -- cargo install tauri-driver --locked --version "$TAURI_DRIVER"
+      - name: The web view and the driver of its version
+        run: node ci/edgedriver.mjs
+      - id: build
+        name: Build the site and the program for the tests
+        run: node ci/step.mjs "Building for the tests" -- node e2e/run.mjs --build
+      - if: always() && steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: The tests, in the real program
+        run: node ci/step.mjs --within 45 "The tests in the program on Windows" -- node e2e/run.mjs --keep
+      # Also when a test above failed: the two answer different questions.
+      - name: An installed older version updates itself to a newer one, and refuses one that was tampered with
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node ci/step.mjs --within 40 "A real update, with the installer" -- node e2e/installer.mjs
+        env:
+          TFB_KEEP: '1'
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-windows
+          path: desktop/target/e2e-pictures
+          if-no-files-found: ignore
+          retention-days: 14
+
+  build:
+    name: The installer
+    needs: scope
+    if: needs.scope.outputs.windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: node ci/rust.mjs
+      # Only what cargo downloads is kept between runs (its checksums are in Cargo.lock): the
+      # program that players get is built from nothing every time.
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: desktop-crates-windows-${{ hashFiles('desktop/Cargo.lock') }}
+      - run: npm ci
+      # Only a build of main that is to be released as such updates itself. A branch's build is
+      # for trying out, and stays the version it is.
+      - name: Build the program and its installer
+        run: node ci/step.mjs "Building the installer" -- node ci/release.mjs build target/out $WITHOUT
+        env:
+          WITHOUT: ${{ (github.ref != format('refs/heads/{0}', github.event.repository.default_branch) || needs.scope.outputs.publish == 'unsigned') && '--without-updates' || '' }}
+      - name: It is not a test build, and the promises to the player hold in the code
+        run: |
+          node ci/promises.mjs --release target/release/tarkovfieldbook.exe
+          node ci/release.mjs notes target/out
+      # The installer by itself, to download and try.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: desktop/target/out/TarkovFieldbook-setup.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: desktop/target/out
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: The release
+    needs: [scope, linux, windows, build]
+    if: needs.scope.outputs.publish != 'no'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Where the update key's password is kept. The environment can be limited to main in the
+    # repository's settings: then no other branch's run can read the password (desktop/README.md).
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: desktop/target/out
+      - name: Sign the installer, and check the signature as an installed program will
+        if: needs.scope.outputs.publish == 'signed'
+        run: node ci/release.mjs sign target/out
+        env:
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # Made as a draft first, so the release is never seen half done: an installed program that
+      # asks at that moment finds the release before it, whole.
+      - name: Publish
+        working-directory: desktop/target/out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.scope.outputs.tag }}
+          VERSION: ${{ needs.scope.outputs.version }}
+        run: |
+          if [ "$(jq -r .tag release.json)" != "$TAG" ]; then
+            echo "::error title=The release::The installer that was built is not of $TAG."
+            exit 1
+          fi
+          # A draft left by a run that failed half way is made anew. A published release is never touched.
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+            gh release delete "$TAG" --yes
+          fi
+          files=(TarkovFieldbook-setup.exe)
+          if [ -f latest.json ]; then files+=(latest.json); fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "TarkovFieldbook for Windows $VERSION" --notes-file notes.md "${files[@]}"
+          gh release edit "$TAG" --draft=false --latest
+          echo "::notice title=Released::$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"

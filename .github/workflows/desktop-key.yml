@@ -1,0 +1,72 @@
+name: 'Windows app: make the update key'
+
+# Run once, by hand, on main: it makes the key that the Windows app's updates are signed with, and
+# from then on the app updates itself. Before the run, add the key's password as a secret named
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD (desktop/README.md says where, and how to keep other branches
+# from reading it).
+#
+# The run writes the key's public half into desktop/src-tauri/tauri.conf.json and its private
+# half, locked with the password, into desktop/src-tauri/update.key, commits both to main, and
+# then starts the workflow "Windows app", which builds, tests and releases the first version that
+# updates itself. It refuses to run twice: installed programs trust the first key alone.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: desktop-key
+
+defaults:
+  run:
+    shell: bash
+    working-directory: desktop
+
+jobs:
+  key:
+    name: Make the key
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Where the password is kept (the same environment the release is signed in).
+    environment: release
+    permissions:
+      # To commit the key to main, and to start the workflow that makes the release.
+      contents: write
+      actions: write
+    env:
+      MAIN: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: On main only
+        if: github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+        working-directory: .
+        run: |
+          echo "::error title=Start it on $MAIN::The update key is made on $MAIN: choose that branch when you start the run."
+          exit 1
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Make the key
+        run: node ci/key.mjs
+        env:
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: The promises to the player still hold in the code
+        run: node ci/promises.mjs
+      - name: Keep the key in the repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/update.key src-tauri/tauri.conf.json
+          git commit -m "The key that the Windows app's updates are signed with" \
+            -m "Its public half is in tauri.conf.json, and so in every program built from here on. Its private half is update.key, locked with a password that only the repository's secrets hold. Made by the workflow \"Windows app: make the update key\" ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          git push origin "HEAD:$MAIN"
+      # A push by a workflow starts no other workflow, so the release's is started here.
+      - name: Build, test and release the first version that updates itself
+        run: |
+          gh workflow run desktop.yml --ref "$MAIN"
+          echo "::notice title=The key is made::The workflow \"Windows app\" now builds, tests and releases the version on $MAIN: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/desktop.yml"
+        env:
+          GH_TOKEN: ${{ github.token }}

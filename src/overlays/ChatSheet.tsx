@@ -10,6 +10,9 @@ import { Ico } from '../app/icons.tsx';
 import { playMorse } from '../app/morse.ts';
 import { ADDON_ZIP, clearDraft, endLetter, setChoosing } from '../app/morseKey.ts';
 import { Seg, Sheet, toast, useUI } from '../app/ui.tsx';
+import { inShell, type KeyName } from '../desktop/bridge.ts';
+import { applyKeys } from '../desktop/keys.ts';
+import { useDesktop } from '../desktop/state.ts';
 import { useFormat } from '../format.ts';
 import { discard, resend, send } from '../sync/chat.ts';
 import { markRead, MAX_TEXT, SPEEDS, useChat, useChatPrefs, useMorse, type BoundKey, type ChatMessage, type ChatPrefs } from '../sync/chatState.ts';
@@ -35,6 +38,9 @@ export default function ChatSheet() {
   const draft = useChat((c) => c.draft);
   const keying = useChat((c) => c.keying);
   const addon = useChat((c) => c.addon);
+  // The Windows app: which of the keys its shell got from Windows, to work in the game.
+  const desktop = inShell();
+  const gameKeys = useDesktop((d) => d.keys);
   const list = useRef<HTMLOListElement>(null);
   // The key being chosen: the next key pressed is it (Escape or Tab leaves it as it was).
   const [choose, setChoose] = useState<'morseKey' | 'sendKey' | null>(null);
@@ -43,6 +49,8 @@ export default function ChatSheet() {
   useEffect(() => {
     if (!choose) return;
     setChoosing(true);
+    // The Windows app lets go of the keys it holds, so the key pressed next reaches this window.
+    if (desktop) void applyKeys();
     const on = (e: globalThis.KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -61,8 +69,9 @@ export default function ChatSheet() {
     return () => {
       removeEventListener('keydown', on, true);
       setChoosing(false);
+      if (desktop) void applyKeys();
     };
-  }, [choose, t]);
+  }, [choose, t, desktop]);
 
   // Read while open and in view: the friends' messages are no longer new.
   useEffect(() => {
@@ -96,12 +105,19 @@ export default function ChatSheet() {
     void playMorse(m.text, who(m)).then((ok) => ok || toast({ title: t('chat.noSound'), icon: 'info' }));
   const toggle = (key: 'morseIn' | 'morseRaid' | 'morseOut') => useChatPrefs.setState({ [key]: !prefs[key] } as Partial<ChatPrefs>);
   const keyName = (k: BoundKey) => (k.code === 'Space' ? t('chat.keySpace') : k.label);
+  // What became of a key in the game (the Windows app): it works there, another program has it, or it types.
+  const inGame = (name: KeyName) => {
+    if (!desktop || !gameKeys?.on) return null;
+    const state = gameKeys.got.includes(name) ? 'got' : gameKeys.busy.includes(name) ? 'busy' : gameKeys.refused.includes(name) ? 'refused' : null;
+    return state && <small className={`keystate ${state}`}>{t(`desktop.key.${state}`)}</small>;
+  };
   const keyRow = (which: 'morseKey' | 'sendKey') => {
     const bound = prefs[which];
     return (
       <div className="keyrow" role="group" aria-labelledby={`${ids}-${which}`}>
         <span className="grow" id={`${ids}-${which}`}>
           {t(which === 'morseKey' ? 'chat.morseKey' : 'chat.sendKey')}
+          {bound && choose !== which && inGame(which === 'morseKey' ? 'morse' : 'own-send')}
         </span>
         {choose === which ? (
           <span className="mut small" role="status">
@@ -240,13 +256,40 @@ export default function ChatSheet() {
             options={SPEEDS.map((wpm, i) => ({ id: String(wpm), label: t((['chat.speedSlow', 'chat.speedNormal', 'chat.speedFast'] as const)[i]) }))}
           />
           <p className="mut small">{t('chat.keysHelp')}</p>
-          <h4 className="lbl">{t('chat.addonTitle')}</h4>
-          <p className="mut small">{addon ? t('chat.addonOn', { version: addon }) : t('chat.addonOff')}</p>
-          <p className="mut small">{t('chat.addonHelp')}</p>
-          <a className="btn sm" href={`${import.meta.env.BASE_URL}${ADDON_ZIP}`} download>
-            <Ico n="download" className="sm" />
-            {t('chat.addonDownload')}
-          </a>
+          {desktop ? (
+            <>
+              <h4 className="lbl">{t('desktop.key.title')}</h4>
+              <button type="button" className="tgl" role="switch" aria-checked={prefs.gameKeys} onClick={() => useChatPrefs.setState({ gameKeys: !prefs.gameKeys })}>
+                <i />
+                {t('desktop.key.on')}
+              </button>
+              {prefs.gameKeys && gameKeys?.on && (
+                <ul className="keylist">
+                  {(['dot', 'dash', 'send'] as const).map((name, i) => (
+                    <li key={name}>
+                      <kbd>Ctrl</kbd>
+                      <kbd>Shift</kbd>
+                      <kbd>{i + 1}</kbd>
+                      <span className="grow">{t(`desktop.key.${name}`)}</span>
+                      {inGame(name)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {prefs.gameKeys && !gameKeys?.on && <p className="mut small">{t('desktop.key.later')}</p>}
+              <p className="mut small">{t('desktop.key.help')}</p>
+            </>
+          ) : (
+            <>
+              <h4 className="lbl">{t('chat.addonTitle')}</h4>
+              <p className="mut small">{addon ? t('chat.addonOn', { version: addon }) : t('chat.addonOff')}</p>
+              <p className="mut small">{t('chat.addonHelp')}</p>
+              <a className="btn sm" href={`${import.meta.env.BASE_URL}${ADDON_ZIP}`} download>
+                <Ico n="download" className="sm" />
+                {t('chat.addonDownload')}
+              </a>
+            </>
+          )}
           <p className="mut small">{t('chat.privacy')}</p>
         </details>
       </div>

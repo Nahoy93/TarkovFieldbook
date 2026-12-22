@@ -4,6 +4,7 @@
  * network, and what an installed app is opened with (a shortcut, a link) while it is open already.
  */
 import { create } from 'zustand';
+import { saveLoadedData } from '../data/load.ts';
 
 /** The event Chrome and Edge send when the app can be installed (not in the DOM's types yet). */
 interface InstallPrompt extends Event {
@@ -43,7 +44,12 @@ export function setupPwa(options: { base?: string; worker?: boolean } = {}) {
   addEventListener('appinstalled', () => usePwa.setState({ install: null }));
   openLaunches();
   // The worker exists only in the built site; the dev server would serve the page instead.
-  if (worker && 'serviceWorker' in navigator) void navigator.serviceWorker.register(`${base}sw.js`).catch(() => undefined);
+  if (!worker || !('serviceWorker' in navigator)) return;
+  // A first visit: the worker takes the page over after the game data was read, and saves only what
+  // is read through it. So the data is asked for again then, and one visit is enough to start
+  // without a network (the Windows app says so of its first start).
+  if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', saveLoadedData, { once: true });
+  void navigator.serviceWorker.register(`${base}sw.js`).catch(() => undefined);
 }
 
 /** What Chrome and Edge hand an installed app that is opened again (not in the DOM's types yet). */

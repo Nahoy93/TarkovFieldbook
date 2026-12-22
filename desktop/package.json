@@ -1,0 +1,19 @@
+{
+  "name": "tarkovfieldbook-desktop",
+  "private": true,
+  "description": "TarkovFieldbook for Windows: the tools that build the installer and run the end-to-end tests. The program itself is Rust (src-tauri, core).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tauri build",
+    "e2e": "node e2e/run.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "ws": "^8.23.3"
+  }
+}
