@@ -22,6 +22,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000);
 const shows = (s, css) => s.run('return !!document.querySelector(arguments[0]);', css);
 const words = (s, css) => s.run(`return [...document.querySelectorAll(arguments[0])].map((e) => e.textContent).join(' | ');`, css);
+/**
+ * Whether the app says that an install did not take. The app speaks the computer's language, so the
+ * words are looked for in both of its languages.
+ */
+const FAILED = ['could not be installed', 'gick inte att installera'];
+const saysItFailed = async (s) => {
+  const said = await words(s, '.toast');
+  return FAILED.some((text) => said.includes(text));
+};
 /** What the shell remembers between starts. */
 const remembered = (game) => JSON.parse(readFileSync(join(game.data, 'settings.json'), 'utf8'));
 /** The version the test build "installed", if it did. */
@@ -177,7 +186,7 @@ describe('an install that does not take', () => {
     await until('the install to be begun', () => times() === 1, 30000);
     await until('the intro', () => shows(s, '.onb'), 30000);
     await s.click(await s.find('.onb footer .btn.ghost'));
-    await until('the app to say so', async () => (await words(s, '.toast')).includes('could not be installed'), 10000);
+    await until('the app to say so', () => saysItFailed(s), 10000);
     assert.ok(alive(app.pid()), 'the app stays');
     await until('the app to offer it', () => shows(s, '.banner.appupd .btn'), 10000);
   });
@@ -200,7 +209,7 @@ describe('an install that does not take', () => {
     await picture(s, 'app-update-stuck');
     await s.click(await s.find('.appver .btns .btn:not(.ghost)'));
     await until('the third install, begun by the player', () => times() === 3, 15000);
-    await until('the app to say so', async () => (await words(s, '.toast')).includes('could not be installed'), 10000);
+    await until('the app to say so', () => saysItFailed(s), 10000);
     await closePanel(s);
   });
 });
