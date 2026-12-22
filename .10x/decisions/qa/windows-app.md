@@ -29,9 +29,10 @@ The results are in `.10x/reviews/2026-12-22-qa-report.md`. What was decided:
 
 ## Not covered, and why
 
-The real game's log lines, the anti-cheat, Windows' own notifications, the Morse keys in front of the real game, the save dialog of a backup, two computers over the real sync server, and the job that signs and publishes the first release from `main` (the key was made on 22 Dec 2026). Each is on the owner's list in `.10x/handoff.md`.
+The real game's log lines, the anti-cheat, Windows' own notifications, the Morse keys in front of the real game, the save dialog of a backup, two computers over the real sync server, and an installed release that updates itself to the next one from GitHub (the key was made and version 0.1.0 released on 22 Dec 2026; what was published was checked from outside, the QA report, finding 10). Each is on the owner's list in `.10x/handoff.md`.
 
 ## Debts
 
 - Starting the program takes 30 seconds on GitHub's Linux runner and 1 second elsewhere; the cause is not found.
+- Three installer tests each wait 52 seconds for a folder that the ended program's web view still holds (the QA report, finding 11).
 - The suites that close a window and press keys can skip themselves where the display cannot do it. They do not skip on GitHub, but nothing fails the run if they one day did.

@@ -39,6 +39,8 @@ To turn the whole thing off: disable the workflow "Windows app" under Actions, o
 
 The owner made the key with `desktop-key.yml` (run `51170934273`: the key, the commit `9aa0260` on `main`, and the start of `desktop.yml`). That run of `desktop.yml` (`51170992246`) built the installer with the key ("It updates itself") and failed in the tests on both systems, so `publish` did not start and nothing was released: the gate held. The cause was in the tests, not in the program or the key (the QA report, finding 8). A run in the state "the repository has its key" had never happened before that day; the tests are now independent of that state.
 
+The fix was merged the same evening (#26), and its run on `main` (`51190701208`) released `desktop-v0.1.0` 17 minutes after the merge: every job green, the built program held the key, `publish` signed the installer, checked the signature and published the release with `TarkovFieldbook-setup.exe` and `latest.json`. It was the first run of `publish`, and it needed no change. What was published was then fetched and checked from outside (the QA report, finding 10).
+
 ## Rollback
 
 - **A bad release:** delete it on GitHub (the release and its tag). Programs that have not updated yet never see it. Those that have must get a fixed version, which is a new release with a higher version number; if the bad one cannot start at all, by hand.

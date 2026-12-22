@@ -45,6 +45,8 @@ The owner merged the pull request (#25) and made the update key. The run that wa
 - `desktop/ci/release.mjs` asks the built program whether it holds the key (`holdsKey`): a release must, a build to try out must not. `desktop/e2e/installer.mjs` asks its two installers' programs the same about the key of that run.
 - `desktop/e2e/installer/update.test.mjs` has a fifth test: the installed test build, given no address, asks nobody.
 
+The owner merged this as #26 the same evening, and the run on `main` released version 0.1.0 (`desktop-v0.1.0`), signed. The next release is made by raising `version` in `desktop/Cargo.toml`.
+
 ## Trade-offs, debts and risks
 
 - **The game itself was never run.** Everything about its logs comes from the site's existing parser, the owner's earlier log lines and what TarkovMonitor documents; the pretend game in the tests writes the same lines. The owner's first run is the real test.

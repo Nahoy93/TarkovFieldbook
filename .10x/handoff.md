@@ -4,7 +4,7 @@
 
 **Feature:** the Windows app (`windows-app`). What was built: `.10x/decisions/sde/windows-app.md`. How to use, build and release it: `desktop/README.md`. Reviews: `.10x/reviews/2026-12-22-qa-report.md`, `.10x/reviews/2026-12-17-security-review.md`.
 
-**State (22 Dec 2026, evening):** everything the owner chose is on `main` (#25, merged by the owner) and the site is deployed with it. The owner made the update key the same evening (the commit `9aa0260`). The run that was to release version 0.1.0 failed in its tests and released nothing: the tests had only ever run without a key in the repository (the QA report, findings 8 and 9). The fix is in a second pull request from `claude/project-thread-mbn60r`; it changes tests, the tests' flavour of the program and the release's own checks, and nothing in the program players get. **Merging it is what releases `desktop-v0.1.0`**: the run on `main` then tests, builds, signs and publishes by itself, in about 20 minutes.
+**State (23 Dec 2026):** everything the owner chose is on `main` (#25 and #26, merged by the owner), the site is deployed with it, the update key is made (the commit `9aa0260`), and **version 0.1.0 is released**: [desktop-v0.1.0](https://github.com/Nahoy93/TarkovFieldbook/releases/tag/desktop-v0.1.0), signed, with `TarkovFieldbook-setup.exe` and `latest.json`. It updates itself from here on. The first run after the key was made had failed in its tests and released nothing (the tests had only ever run without a key in the repository); #26 fixed the tests, the tests' flavour of the program and the release's own checks, and changed nothing in the program players get (the QA report, findings 8 to 10).
 
 **What only the owner can do, in this order**
 
@@ -19,7 +19,8 @@
    - Close the app and start it again: it should follow by itself, with nothing to click.
    - Anything the game logs differently than expected shows as a chip that stays idle or a map that does not open: the log lines of that moment are what is needed to fix it (the session folder's `application` log).
 3. **Make the update key, once** (`desktop/README.md`, "The update key, made once"). Done on 22 Dec 2026: the key is in the repository, locked with the owner's password. The password must be kept: without it no update can be signed again.
-4. **Merge the fix** (the second pull request), which releases `desktop-v0.1.0`. From then on a release is made by raising `version` in `desktop/Cargo.toml` on `main`.
+4. **Merge the fix** (#26), which released `desktop-v0.1.0`. Done on 22 Dec 2026. From here on a release is made by raising `version` in `desktop/Cargo.toml` on `main`.
+5. **Install the released version** from the release's page, over a trial build if one is installed (a trial build does not update itself; the release does), and go through the list under 2 with it.
 
 **For whoever works on it next**
 
