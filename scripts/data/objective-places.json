@@ -1,6 +1,6 @@
 {
   "about": "Places of quest objectives approved by hand in the review view (scripts/guide-places/review.ts): which of a quest's pins an objective goes to when the words do not say (the door of a key the quest needs, a guide's place that several objectives share), and places that no marker or read guide picture gives. x and y in the map's units; a pin of the quest within 40 units (or r) is the place. Objectives by their text on the wiki. See scripts/guide-places/README.md.",
-  "made": "2026-12-14",
+  "made": "2027-01-01",
   "quests": {
     "a-big-loss": [
       {
@@ -225,6 +225,44 @@
           "Stash a Cultist knife in the third special place inside The Labyrinth"
         ],
         "why": "Guide caption: \"Location 3 in the corpse room\"."
+      }
+    ],
+    "lay-the-cable": [
+      {
+        "map": "interchange",
+        "x": 1544,
+        "y": 5094,
+        "objectives": [
+          "Stash any energy element item at the tables near the Ural truck at the Customs transit on Interchange"
+        ],
+        "why": "The guide's first Interchange picture: its arrow ends here, north of the railway bridge at the transit to Customs."
+      },
+      {
+        "map": "interchange",
+        "x": 3690,
+        "y": 4342,
+        "objectives": [
+          "Stash any energy element item in the storage area of the UNTAR camp south of ULTRA mall on Interchange"
+        ],
+        "why": "The guide's second Interchange picture: its arrow points into this camp south of the mall."
+      },
+      {
+        "map": "customs",
+        "x": 3891,
+        "y": 809,
+        "objectives": [
+          "Stash any energy element item at the UN Checkpoint extract on Customs"
+        ],
+        "why": "The guide's first Customs picture: its arrow ends here, at the end of the road to the UN Checkpoint extract."
+      },
+      {
+        "map": "customs",
+        "x": 780,
+        "y": 1574,
+        "objectives": [
+          "Stash any energy element item in the shack at the UNTAR observation post above new gas station on Customs"
+        ],
+        "why": "The guide's second Customs picture: its arrow points at this observation post."
       }
     ],
     "luxurious-life": [
@@ -541,6 +579,39 @@
           "Locate and obtain the hidden valuable cargo on Customs"
         ],
         "why": "The guide: the cabin opened with the key, the folder under a jacket inside."
+      }
+    ],
+    "the-guiding-hand-failed-retreat": [
+      {
+        "map": "reserve",
+        "x": 629,
+        "y": 475,
+        "objectives": [
+          "Investigate the first guard barracks on Reserve",
+          "Investigate the second guard barracks on Reserve"
+        ],
+        "why": "The guide outlines two barracks and does not say which is the first."
+      },
+      {
+        "map": "reserve",
+        "x": 503,
+        "y": 620,
+        "objectives": [
+          "Investigate the first guard barracks on Reserve",
+          "Investigate the second guard barracks on Reserve"
+        ],
+        "why": "The guide outlines two barracks and does not say which is the first."
+      }
+    ],
+    "the-guiding-hand-the-mark": [
+      {
+        "map": "shoreline",
+        "x": 2394,
+        "y": 1338,
+        "objectives": [
+          "Stash a Killer's knife at the spruce tree next to the Climber's Trail exit on Shoreline"
+        ],
+        "why": "The guide's Shoreline picture: its arrow ends here, west of the marker of the Climber's Trail exit."
       }
     ],
     "the-hermit": [
