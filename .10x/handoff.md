@@ -1,6 +1,31 @@
 # Handoff
 
-## Current handoff (SDE, QA, Security, DevOps → the owner)
+## Current handoff (SDE → the owner)
+
+**Feature:** the app after game patch 1.4 (`patch-1-4-update`). What was built and how it was checked: `.10x/decisions/sde/patch-1-4-update.md`. The design: `.10x/specs/2027-01-01-patch-1-4-update.md`, ADR-004. How the hand-made data is made and redone: `scripts/guide-places/README.md`.
+
+**State (1 Jan 2027):** the patch's own data has been live since the owner's publish with `allow_drop` on 1 Jan 2027 (507 quests, Season 2, the Christmas event, End of the Line with its extracts, boss and quests). What is written by hand is in one pull request from `claude/project-thread-mbn60r`: the story after the patch, the places of the new guide pictures (seven new pins), and a map made by hand for End of the Line, the owner's choice: the wiki's picture of the game's floor plan as a map that zooms, with nine places for two quests. Built on the real wiki as the deploy builds it, nothing dropped and no new warning showed, and the whole suite passed on that data.
+
+**What only the owner can do**
+
+1. **Merge the pull request.** The site deploys by itself, and the Windows app shows the site, so it needs no new version.
+2. **Say yes or no to the drop guard change** (one map may lose up to half its markers without a stop). It is not built.
+3. **Write what the game's log calls End of the Line**: the first time the map loads, the Windows app asks which map "…" is. With the name in the app, nobody else is asked.
+4. **Still open from before:** try version 0.1.0 of the Windows app with the real game (the list is in the history below, in the Windows app's handoff of 23 Dec 2026).
+
+**For whoever works on it next**
+
+- **When the wiki gets its own interactive map of End of the Line**, the map made by hand steps aside that night and the deploy warns "Maps made by hand no longer used". Then: place the quests on the wiki's map (the guide-places steps) and remove the entry from `scripts/data/hand-maps.json`. The position from screenshots on that map would need the owner's go-ahead first: `scripts/data/map-positions.json` was made from tarkov.dev's extract positions, read once with his yes.
+- **When the wiki uploads the floor plan anew**, the deploy warns "Maps made by hand left out" and the app shows the page's first picture without places. The README says how to check the new picture and what to change.
+- **Four of the six quests there have no place**, because the floor plan does not show the train station and one guide names rooms the legend does not have. They get places when a map shows those parts.
+- **The map made by hand's picture is not kept offline** (the service worker saves the wiki's base pictures by name). Changing that was not asked for.
+- **After the next game update**: the nightly deploy brings what the wiki has. By hand: the story (`src/data/story.ts`, with `STORY_CHECKED` and `STORY_PATCH`), a run of the guide-places tools on the new guide pictures with `--update`, and a look at the deploy's warnings (`scripts/data/checks.ts`). If the deploy stops at the drop guard, see what dropped before publishing past it.
+- The wiki, its image server and the published site cannot be reached from the sandbox this was built in. What reads them ran as a temporary workflow on the branch, printing to the job's log, and was taken out before the pull request.
+- Nothing new is added without asking the owner first. Not chosen for the Windows app: W4, W5, W9, W10, W11, W13, W14, W15.
+
+## Handoff history
+
+### SDE, QA, Security, DevOps → the owner (the Windows app, 23 Dec 2026)
 
 **Feature:** the Windows app (`windows-app`). What was built: `.10x/decisions/sde/windows-app.md`. How to use, build and release it: `desktop/README.md`. Reviews: `.10x/reviews/2026-12-22-qa-report.md`, `.10x/reviews/2026-12-17-security-review.md`.
 
@@ -31,8 +56,6 @@
 - A run's log cannot be read from the sandbox this was built in: failures are annotations on the run (`gh api repos/Nahoy93/TarkovFieldbook/check-runs/<job id>/annotations`).
 - Not built, because the owner did not choose them: W4, W5, W9, W10, W11, W13, W14, W15. Nothing new is added without asking.
 - Taken out before the pull request, because the owner had not been asked: a section in the settings that told visitors in a browser on Windows that the app exists. Offered at the handover. If it is wanted, it should show only once a release exists, since its link leads to the list of releases.
-
-## Handoff history
 
 ### Design → SDE (the Windows app)
 
