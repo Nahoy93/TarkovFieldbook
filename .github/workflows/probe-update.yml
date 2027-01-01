@@ -1,7 +1,7 @@
-# Temporary: runs the tools of scripts/guide-places on the guide pictures that are new since the game
-# update, and prints what they find to the log (.github/probe). It publishes nothing and writes
-# nothing. It runs when its own files change on this branch, and is taken out again before anything
-# is merged.
+# Temporary: builds the data from the real wiki as the deploy does (compared with what the site
+# serves now), prints what the map made by hand and the places set by hand became, and runs the
+# tests on that data. It publishes nothing and writes nothing. It runs when its own files change
+# on this branch, and is taken out again before anything is merged.
 name: Probe the wiki after an update (temporary)
 
 on:
@@ -22,13 +22,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run data
-      - run: mkdir -p out && node scripts/guide-places/candidates.ts out/candidates.json
-      - run: node .github/probe/eotl.ts out/eotl.png
-      - run: node .github/probe/only.mjs out/candidates.json "LockedVillaShorelineMap.png"
-      - run: pip install --quiet opencv-python-headless==5.1.0.95 numpy
-      - run: python .github/probe/show.py EOTL-PIC out/eotl.png
-      - run: python scripts/guide-places/match.py out/candidates.json out/matched
-      - run: python scripts/guide-places/read_marks.py out/matched out/marks.json out/sheets
-      - run: python -c "import json; print('[MARKS-JSON] ' + json.dumps(json.load(open('out/marks.json'))))"
-      - run: python .github/probe/crops.py out/matched "LockedVillaShorelineMap.png:m1490,2874:100:5"
+      - run: npm run data -- --published "https://nahoy93.github.io/TarkovFieldbook/data/"
+      - run: node .github/probe/real.mjs
+      # As the deploy: the tests with the fresh snapshots, which render every page with them.
+      - run: npm test
