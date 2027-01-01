@@ -1,12 +1,12 @@
 # Temporary: reads what a game update changed on the wiki in the places the app keeps by hand, and
-# prints it to the log (scripts/probe/update.ts). It publishes nothing and writes nothing. It runs
-# when its own files change on this branch, and is taken out again before anything is merged.
+# prints it to the log (.github/probe). It publishes nothing and writes nothing. It runs when its own
+# files change on this branch, and is taken out again before anything is merged.
 name: Probe the wiki after an update (temporary)
 
 on:
   push:
     branches: ['claude/project-thread-mbn60r']
-    paths: ['scripts/probe/**', '.github/workflows/probe-update.yml']
+    paths: ['.github/probe/**', '.github/workflows/probe-update.yml']
 
 permissions:
   contents: read
@@ -21,6 +21,20 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: node scripts/probe/update.ts
-        env:
-          PUBLISHED: https://nahoy93.github.io/TarkovFieldbook/data/
+      - run: node .github/probe/update.ts
+      - run: pip install --quiet pillow
+      - run: >
+          python .github/probe/pictures.py
+          "1700:End of the Line Ingame Map.png"
+          "1000:No One Walks Away from This Business Customs Map.jpg"
+          "1000:No One Walks Away from This Business Shoreline Map.png"
+          "1000:The Guiding Hand - The Mark Lighthouse Map.png"
+          "1000:The Guiding Hand - The Mark Reserve Map.png"
+          "1000:The Guiding Hand - The Mark Shoreline Map.png"
+          "1000:The Guiding Hand - Failed Retreat Map.png"
+          "1000:WoodsTransitToEndoftheLineMap.png"
+          "900:Map-objectives-interchange1.png"
+          "900:Map-objectives-interchange2.png"
+          "900:Customs Map objectives1.png"
+          "900:Customs Map objectives2.png"
+          "800:Hindsight Bunker Map.png"
