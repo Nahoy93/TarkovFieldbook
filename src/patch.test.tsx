@@ -52,6 +52,10 @@ const PATCH = String.raw`
 |The engine shed
 |}
 
+==Maps==
+===Ingame Map===
+[[File:End of the Line Ingame Map.png|800px|link={{filepath:End of the Line Ingame Map.png}}]]
+
 @page Last Stop
 @categories Quests
 {{Infobox quest
@@ -120,7 +124,8 @@ describe('the data step after a patch', () => {
     const published = { pvp: buildSnapshot(await fixtureWiki(), 'pvp', TODAY) };
     expect(patchWarnings(bundle, snapshots, maps, published).map(([title, text]) => `${title}: ${text}`)).toEqual([
       expect.stringMatching(/^Quests on places that are no map: .*Rail Yard \(Signal Box\)/),
-      expect.stringMatching(/^Maps without an interactive map: Woods, Factory, End of the Line: /),
+      // It names the way out that needs no wiki: a map made by hand from the page's picture.
+      expect.stringMatching(/^Maps without an interactive map: Woods, Factory, End of the Line: .* or a map is made by hand \(scripts\/data\/hand-maps\.json\)\.$/),
       expect.stringMatching(/^New maps: End of the Line: /),
     ]);
 
@@ -169,11 +174,25 @@ describe('the app after a patch', () => {
     useUI.setState({ sheet: false });
   });
 
+  it("shows the wiki's picture of the new map where the interactive map would be, and opens it large", async () => {
+    window.location.hash = '#/map/end-of-the-line';
+    render(<App />);
+    const note = await screen.findByText('The wiki has no interactive map of End of the Line yet. This is its picture “Ingame Map”, without markers.');
+    const view = note.closest('figure') as HTMLElement;
+    // A copy wide enough to read the plan's labels, not the thumbnail of the panel.
+    expect(within(view).getByRole('img', { name: 'Ingame Map of End of the Line' }).getAttribute('src')).toMatch(
+      /\/End_of_the_Line_Ingame_Map\.png\/revision\/latest\/scale-to-width-down\/1600$/,
+    );
+    fireEvent.click(within(view).getByRole('button', { name: 'Ingame Map of End of the Line' }));
+    const large = screen.getByRole('dialog', { name: 'Ingame Map' });
+    expect(within(large).getByRole('img').getAttribute('src')).toMatch(/\/End_of_the_Line_Ingame_Map\.png\/revision\/latest$/);
+    act(() => useUI.setState({ lightbox: null }));
+  });
+
   it('shows the new map without an interactive map, its boss and its quest', async () => {
     const errors = vi.spyOn(console, 'error');
     window.location.hash = '#/map/end-of-the-line';
     render(<App />);
-    expect(await screen.findByText('The wiki has no interactive map of End of the Line.')).toBeTruthy();
     // Without an interactive map the panel opens on what the wiki says about the map, boss included.
     const panel = await screen.findByRole('region', { name: 'Quests on End of the Line' });
     expect(within(panel).getByRole('tab', { name: 'About', selected: true })).toBeTruthy();

@@ -17,7 +17,7 @@ import { clearShot, followShots, stopShots, useShots } from '../app/shots.ts';
 import { Av, Chk, Fir, ItemIcon, Seg, Step, Tabs, toast, useMedia, useUI, WIDE } from '../app/ui.tsx';
 import { tabPanel } from '../app/tabs.ts';
 import { wikiThumb } from '../data/pictures.ts';
-import type { GameMap } from '../data/types.ts';
+import type { GameMap, MapPlan, QuestPin } from '../data/types.ts';
 import { isCurrency, type ItemNeed } from '../domain/items.ts';
 import { useRaidMapId } from '../desktop/game.ts';
 import { useDesktopPrefs } from '../desktop/prefs.ts';
@@ -75,6 +75,8 @@ function MapView({ info }: { info: MapInfo }) {
   const ui = useUI();
   const mapId = info.map.id;
   const plan = info.plan;
+  // The wiki's own picture of the map, for a map it has no interactive map of yet.
+  const picture = plan ? undefined : info.map.pictures[0];
   const wide = useMedia(WIDE);
   const [tab, setTab] = useState<Tab>(plan ? 'quests' : 'about');
   const [layers, setLayers] = useState<Set<LayerId>>(() => (ui.raid ? new Set(PRESETS[0].layers) : defaultLayers()));
@@ -310,6 +312,10 @@ function MapView({ info }: { info: MapInfo }) {
     clearShot();
   };
 
+  // How a pin's place was found. On a map made by hand the places come from the guide's words, set
+  // by hand, not from a mark in a guide picture.
+  const reasonText = (reason: QuestPin['reason']) => t(`map.reason.${plan?.hand && reason === 'marked' ? 'hand' : reason}`);
+
   const items = m.needsNext.filter((n) => !isCurrency(n.item));
   const missingItems = items.filter((n) => (p.items[n.key] ?? 0) < n.count);
   // The containers and caches here that may hold an item still missing, by the item pages (items.json).
@@ -427,6 +433,14 @@ function MapView({ info }: { info: MapInfo }) {
             controlsRef={controls}
           />
         </Suspense>
+      ) : picture && !m.b.mapsError ? (
+        // A map the wiki has no interactive map of yet: its own picture of the map, which has no markers.
+        <figure className="noplan wikipic" style={{ paddingLeft: room[0] ? room[0] + 20 : undefined, paddingBottom: room[1] ? room[1] + 24 : undefined }}>
+          <button type="button" onClick={() => ui.set({ lightbox: { src: picture.url, caption: picture.title } })}>
+            <img src={wikiThumb(picture.url, 1600)} alt={t('map.pictureAlt', { title: picture.title, map: info.map.name })} />
+          </button>
+          <figcaption>{t('map.noPlanPicture', { map: info.map.name, title: picture.title })}</figcaption>
+        </figure>
       ) : (
         <div className="noplan" style={{ paddingLeft: wide && !collapsed ? 420 : undefined }}>
           <Ico n="map" className="lg" />
@@ -604,7 +618,7 @@ function MapView({ info }: { info: MapInfo }) {
                                     type="button"
                                     key={i}
                                     className="chip"
-                                    title={`${pin.title} (${t(`map.reason.${pin.reason}`)})`}
+                                    title={`${pin.title} (${reasonText(pin.reason)})`}
                                     onClick={() => {
                                       setSel({ type: 'pin', taskId: q.task.id, index: i });
                                       flyTo([pin]);
@@ -927,7 +941,7 @@ function MapView({ info }: { info: MapInfo }) {
               )}
               <p className="lnote">
                 <Ico n="info" className="sm" />
-                <span>{t('map.pinsNote')}</span>
+                {plan.hand ? <HandNote hand={plan.hand} map={info.map.name} /> : <span>{t('map.pinsNote')}</span>}
               </p>
             </div>
           )}
@@ -941,7 +955,7 @@ function MapView({ info }: { info: MapInfo }) {
           </button>
           <span className="lbl">{selection.kicker}</span>
           <h4 lang="en">{selection.title}</h4>
-          {'reason' in selection && selection.reason && <span className="mut small">{t(`map.reason.${selection.reason}`)}</span>}
+          {'reason' in selection && selection.reason && <span className="mut small">{reasonText(selection.reason)}</span>}
           {selection.which && <span className="lbl which">{t('map.objectiveOf', selection.which)}</span>}
           {selection.text && (
             <p className="tx" lang="en">
@@ -1017,6 +1031,21 @@ function MapView({ info }: { info: MapInfo }) {
   );
 }
 
+/**
+ * What a map made by hand is (scripts/data/hand-maps.json): a picture of the wiki's page with the
+ * quests' places set by hand, and what the picture shows and leaves out (the data's own note, English).
+ */
+function HandNote({ hand, map }: { hand: NonNullable<MapPlan['hand']>; map: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  return (
+    <span>
+      {t('map.handMap', { map, title: hand.picture, date: format.day(hand.made) })}
+      {hand.note && <span lang="en"> {hand.note}</span>}
+    </span>
+  );
+}
+
 /** What the wiki says about the map: players, extracts, transits, bosses, keys and links. */
 function About({ map }: { map: GameMap }) {
   const { t } = useTranslation();
@@ -1047,6 +1076,12 @@ function About({ map }: { map: GameMap }) {
       {map.description && (
         <p className="mdesc" lang="en">
           {map.description}
+        </p>
+      )}
+      {plan?.hand && (
+        <p className="note">
+          <Ico n="info" className="sm" />
+          <HandNote hand={plan.hand} map={map.name} />
         </p>
       )}
       <dl>
