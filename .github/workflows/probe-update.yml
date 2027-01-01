@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run data
       - run: mkdir -p out && node scripts/guide-places/candidates.ts out/candidates.json
+      - run: node .github/probe/replaced.mjs out/candidates.json 20261129
       - run: >
           node .github/probe/only.mjs out/candidates.json
           "No One Walks Away from This Business Customs Map.jpg"
@@ -40,12 +41,10 @@ jobs:
       - run: pip install --quiet opencv-python-headless==5.1.0.95 numpy
       - run: python scripts/guide-places/match.py out/candidates.json out/matched
       - run: python scripts/guide-places/read_marks.py out/matched out/marks.json out/sheets
-      - run: python -c "import json; print('[MARKS-JSON] ' + json.dumps(json.load(open('out/marks.json'))))"
-      - run: python .github/probe/diff_marks.py out/matched out/sheets
       - run: >
           python .github/probe/crops.py out/matched
-          "0:256,820:80:6"
-          "1:605,715:90:5"
-          "2:1510,321:90:5"
-          "3:320,588:90:5"
-          "6:250,300:140:4"
+          "5:1170,630:90:5"
+          "7:650,1000:120:4"
+          "8:740,810:110:4"
+          "9:560,270:100:5"
+          "10:900,730:80:6"
