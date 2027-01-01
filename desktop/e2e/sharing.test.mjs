@@ -134,6 +134,29 @@ describe('two players, each with the app', () => {
   /** How many times a record was written, and when the last write of it came in what the server was asked. */
   const written = (id) => sync.asked.lastIndexOf(`PUT /v1/profiles/${id}`);
   const claimed = () => sync.asked.findLastIndex((line) => line.startsWith('PUT /v1/rooms/'));
+  /**
+   * Waits for the question to say that the friend was added. When it does not, the failure also says
+   * what the question shows instead and whether it is shown at all, whether the app holds the friend
+   * all the same, how the page is (in view, with a network) and what the server was asked last: "not
+   * added" alone does not tell a press that did nothing from an answer that never came.
+   */
+  const added = async (s) => {
+    try {
+      await until('the friend to be added', () => shows(s, '.lnkd .note.ok'));
+    } catch (error) {
+      const seen = async (look) => JSON.stringify(await look().catch((unread) => `not read: ${unread.message}`));
+      throw new Error(
+        [
+          error.message,
+          `The question shows: ${await seen(() => texts(s, '.lnkd .lnkb > *'))}`,
+          `The friends the app holds: ${await seen(async () => (await sharing(s)).friends.map((friend) => friend.name))}`,
+          `The question is laid out as: ${await seen(() => s.run(`const question = document.querySelector('.lnkd'); return question ? getComputedStyle(question).display : 'not there';`))}`,
+          `The page: ${await seen(() => s.run('return { shows: document.visibilityState, focus: document.hasFocus(), online: navigator.onLine };'))}`,
+          `The server was asked last: ${sync.asked.slice(-8).join(', ')}`,
+        ].join('\n'),
+      );
+    }
+  };
 
   before(async () => {
     site = await serveSite();
@@ -171,7 +194,7 @@ describe('two players, each with the app', () => {
     await openSharing(erik.s);
     await paste(erik.s, FRIENDS, annasLink);
     await erik.s.click(await erik.s.find('.lnkd .lnkb .btn.pri'));
-    await until('the friend to be added', () => shows(erik.s, '.lnkd .note.ok'));
+    await added(erik.s);
     await picture(erik.s, 'app-friend-added');
 
     // Erik shares back: the app asks for the name Anna will see, and makes a link for her.
@@ -195,7 +218,7 @@ describe('two players, each with the app', () => {
     await sleep(2500);
     await paste(anna.s, FRIENDS, eriksLink);
     await anna.s.click(await anna.s.find('.lnkd .lnkb .btn.pri'));
-    await until('the friend to be added', () => shows(anna.s, '.lnkd .note.ok'));
+    await added(anna.s);
     await anna.s.click(await anna.s.find('.lnkd .lnkb .btn.ghost'));
     assert.deepEqual(await texts(anna.s, `${FRIENDS} .archive li b`), ['Erik']);
     await closePanel(anna.s);

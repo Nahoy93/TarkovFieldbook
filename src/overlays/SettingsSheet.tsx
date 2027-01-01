@@ -1083,6 +1083,7 @@ function Checked() {
         {Object.entries(checked?.caches ?? {}).map(([mapId, date]) => (
           <li key={mapId}>{t('settings.checkedCaches', { map: m.mapName(mapId) ?? mapId, date: format.day(date) })}</li>
         ))}
+        {m.b.maps.plans.map((plan) => plan.hand && <li key={plan.mapId}>{t('settings.checkedMap', { map: m.mapName(plan.mapId) ?? plan.mapId, date: format.day(plan.hand.made) })}</li>)}
       </ul>
     </div>
   );

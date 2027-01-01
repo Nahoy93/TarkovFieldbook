@@ -26,6 +26,7 @@ import { addCultists, addPositions, buildMapData, type CachePlaces, type Cultist
 import { buildSnapshot } from './data/build.ts';
 import type { ObjectivePlaces } from './data/objective-places.ts';
 import { FIXTURE_GAME_TASKS, FIXTURE_GUIDE_MADE, FIXTURE_GUIDE_PLACES, fixtureBundle } from './data/fixtures.ts';
+import { handWarnings, withHandPlaces, type HandMaps } from './data/hand-maps.ts';
 import { CHANGES_FORMAT, DROP_LIMIT, countTable, dropText, findDrops, itemCounts, mapCounts, questChanges, readChanges, rollChanges, snapshotCounts, type Counts, type Drop } from './data/compare.ts';
 import { guideCheck, guideWarnings, patchWarnings, placesWarnings } from './data/checks.ts';
 import { buildGameIds, missingText } from './data/game-ids.ts';
@@ -42,6 +43,8 @@ const readGuidePlaces = (): { pictures: GuidePlaces; made?: string } => JSON.par
 const readCachePlaces = (): CachePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'cache-places.json'), 'utf8')).maps;
 /** The objectives' places approved by hand in the review view (scripts/guide-places/README.md). */
 const readObjectivePlaces = (): ObjectivePlaces => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'objective-places.json'), 'utf8')).quests;
+/** Maps made by hand from a picture of the wiki, for locations it has no interactive map of (see the file). */
+const readHandMaps = (): HandMaps => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'hand-maps.json'), 'utf8')).maps;
 /** How a position in the game becomes a point on each map's picture, made once from tarkov.dev's extracts (see the file). */
 const readPositions = (): MapPositions => JSON.parse(readFileSync(join(ROOT, 'scripts', 'data', 'map-positions.json'), 'utf8')).maps;
 /** Where cultists appear, from the wiki's page Cultists, read once (see the file). */
@@ -157,7 +160,8 @@ async function main() {
   for (const mode of idsWanted ? MODES : wanted) built.set(mode, snapshotOf(read.wiki, mode, today, read.source));
   const guide = fixtures ? { pictures: FIXTURE_GUIDE_PLACES, made: FIXTURE_GUIDE_MADE } : readGuidePlaces();
   const places = fixtures ? {} : readObjectivePlaces();
-  const maps = mapsWanted ? buildMapData(read.wiki, read.source, guide.pictures, fixtures ? {} : readCachePlaces(), guide.made, places) : undefined;
+  const hand = fixtures ? {} : readHandMaps();
+  const maps = mapsWanted ? buildMapData(read.wiki, read.source, guide.pictures, fixtures ? {} : readCachePlaces(), guide.made, places, hand) : undefined;
   const movedPictures = maps ? addPositions(maps.plans, readPositions()) : [];
   const movedCultists = maps ? addCultists(maps.plans, readCultists()) : [];
   const items = itemsWanted ? buildItemData(read.wiki, read.source) : undefined;
@@ -229,7 +233,8 @@ async function main() {
   if (maps) {
     const check = guideCheck(maps, [...built.values()], guide.pictures, fixtures ? undefined : published?.maps, changed);
     for (const [title, text] of guideWarnings(check)) warn(title, text);
-    for (const [title, text] of placesWarnings(places, [...built.values()], maps)) warn(title, text);
+    for (const [title, text] of placesWarnings(withHandPlaces(places, hand, maps.plans), [...built.values()], maps)) warn(title, text);
+    for (const [title, text] of handWarnings(hand, maps)) warn(title, text);
   }
 
   // 4. Stop before writing if much would be lost, unless that is allowed (a patch removed it).

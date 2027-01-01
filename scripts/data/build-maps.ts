@@ -11,10 +11,13 @@
  * marker or picture gives, were approved by hand (scripts/data/objective-places.json, see
  * applyPlaces). Hidden caches that only another map of the wiki shows come from
  * scripts/data/cache-places.json (see addCaches), and where cultists appear from
- * scripts/data/cultist-areas.json (see addCultists).
+ * scripts/data/cultist-areas.json (see addCultists). A location the wiki has no interactive map of
+ * can have a map made by hand from a picture of its page (scripts/data/hand-maps.json, see
+ * hand-maps.ts).
  */
 import type { CultistArea, MapData, MapMarker, MapPlan, MapPosition, MarkerKind, QuestPicture, QuestPin } from '../../src/data/types.ts';
 import { isKeyItem, mapLookup, objectiveType, questName, slug } from './build.ts';
+import { handPlan, withHandPlaces, type HandMaps } from './hand-maps.ts';
 import { applyPlaces, type ObjectivePlaces } from './objective-places.ts';
 import type { WikiQuest } from './wiki-pages.ts';
 import { sameName, type WikiMarker } from './wiki-places.ts';
@@ -205,7 +208,8 @@ export function addCultists(plans: MapPlan[], file: CultistFile): string[] {
 
 /**
  * `guideChecked`: when the guide places were last made (guide-places.json's "made"). `places`: the
- * objectives' places approved by hand (objective-places.json).
+ * objectives' places approved by hand (objective-places.json). `hand`: the maps made by hand
+ * (hand-maps.json).
  */
 export function buildMapData(
   wiki: WikiBundle,
@@ -214,19 +218,24 @@ export function buildMapData(
   caches: CachePlaces = {},
   guideChecked?: string,
   places: ObjectivePlaces = {},
+  hand: HandMaps = {},
 ): MapData {
   const title = (t: string) => resolveTitle(wiki.aliases, t);
   const imageUrl = (file?: string) => (file ? wiki.images.get(fileKey(file)) : undefined);
   const { locations, mapIdOf } = mapLookup(wiki);
 
-  // 1. The maps with an interactive map and its picture.
+  // 1. The maps with an interactive map and its picture; without one, the map made by hand while it fits.
   const plans: MapPlan[] = [];
   const placed: Placed[] = [];
   for (const location of locations) {
+    const mapId = slug(location.title);
     const interactive = wiki.interactiveMaps.get(titleKey(location.title));
     const image = imageUrl(interactive?.image);
-    if (!interactive || !image || !interactive.width || !interactive.height) continue;
-    const mapId = slug(location.title);
+    if (!interactive || !image || !interactive.width || !interactive.height) {
+      const made = hand[mapId] && handPlan(mapId, hand[mapId], location.pictures, imageUrl);
+      if (made) plans.push(made);
+      continue;
+    }
     // The location page tells which extracts both PMCs and Scavs can use.
     const kind = (marker: WikiMarker): MarkerKind => {
       if (marker.kind !== 'exit' && marker.kind !== 'scavExit') return marker.kind;
@@ -271,6 +280,8 @@ export function buildMapData(
   const pictures: Record<string, QuestPicture[]> = {};
   const pins: Record<string, QuestPin[]> = {};
   const maps = new Set(plans.map((p) => p.mapId));
+  // With the places set by hand on the maps made by hand, only while those maps are in use.
+  const allPlaces = withHandPlaces(places, hand, plans);
   for (const quest of wiki.quests.values()) {
     if (quest.removed || quest.arena) continue;
     const id = slug(questName(quest.title));
@@ -287,7 +298,7 @@ export function buildMapData(
       return url ? [{ ...p, url }] : [];
     });
     found.push(...markedPins(withUrl, guide, maps, found));
-    const approved = places[id];
+    const approved = allPlaces[id];
     const all = approved ? applyPlaces(quest.objectives.map((o) => o.text), found, approved, maps, imageUrl) : found;
     if (all.length) pins[id] = all;
   }

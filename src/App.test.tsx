@@ -12,6 +12,7 @@ import { usePwa } from './app/pwa.ts';
 import { stopShots, useShots } from './app/shots.ts';
 import { useUI } from './app/ui.tsx';
 import { useUpdates } from './app/updates.ts';
+import { STORY_PATCH } from './data/story.ts';
 import type { GameData, GameMode, ItemData, MapData } from './data/types.ts';
 import { setupI18n } from './i18n/index.ts';
 import { useQuestFilters } from './app/filters.ts';
@@ -1361,7 +1362,8 @@ describe('new in the data', () => {
       const sheet = await screen.findByRole('dialog', { name: 'Inställningar' });
       fireEvent.click(within(sheet).getByText('Ändringar i questarna de senaste 14 dagarna'));
       expect(within(sheet).getByRole('link', { name: 'Checking' })).toBeTruthy();
-      expect(within(sheet).getByRole('link', { name: /^Story: .*, patch 1\.3\.0\.2$/ })).toBeTruthy();
+      // The patch is the one the story was last checked against, whichever that is.
+      expect(within(sheet).getByRole('link', { name: new RegExp(`^Story: .*, patch ${STORY_PATCH.replaceAll('.', '\\.')}$`) })).toBeTruthy();
       expect(within(sheet).getByText(/^Platser i guidernas kartbilder: /)).toBeTruthy();
     } finally {
       delete b.data.meta.changes;

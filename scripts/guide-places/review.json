@@ -1,5 +1,5 @@
 {
-  "about": "The review by eye of the places that read_marks.py found. \"drop\": the wrong ones, by picture: all of them or their numbers (the #n on the review sheets). \"add\": places the review placed by hand, in the map's units (x, y, radius), for pictures whose marks read_marks.py does not read or that do not match their map. The numbers hold for the pictures as they were on the day in \"made\".",
+  "about": "The review by eye of the places that read_marks.py found. \"drop\": the wrong ones, by picture: all of them or their numbers (the #n on the review sheets). \"add\": places the review placed by hand, in the map's units (x, y, radius), for pictures whose marks read_marks.py does not read or that do not match their map. The numbers hold for the pictures as they were on the day in \"made\", or on the day in an entry's own \"made\" (a later run on the pictures new since).",
   "made": "2026-11-29",
   "drop": {
     "Keepers_Word_map.png": { "places": "all", "why": "The Labyrinth's rooms look alike: matched to the wrong part of the map." },
@@ -8,7 +8,11 @@
     "SafeRoomMap.png": { "places": "all", "why": "Matched to the wrong part of the map." },
     "Needle_in_a_Haystack_Streets_of_Tarkov_Map.png": { "places": [0], "why": "A letter of the red label." },
     "Pier_camera_Woods_map.png": { "places": [0], "why": "The C of the red label." },
-    "DrugLabMap.png": { "places": [0], "why": "The lighthouse's red and white tower in the picture's corner, not a mark." }
+    "DrugLabMap.png": { "places": [0], "why": "The lighthouse's red and white tower in the picture's corner, not a mark." },
+    "Map-objectives-interchange1.png": { "places": "all", "made": "2027-01-01", "why": "The ring is the big ellipse drawn around the label and its arrow, not the place, and the arc is an icon of the picture's legend. The arrow's target is added by hand." },
+    "Map-objectives-interchange2.png": { "places": "all", "made": "2027-01-01", "why": "The ring is the big ellipse drawn around the label and its arrow, not the place, and the arc is an icon of the picture's legend. The arrow's target is added by hand." },
+    "Customs_Map_objectives1.png": { "places": "all", "made": "2027-01-01", "why": "The ring is the big ellipse drawn around the label and its arrow, not the place. The arrow's target is added by hand." },
+    "Customs_Map_objectives2.png": { "places": "all", "made": "2027-01-01", "why": "The ring is the big ellipse drawn around the label and its arrow, not the place. The arrow's target is added by hand." }
   },
   "add": {
     "A_Helping_Hand_Building_Map.png": { "map": "woods", "places": [[6195, 5147, 52]], "why": "Matched its map, but the marks are not red rings that read_marks.py reads (boxes, labels, arrows or other colours): placed by eye on the matched picture." },
@@ -101,6 +105,12 @@
     "The_TerraGroup_Trail_-_Part_19_Lighthouse_Map.jpg": { "map": "shoreline", "places": [[3368, 4380, 80]], "why": "Drawn in another style than the interactive map, so it does not match: placed by eye from the landmarks the picture and the map share (extracts, buildings, roads). The lighthouse near the pier, where the map has its Lighthouse extract." },
     "Labryrinth_torture_room_map.png": { "map": "the-labyrinth", "places": [[1794, 2732, 95]], "why": "Matched the wrong part of the map (see drop): placed by eye, the room east of Ariadne's Path as on the picture." },
     "ViewerFactoryLocation.png": { "map": "factory", "places": [[770, 1820, 85]], "why": "A photo, and the guide has no map picture for Factory: placed by eye from its words (the top of the office stairs on the Gate 3 side, opposite the door to the catwalk) on the map's top floor." },
-    "Needle_in_a_Haystack_Interchange_Map.png": { "map": "interchange", "places": [[2203, 1698, 200], [7327, 1929, 70]], "why": "Matched the wrong part of the map (see drop): placed by eye, the kart track on the map and the playground on its first floor inset." }
+    "Needle_in_a_Haystack_Interchange_Map.png": { "map": "interchange", "places": [[2203, 1698, 200], [7327, 1929, 70]], "why": "Matched the wrong part of the map (see drop): placed by eye, the kart track on the map and the playground on its first floor inset." },
+    "Map-objectives-interchange1.png": { "map": "interchange", "places": [[1544, 5094, 90]], "made": "2027-01-01", "why": "Matched its map, but the mark is an arrow, which read_marks.py does not read: placed on the matched picture with a grid in map units. The arrow's tip, on the road north of the railway bridge, some 250 units from the marker of the transit to Customs." },
+    "Map-objectives-interchange2.png": { "map": "interchange", "places": [[3690, 4342, 105]], "made": "2027-01-01", "why": "Matched its map, but the mark is an arrow, which read_marks.py does not read: placed on the matched picture with a grid in map units. The fenced camp south of the mall that the arrow points into (its tip is at 3715, 4313)." },
+    "Customs_Map_objectives1.png": { "map": "customs", "places": [[3891, 809, 60]], "made": "2027-01-01", "why": "Matched its map, but the mark is an arrow, which read_marks.py does not read: placed on the matched picture with a grid in map units. The arrow's tip, at the end of the road inside the wall, some 110 units from the marker of the UN Checkpoint extract." },
+    "Customs_Map_objectives2.png": { "map": "customs", "places": [[780, 1574, 80]], "made": "2027-01-01", "why": "Matched its map, but the mark is an arrow, which read_marks.py does not read: placed on the matched picture with a grid in map units. The observation post that the arrow points at (its tip is at 738, 1518)." },
+    "The_Guiding_Hand_-_The_Mark_Shoreline_Map.png": { "map": "shoreline", "places": [[2394, 1338, 60]], "made": "2027-01-01", "why": "Matched its map, but the mark is an arrow, which read_marks.py does not read: placed on the matched picture with a grid in map units. The arrow's tip, some 100 units west of the marker of the Climber's Trail exit." },
+    "LockedVillaShorelineMap.png": { "map": "shoreline", "places": [[1490, 2874, 141]], "made": "2027-01-01", "why": "The wiki uploaded the picture anew on 29 December 2026: the ring that read_marks.py read in November is now a red square around the cottage with a label, which it does not read. The place the ring gave is kept: on the matched new picture the square's centre is at about 1488, 2882, on the same building." }
   }
 }

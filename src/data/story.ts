@@ -3,7 +3,7 @@
  * evidence and what each ending asks for.
  *
  * Written by hand, not built from the wiki like the rest of the game data: the wiki describes the story in prose and
- * per-ending guide templates that a script cannot read reliably. Checked on 12 Dec 2026 (patch 1.3.0.2) against the
+ * per-ending guide templates that a script cannot read reliably. Checked on 1 Jan 2027 (patch 1.4.0.1) against the
  * wiki's chapter pages (The Ticket's objectives per ending, The Price of Independence, They Are Already Here) and guides
  * for what the wiki leaves to its templates (which chapters give the eight major evidence). Each chapter links to its
  * wiki page.
@@ -87,9 +87,9 @@ export interface Ending {
   requirements: EndingRequirement[];
 }
 
-export const STORY_CHECKED = '2026-12-12';
+export const STORY_CHECKED = '2027-01-01';
 export const STORY_CHAPTERS_WIKI = 'Story chapters';
-export const STORY_PATCH = '1.3.0.2';
+export const STORY_PATCH = '1.4.0.1';
 export const WIKI = 'https://escapefromtarkov.fandom.com/wiki/';
 export const wikiUrl = (title: string) => WIKI + encodeURIComponent(title.replace(/ /g, '_'));
 
@@ -452,7 +452,10 @@ export const CHAPTERS: StoryChapter[] = [
       both('Ta svävaren från Shoreline och rädda kaptenen på isbrytaren.', 'Take the hovercraft from Shoreline and rescue the captain on the icebreaker.'),
       both('Lämna de tre hårddiskarna från C-1 till Mechanic.', 'Hand the three hard drives from C-1 to Mechanic.'),
     ],
-    warnings: [both('Utan grön signalraket och euro kommer du inte ut från isbrytaren.', 'Without the green flare and euros you cannot leave the icebreaker.')],
+    warnings: [
+      both('Utan grön signalraket och euro kommer du inte ut från isbrytaren.', 'Without the green flare and euros you cannot leave the icebreaker.'),
+      both('I säsongsläget går det inte att börja med affischen (sedan patch 1.4.0.0).', 'In the seasonal mode the chapter cannot be started with the poster (since patch 1.4.0.0).'),
+    ],
     evidence: [],
     decisions: [],
     optional: true,
@@ -509,7 +512,7 @@ export const ENDING_INFO: Ending[] = [
       both('Ta emot Kermans erbjudande.', "Accept Kerman's offer."),
       both('Gå med på att leta smuts om TerraGroup.', 'Agree to dig up dirt on TerraGroup.'),
       both('Lämna alla 8 stora bevis till Kerman och bekräfta att allt är inlämnat.', 'Hand all 8 major evidence to Kerman and confirm that all of it is delivered.'),
-      both('Vänta på Kermans kontakt: Fence. Gör hans uppdrag och få kortet med Kermans hashkoder; bär Alpha-1 med bevisen genom Terminal.', "Wait for Kerman's contact: Fence. Do his assignments and get the keycard with Kerman's hash codes; carry Alpha-1 with the evidence through the Terminal."),
+      both('Vänta på Kermans kontakt: Fence. Gör hans uppdrag och få kortet med Kermans hashkoder; bär Alpha-1 med bevisen genom Terminal.', "Wait for Kerman's contact: Fence. Do his assignment and get the keycard with Kerman's hash codes; carry Alpha-1 with the evidence through the Terminal."),
     ],
     requirements: [
       { id: 'evidence', text: both('Alla 8 stora bevis', 'All 8 major evidence'), evidence: MAJOR_EVIDENCE_NEEDED },
@@ -517,13 +520,14 @@ export const ENDING_INFO: Ending[] = [
       { id: 'intel3', text: both('Intelligence Center nivå 3', 'Intelligence Center level 3'), station: { id: 'intelligence-center', level: 3 } },
       { id: 'solar1', text: both('Solar power nivå 1', 'Solar power level 1'), station: { id: 'solar-power', level: 1 } },
       { id: 'bitcoin', text: both('40 Physical bitcoin till Mechanic', '40 Physical bitcoin to Mechanic') },
-      { id: 'fence', text: both('Fence: anseende 4,0 (och kvar över 4,0) och hans uppdrag', 'Fence: standing 4.0 (kept above 4.0) and his assignments') },
+      { id: 'fence', text: both('Fence: anseende 4,0 (och kvar över 4,0) och hans uppdrag', 'Fence: standing 4.0 (kept above 4.0) and his assignment') },
       { id: 'btr', text: both('BTR-föraren: anseende 0,4', 'BTR Driver: standing 0.4') },
       {
+        // Still "coop", from when the assignment was two co-op extracts (before patch 1.4): a tick made then is kept.
         id: 'coop',
         text: both(
-          'Co-op-uttag: Friendship Bridge på Woods och Scav Lands på Reserve (i PvE: 5 PMC:er på Interchange och 5 på Shoreline, utan att döda Scavs)',
-          'Co-op extracts: Friendship Bridge on Woods and Scav Lands on Reserve (in PvE: 5 PMCs on Interchange and 5 on Shoreline, without killing Scavs)',
+          'Fences uppdrag: döda 5 PMC:er i en raid på Interchange och 5 i en raid på Shoreline',
+          "Fence's assignment: kill 5 PMCs in one raid on Interchange and 5 in one raid on Shoreline",
         ),
       },
       { id: 'alpha', text: both('Alpha-1 från Kerman, med bevisen, genom Terminal', 'Alpha-1 from Kerman, with the evidence, through the Terminal') },
@@ -538,7 +542,7 @@ export const ENDING_INFO: Ending[] = [
     route: [
       both('Tacka nej till Kermans erbjudande.', "Refuse Kerman's offer."),
       both('Dra kortet vid porttelefonen till Terminal och prata med Prapor.', 'Swipe the keycard at the Terminal intercom and talk to Prapor.'),
-      both('Betala Prapor och hämta hans brev till hamnens kontrollpunkt (förlorar du det kan du köpa ett nytt för 5 000 000 rubel).', "Pay Prapor and pick up his letter for the port checkpoint (if you lose it, a new one costs 5,000,000 roubles)."),
+      both('Betala Prapor och hämta hans brev till hamnens kontrollpunkt (förlorar du det kan du köpa ett nytt för 6 256 000 rubel).', "Pay Prapor and pick up his letter for the port checkpoint (if you lose it, a new one costs 6,256,000 roubles)."),
       both('Behöll du väskan: gör Prapors tre uppdrag i tid, annars måste du lämna din Kappa-container till honom.', 'If you kept the case: do Prapor’s three tasks in time, or you must hand him your Kappa container.'),
     ],
     requirements: [
