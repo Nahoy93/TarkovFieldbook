@@ -1,6 +1,7 @@
-# Temporary: reads what a game update changed on the wiki in the places the app keeps by hand, and
-# prints it to the log (.github/probe). It publishes nothing and writes nothing. It runs when its own
-# files change on this branch, and is taken out again before anything is merged.
+# Temporary: runs the tools of scripts/guide-places on the guide pictures that are new since the game
+# update, and prints what they find to the log (.github/probe). It publishes nothing and writes
+# nothing. It runs when its own files change on this branch, and is taken out again before anything
+# is merged.
 name: Probe the wiki after an update (temporary)
 
 on:
@@ -21,20 +22,23 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: node .github/probe/update.ts
-      - run: pip install --quiet pillow
+      - run: npm run data
+      - run: mkdir -p out && node scripts/guide-places/candidates.ts out/candidates.json
       - run: >
-          python .github/probe/pictures.py
-          "1700:End of the Line Ingame Map.png"
-          "1000:No One Walks Away from This Business Customs Map.jpg"
-          "1000:No One Walks Away from This Business Shoreline Map.png"
-          "1000:The Guiding Hand - The Mark Lighthouse Map.png"
-          "1000:The Guiding Hand - The Mark Reserve Map.png"
-          "1000:The Guiding Hand - The Mark Shoreline Map.png"
-          "1000:The Guiding Hand - Failed Retreat Map.png"
-          "1000:WoodsTransitToEndoftheLineMap.png"
-          "900:Map-objectives-interchange1.png"
-          "900:Map-objectives-interchange2.png"
-          "900:Customs Map objectives1.png"
-          "900:Customs Map objectives2.png"
-          "800:Hindsight Bunker Map.png"
+          node .github/probe/only.mjs out/candidates.json
+          "No One Walks Away from This Business Customs Map.jpg"
+          "No One Walks Away from This Business Shoreline Map.png"
+          "The Guiding Hand - The Mark Lighthouse Map.png"
+          "The Guiding Hand - The Mark Reserve Map.png"
+          "The Guiding Hand - The Mark Shoreline Map.png"
+          "The Guiding Hand - Failed Retreat Map.png"
+          "WoodsTransitToEndoftheLineMap.png"
+          "Map-objectives-interchange1.png"
+          "Map-objectives-interchange2.png"
+          "Customs Map objectives1.png"
+          "Customs Map objectives2.png"
+      - run: pip install --quiet opencv-python-headless==5.1.0.95 numpy
+      - run: python scripts/guide-places/match.py out/candidates.json out/matched
+      - run: python scripts/guide-places/read_marks.py out/matched out/marks.json out/sheets
+      - run: python -c "import json; print('[MARKS-JSON] ' + json.dumps(json.load(open('out/marks.json'))))"
+      - run: python .github/probe/diff_marks.py out/matched out/sheets
