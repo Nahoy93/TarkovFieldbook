@@ -33,6 +33,24 @@ That makes 353 places in 230 pictures. `scripts/data/objective-places.json` says
 
 The same day, a check of the pictures that already had places: of the 218 that the guides show now, the wiki had uploaded one anew since November, `LockedVillaShorelineMap.png` (29 December). Its ring is now a square with a label, which read_marks.py does not read; the place still sits on the same building, so it was kept and added to `review.json` for the next whole run. 6 pictures with places are in no guide any more (by the file's keys: `break the chain woods map.png`, `cast the net ground zero map.png`, `eft taah woods house map.png`, `in the name of humanity stashing location map.png`, `uninvited guests - part 1 map.png` and `viewerfactorylocation.png`): their places are not shown, and the file keeps them until a whole run.
 
+## A map made by hand: End of the Line (1 January 2027)
+
+Patch 1.4 brought the location End of the Line, and the wiki has no interactive map of it yet, so there is no map to place its quests on. Until it has one, `scripts/data/hand-maps.json` holds a map made by hand (`scripts/data/hand-maps.ts`, ADR-004 in `.10x/adrs/`): the picture the wiki shows under "Maps" on the location's page, the game's floor plan of the research centre (`End of the Line Ingame Map.png`, 2048 by 2048 px), is the map, and the quests' places on it are set by hand in the picture's pixels.
+
+The floor plan names its rooms with codes (T1, P4, R8) and a legend. A place is the centre of a room's code on the full-size picture with a radius that covers the room, for the rooms a quest guide names:
+
+- Risk Management: six of the rooms where the guide says the NODE-3 facility server spawns, each with the guide's picture of the spawn: the Server Room (P1), the Armory (T2), the Checkpoint (T1), the Repair Workshop (P4), the Meeting Room (P3), and the closet between the Meeting Room (B3) and the Operating Room (R8). The closet has no code: it is the small room drawn against R8's wall below the code B3, which is less sure than the others.
+- The Guiding Hand - Price of Scientific Discovery: the laboratory lobby (G1), the checkpoint (T1) and the operating room (R8), each for the objective that sends you there.
+
+Four quests on the location have no place on it. Junction Station, Strategic Reserve - Reconnaissance and The Guiding Hand - Invitation send you to the train station, which the floor plan does not show. The guide of Suspicious Med History names its rooms by the signs on their doors ("Duty Room", "Procedural", "Ward", "Operating Room"), which the legend does not have, and it does not say that its operating room is R8.
+
+The map has no markers, caches or position from screenshots, and the service worker does not keep its picture for offline use. The data step uses it only while the wiki has no interactive map of the location and its page still shows the same upload of the picture. Otherwise it is left out with a warning in the deploy, which is never stopped by it:
+
+- "Maps made by hand no longer used": the wiki has its own interactive map now. Run the steps above for the quests' guide pictures, place what is left by hand on the wiki's map (`review.json`, or `objective-places.json` for a place with an objective), and remove the entry from `hand-maps.json`.
+- "Maps made by hand left out": the picture was uploaded anew or the page dropped it, so the app shows the page's first picture without places. Look at the picture the page has now. If it is the same drawing at the same size, set `uploaded` to its new stamp, the number after `cb=` in the address that `https://escapefromtarkov.fandom.com/api.php?action=query&titles=File:End_of_the_Line_Ingame_Map.png&prop=imageinfo&iiprop=url&format=json` gives. If the drawing changed, measure the rooms again (crops of the picture with a pixel grid help) and set `made`, `width` and `height` too.
+
+`scripts/data/hand-maps.test.ts` checks the file: every place lies inside the picture and has a name, a reason and an objective, and no two places of a quest lie on each other.
+
 ## Which objective a place is for: the review view
 
 The map links a guide's place to an objective by its words (`linkPins` in `src/map/quests.ts`). Where the words cannot say, `scripts/data/objective-places.json` does: by quest id, the places approved by hand, each with the objectives it is for (by their text on the wiki) and why. `applyPlaces` in `scripts/data/objective-places.ts` uses them when the data is built.
