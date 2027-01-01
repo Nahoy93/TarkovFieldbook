@@ -91,7 +91,7 @@ const NO_MAP = /^(?:hideout|locations?|any(?: location)?)$/i;
 /**
  * What a patch or a new season brings that needs work by hand or a fix on the wiki: quests on a
  * place that is no map in the data (its location page has no extracts or raid time yet), maps
- * without an interactive map, new maps, and a seasonal mode in which no season runs.
+ * without an interactive map or one made by hand, new maps, and a seasonal mode in which no season runs.
  */
 export function patchWarnings(wiki: WikiBundle, snapshots: Map<GameMode, GameData>, maps?: MapData, published: Partial<Record<GameMode, GameData>> = {}): [title: string, text: string][] {
   const out: [string, string][] = [];
@@ -113,7 +113,11 @@ export function patchWarnings(wiki: WikiBundle, snapshots: Map<GameMode, GameDat
   if (data && maps) {
     const plans = new Set(maps.plans.map((p) => p.mapId));
     const bare = data.maps.filter((m) => !plans.has(m.id)).map((m) => m.name);
-    if (bare.length) out.push(['Maps without an interactive map', `${list(bare)}: the app shows them without a map picture or markers until the wiki has an interactive map ("Map:" page).`]);
+    if (bare.length)
+      out.push([
+        'Maps without an interactive map',
+        `${list(bare)}: the app shows the first picture of their wiki page, if there is one, and no markers or places, until the wiki has an interactive map ("Map:" page) or a map is made by hand (scripts/data/hand-maps.json).`,
+      ]);
   }
   const before = published.pvp;
   if (data && before) {

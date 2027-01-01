@@ -1,0 +1,100 @@
+{
+  "about": "Maps made by hand for locations the Escape from Tarkov Wiki has no interactive map of. A picture of the location's wiki page is shown as the map, and the quests' places on it were set by hand from the quest guides: x, y and radius in the picture's pixels, a name, the objectives the place is for (by their text on the wiki), the guide picture that shows it and why it is there. A map is used only while the wiki has no interactive map of the location, the location's page still shows the picture under Maps and the picture is still the upload the places were measured on (\"uploaded\": the stamp after cb= in the picture's address). See scripts/data/hand-maps.ts and .10x/adrs/004-a-map-made-by-hand-from-the-wikis-picture.md. When the wiki has its own map, place the quests on it (scripts/guide-places/README.md) and remove the entry here.",
+  "maps": {
+    "end-of-the-line": {
+      "made": "2027-01-01",
+      "picture": "End of the Line Ingame Map.png",
+      "uploaded": "20261226211740",
+      "width": 2048,
+      "height": 2048,
+      "note": "The picture is the game's floor plan of the research centre (the laboratory floor). The rest of the facility, such as the train station, is not on it.",
+      "quests": {
+        "risk-management": [
+          {
+            "x": 797,
+            "y": 1081,
+            "r": 50,
+            "title": "Server Room (P1)",
+            "objectives": ["Find the item in raid: 2 NODE-3 facility server"],
+            "picture": "NODE-3 facility server Spawn 1.png",
+            "why": "The guide shows two servers \"inside the server room (P1) on the floor\". On the code P1 of the floor plan."
+          },
+          {
+            "x": 767,
+            "y": 694,
+            "r": 35,
+            "title": "Armory (T2)",
+            "objectives": ["Find the item in raid: 2 NODE-3 facility server"],
+            "picture": "NODE-3 facility server Spawn 2.png",
+            "why": "The guide shows two servers \"inside the armory at safety and control area (T2)\", one of them on a table. On the code T2."
+          },
+          {
+            "x": 876,
+            "y": 650,
+            "r": 40,
+            "title": "Checkpoint (T1)",
+            "objectives": ["Find the item in raid: 2 NODE-3 facility server"],
+            "picture": "NODE-3 facility server Spawn 3.png",
+            "why": "The guide shows three servers in T1: two \"inside the checkpoint at safety and control area (T1)\" and one \"inside the guard room at the safety and control area (T1)\". On the code T1."
+          },
+          {
+            "x": 1521,
+            "y": 906,
+            "r": 32,
+            "title": "Closet between B3 and R8",
+            "objectives": ["Find the item in raid: 2 NODE-3 facility server"],
+            "picture": "NODE-3 facility server Spawn 4.png",
+            "why": "The guide: \"In the closet between Meeting Room (B3) and the Operating Room (R8)\". The closet has no code on the floor plan: this is the small room drawn between the two, below the code B3 and against the wall of R8. Read from the drawing, so less sure than the rooms with a code."
+          },
+          {
+            "x": 1001,
+            "y": 1245,
+            "r": 35,
+            "title": "Repair Workshop (P4)",
+            "objectives": ["Find the item in raid: 2 NODE-3 facility server"],
+            "picture": "NODE-3 facility server Spawn 5.png",
+            "why": "The guide: \"Inside the repair workshop (P4)\". On the code P4."
+          },
+          {
+            "x": 783,
+            "y": 1222,
+            "r": 30,
+            "title": "Meeting Room (P3)",
+            "objectives": ["Find the item in raid: 2 NODE-3 facility server"],
+            "picture": "NODE-3 facility server Spawn 10.png",
+            "why": "The guide: \"Inside the meeting room (P3)\". On the code P3."
+          }
+        ],
+        "the-guiding-hand-price-of-scientific-discovery": [
+          {
+            "x": 1001,
+            "y": 837,
+            "r": 55,
+            "title": "Lobby (G1)",
+            "objectives": ["Search the laboratory lobby on End of the Line"],
+            "picture": "Price of Scientific Discovery Laboratory Lobby.png",
+            "why": "The guide: \"The laboratory lobby is located in the middle of the laboratory, G1.\" On the code G1."
+          },
+          {
+            "x": 876,
+            "y": 650,
+            "r": 40,
+            "title": "Checkpoint (T1)",
+            "objectives": ["Search the laboratory checkpoint on End of the Line"],
+            "picture": "Price of Scientific Discovery Laboratory Checkpoint.png",
+            "why": "The guide: \"The laboratory checkpoint is located in T1.\" On the code T1."
+          },
+          {
+            "x": 1639,
+            "y": 882,
+            "r": 50,
+            "title": "Operating room (R8)",
+            "objectives": ["Search the laboratory operating room on End of the Line", "Locate and obtain a clue about where the documents might be"],
+            "picture": "Price of Scientific Discovery Laboratory Operating Room.png",
+            "why": "The guide: \"The laboratory operating room is located in R8.\", and the clue to obtain is \"the note inside the Operating Room (R8) in the hand of the dead scientist\". On the code R8."
+          }
+        ]
+      }
+    }
+  }
+}

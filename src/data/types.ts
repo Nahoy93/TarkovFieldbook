@@ -342,15 +342,24 @@ export interface MapMarker {
   image?: string;
 }
 
-/** The wiki's interactive map of a location: its picture and what it marks. */
+/**
+ * The map of a location: the wiki's interactive map (its picture and what it marks), or, where the
+ * wiki has none, a map made by hand from a picture of the location's page (`hand`).
+ */
 export interface MapPlan {
   mapId: string;
   /** The map's picture, full size. */
   image: string;
   width: number;
   height: number;
-  /** The wiki's interactive map page. */
-  wiki: string;
+  /** The wiki's interactive map page; none for a map made by hand. */
+  wiki?: string;
+  /**
+   * A map made by hand, for a location the wiki has no interactive map of (scripts/data/hand-maps.json):
+   * the heading of the picture on the wiki's page ("Ingame Map"), when the quests' places were set on
+   * it (YYYY-MM-DD), and what the picture shows and leaves out (English). It has no markers.
+   */
+  hand?: { picture: string; made: string; note?: string };
   markers: MapMarker[];
   /** The wiki lists hidden caches on this map but marks them on no map (Reserve). */
   cachesUnmarked?: boolean;
