@@ -21,6 +21,7 @@
 - **The map made by hand's picture is not kept offline** (the service worker saves the wiki's base pictures by name). Changing that was not asked for.
 - **After the next game update**: the nightly deploy brings what the wiki has. By hand: the story (`src/data/story.ts`, with `STORY_CHECKED` and `STORY_PATCH`), a run of the guide-places tools on the new guide pictures with `--update`, and a look at the deploy's warnings (`scripts/data/checks.ts`). If the deploy stops at the drop guard, see what dropped before publishing past it.
 - The wiki, its image server and the published site cannot be reached from the sandbox this was built in. What reads them ran as a temporary workflow on the branch, printing to the job's log, and was taken out before the pull request.
+- **The Windows app's sharing suite failed once on GitHub** on this branch (1 Jan 2027), in a step the update does not touch, and passes here every time. What was measured and ruled out, and how to read the next failure, is in `.10x/decisions/qa/windows-app.md` under Debts. The same file says how to run the program's tests in this sandbox now (`GALLIUM_DRIVER=softpipe`).
 - Nothing new is added without asking the owner first. Not chosen for the Windows app: W4, W5, W9, W10, W11, W13, W14, W15.
 
 ## Handoff history
