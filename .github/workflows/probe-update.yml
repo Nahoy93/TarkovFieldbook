@@ -24,27 +24,11 @@ jobs:
       - run: npm ci
       - run: npm run data
       - run: mkdir -p out && node scripts/guide-places/candidates.ts out/candidates.json
-      - run: node .github/probe/replaced.mjs out/candidates.json 20261129
-      - run: >
-          node .github/probe/only.mjs out/candidates.json
-          "No One Walks Away from This Business Customs Map.jpg"
-          "No One Walks Away from This Business Shoreline Map.png"
-          "The Guiding Hand - The Mark Lighthouse Map.png"
-          "The Guiding Hand - The Mark Reserve Map.png"
-          "The Guiding Hand - The Mark Shoreline Map.png"
-          "The Guiding Hand - Failed Retreat Map.png"
-          "WoodsTransitToEndoftheLineMap.png"
-          "Map-objectives-interchange1.png"
-          "Map-objectives-interchange2.png"
-          "Customs Map objectives1.png"
-          "Customs Map objectives2.png"
+      - run: node .github/probe/eotl.ts out/eotl.png
+      - run: node .github/probe/only.mjs out/candidates.json "LockedVillaShorelineMap.png"
       - run: pip install --quiet opencv-python-headless==5.1.0.95 numpy
+      - run: python .github/probe/show.py EOTL-PIC out/eotl.png
       - run: python scripts/guide-places/match.py out/candidates.json out/matched
       - run: python scripts/guide-places/read_marks.py out/matched out/marks.json out/sheets
-      - run: >
-          python .github/probe/crops.py out/matched
-          "5:1170,630:90:5"
-          "7:650,1000:120:4"
-          "8:740,810:110:4"
-          "9:560,270:100:5"
-          "10:900,730:80:6"
+      - run: python -c "import json; print('[MARKS-JSON] ' + json.dumps(json.load(open('out/marks.json'))))"
+      - run: python .github/probe/crops.py out/matched "LockedVillaShorelineMap.png:m1490,2874:100:5"
