@@ -86,6 +86,24 @@ describe('story data', () => {
     }
   });
 
+  it('has The Ticket as the wiki has it since patch 1.4: Fence asks for kills, not co-op extracts, and a new letter costs more', () => {
+    const savior = ENDING_INFO.find((e) => e.id === 'savior')!;
+    const asked = savior.requirements.map((r) => r.text.en).join(' | ');
+    expect(asked).toMatch(/5 PMCs in one raid on Interchange and 5 in one raid on Shoreline/);
+    expect(asked).not.toMatch(/Co-op|Friendship Bridge|Scav Lands/);
+    // The id is still "coop", from when the assignment was two co-op extracts: a tick made then is kept.
+    expect(savior.requirements.map((r) => r.id)).toContain('coop');
+    const survivor = ENDING_INFO.find((e) => e.id === 'survivor')!;
+    expect(survivor.route.map((step) => step.en).join(' ')).toMatch(/6,256,000 roubles/);
+    expect(survivor.route.map((step) => step.sv).join(' ')).toMatch(/6 256 000 rubel/);
+  });
+
+  it('says that Boreas cannot be started with the poster in the seasonal mode', () => {
+    const boreas = CHAPTERS.find((c) => c.id === 'boreas')!;
+    expect(boreas.warnings.map((w) => w.en).join(' ')).toMatch(/seasonal mode.*poster/i);
+    expect(boreas.warnings.map((w) => w.sv).join(' ')).toMatch(/säsongsläget.*affischen/i);
+  });
+
   it('points only at decisions and evidence that exist, each once', () => {
     const decisions = CHAPTERS.flatMap((c) => c.decisions);
     const evidence = CHAPTERS.flatMap((c) => c.evidence);
